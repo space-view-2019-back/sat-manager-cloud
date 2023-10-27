@@ -1,28 +1,34 @@
-package com.ht.cloud.utils;
+package com.ht.cloud.cache;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.HexUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
+import com.ht.cloud.cache.key.ParamDataCacheKey;
+import com.ht.cloud.cache.key.ParamProcessCacheKey;
+import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
+import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.model.enums.RawValueTypeEnum;
+import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,7 +44,8 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Order(2)
-public class CacheService extends CacheUtil {
+@Component
+public class CacheManager extends CacheUtil implements CommandLineRunner {
     /* ++++++++++++++++++++++++++++++++++BSatellite相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 卫星对象缓存
@@ -52,7 +59,7 @@ public class CacheService extends CacheUtil {
      * key-satelliteId+paramCode
      * value-BParam
      */
-    private static Map<CombineCacheKey, BParam> paramCodeBParamCache;
+    private static Map<DoubleCompositeCacheKey, BParam> paramCodeBParamCache;
 
     /**
      * 遥测参数代号与遥测参数映射缓存
@@ -82,14 +89,14 @@ public class CacheService extends CacheUtil {
      * key-satelliteId+pkgFlag
      * value-BPackage
      */
-    private static Map<CombineCacheKey, BPackage> pkgFlagPkgsMap;
+    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagPkgsMap;
 
     /**
      * 遥测包基础数据缓存
      * key-satelliteId+pkgFlagByte
      * value-BPackage
      */
-    private static Map<CombineCacheKey, BPackage> pkgFlagBytesPkgsMap;
+    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagBytesPkgsMap;
 
     /**
      * 遥测参数代号与遥测参数映射缓存
@@ -111,21 +118,21 @@ public class CacheService extends CacheUtil {
      * key-satelliteId+curveCode
      * value-BCurve
      */
-    private static Map<CombineCacheKey, BCurve> codeBCurveCache;
+    private static Map<DoubleCompositeCacheKey, BCurve> codeBCurveCache;
 
     /**
      * 曲线点表缓存
      * key-satelliteId+curveId
      * value-List<BCurvePoint>
      */
-    private static Map<CombineCacheKey, List<BCurvePoint>> curveIdBCurvePointsCache;
+    private static Map<DoubleCompositeCacheKey, List<BCurvePoint>> curveIdBCurvePointsCache;
 
     /**
      * 温度表缓存
      * key-satelliteId+paramCode
      * value-BTemperature
      */
-    private static Map<CombineCacheKey, BTemperature> paramCodeBTemperatureCache;
+    private static Map<DoubleCompositeCacheKey, BTemperature> paramCodeBTemperatureCache;
 
     /**
      * 热敏电阻表缓存
@@ -135,14 +142,6 @@ public class CacheService extends CacheUtil {
     private static Map<Long, BThermistor> idBThermistorCache;
 
     /* ++++++++++++++++++++++++++++++++++RegularTelemetryFrame解析相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 遥测参数解析映射存储
-     * key-参数id
-     * value-CaffeineCache<rawValue,ParamProcessCache>
-     * 单星内存占用约50MB
-     */
-    private static Cache<ParamProcessCacheKey, ParamProcessCache> ParamProcessCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofDays(1)).build();
-
     /**
      * 参数id与参数解析器映射缓存
      * key-参数id
@@ -155,35 +154,43 @@ public class CacheService extends CacheUtil {
      * key-satelliteId
      * value-CaffeineCache<frame,flag>
      */
-    private static Cache<Long, Cache<BytesWrapper, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
+    private static final Cache<Long, Cache<BytesWrapper, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
+
+    /**
+     * 遥测参数解析映射存储
+     * key-ParamProcessCacheKey
+     * value-CaffeineCache<rawValue,ParamProcessCache>
+     * 单星内存占用约50MB
+     */
+    private static final Cache<ParamProcessCacheKey, ParamProcessCache> ParamProcessCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofDays(1)).build();
 
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
-     * key-paramId_delayFlag
+     * key-paramId&taskId&delayFlag
      * value-BParamData
      */
-    private static Map<CombineCacheKey, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
+    private static final Map<ParamDataCacheKey, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
 
     /**
      * 卫星实遥/延遥当前解析星上时间缓存
      * key-satelliteId+delayFlag
      * value-SatelliteTime
      */
-    private static Cache<CombineCacheKey, Timestamp> satelliteTimeCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+    private static final Cache<SatelliteTimeCacheKey, Timestamp> satelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).build();
 
     /**
      * 微厘卫星实遥/延遥当前解析星上时间缓存
      * key-satelliteId+delayFlag+satelliteTime
      * value-count
      */
-    private static Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofSeconds(5)).build();
+    private static final Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofSeconds(5)).build();
 
     /**
      * 卫星遥测帧解析对象缓存
-     * key-satelliteId
+     * key-satelliteId+taskId
      * value-RegularTelemetryFrame
      */
-    private static Map<Long, RegularTelemetryFrame> RegularTelemetryFrameCache = new ConcurrentHashMap<>();
+    private static final Cache<DoubleCompositeCacheKey, RegularTelemetryFrame> RegularTelemetryFrameCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).build();
 
     /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -227,14 +234,14 @@ public class CacheService extends CacheUtil {
      * key-paramId
      * value-BParamData
      */
-    private static Map<Long, BParamData> preParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, BParamData> preParamDataCache = new ConcurrentHashMap<>();
 
     /**
      * 当前遥测参数值缓存
      * key-paramId
      * value-BParamData
      */
-    private static Map<Long, BParamData> currentParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, BParamData> currentParamDataCache = new ConcurrentHashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -242,55 +249,41 @@ public class CacheService extends CacheUtil {
      * key-taskId
      * value-遥测帧缓存
      */
-    private static Cache<Long, List<BFrameData>> taskIdFrameDataListCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(20)).build();
+    private final static Cache<Long, List<BFrameData>> taskIdFrameDataListCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(20)).build();
 
-    /**
-     * 缓存是否建立完毕
-     */
-    private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
-
-    static {
-        new Thread(() -> {
-            /* 等待ServiceUtil初始化完毕 */
-            log.info("========遥测解析微服务热点数据开始创建...==========");
-            buildSatelliteCache();
-            buildSatIdPkgListCache();
-            buildPkgFlagPkgsCache();
-            buildAlnesPkgPatternCache();
-            buildPkgIdBPackageCache();
-            buildPkgBParamsCache();
-            buildCodeBCurveCache();
-            buildCurveIdBCurvePointsCache();
-            buildTemperatureCache();
-            buildIdThermistorCache();
-            buildParamCodeBParamCache();
-            buildParamIdBParamCache();
-            buildParamIdProtocolParamCache();
-            buildSatIdCustomizedPackagesCache();
-            buildSatIdCustomizedParamsCache();
-            buildParamIdCustomizedParamDataFactoryCache();
-            buildParamIdRulesCache();
-            buildIdParamRuleCache();
-            log.info("========遥测解析微服务热点数据创建完毕==========");
-            initCountDownLatch.countDown();
-        }).start();
-    }
-
-    /**
-     * 等待缓存数据建立完毕
-     */
-    public static void checkReady() {
-        ThreadUtil.safeAwait(initCountDownLatch);
+    @Override
+    public void run(String... args) {
+        /* 等待ServiceUtil初始化完毕 */
+        log.info("========遥测解析微服务热点数据开始创建...==========");
+        buildSatelliteCache();
+        buildSatIdPkgListCache();
+        buildPkgFlagPkgsCache();
+        buildAlnesPkgPatternCache();
+        buildPkgIdBPackageCache();
+        buildPkgBParamsCache();
+        buildCodeBCurveCache();
+        buildCurveIdBCurvePointsCache();
+        buildTemperatureCache();
+        buildIdThermistorCache();
+        buildParamCodeBParamCache();
+        buildParamIdBParamCache();
+        buildParamIdProtocolParamCache();
+        buildSatIdCustomizedPackagesCache();
+        buildSatIdCustomizedParamsCache();
+        buildParamIdCustomizedParamDataFactoryCache();
+        buildParamIdRulesCache();
+        buildIdParamRuleCache();
+        log.info("========遥测解析微服务热点数据创建完毕==========");
     }
 
     /**
      * 建立satelliteID+paramCode-bParam映射缓存
      */
     private static void buildParamCodeBParamCache() {
-        paramCodeBParamCache = ServiceUtil.getParamService()
+        paramCodeBParamCache = SpringUtil.getBean(IBParamService.class)
                 .list()
                 .stream()
-                .collect(Collectors.toMap(e -> new CombineCacheKey(e.getSatelliteId(), e.getParaCode()), e -> e));
+                .collect(Collectors.toMap(e -> new DoubleCompositeCacheKey(e.getSatelliteId(), e.getParaCode()), e -> e));
         log.info("========satelliteID+paramCode-bParam映射创建完毕...==========");
     }
 
@@ -298,15 +291,15 @@ public class CacheService extends CacheUtil {
      * 获取遥测参数配置
      */
     public static BParam getBParam(Long satelliteId, String paraCode) {
-        return paramCodeBParamCache.get(new CombineCacheKey(satelliteId, paraCode));
+        return paramCodeBParamCache.get(new DoubleCompositeCacheKey(satelliteId, paraCode));
     }
 
     /**
      * 建立paramId-bParam映射缓存
      */
     public static void buildParamIdBParamCache() {
-        paramIdBParamCache = ServiceUtil
-                .getParamService()
+        paramIdBParamCache = SpringUtil
+                .getBean(IBParamService.class)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BParam::getId, e -> e));
@@ -326,7 +319,7 @@ public class CacheService extends CacheUtil {
      * value-BSatellite
      */
     private static void buildSatelliteCache() {
-        satelliteCache = ServiceUtil.getSatelliteService()
+        satelliteCache = SpringUtil.getBean(IBSatelliteService.class)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
@@ -348,8 +341,8 @@ public class CacheService extends CacheUtil {
      * @param paramId   参数id
      * @param paramData 待缓存的遥测参数
      */
-    public static void cacheParamData(Long paramId, DelayFlagEnum delayFlagEnum, BParamData paramData) {
-        paramIdParamDataMap.put(new CombineCacheKey(paramId, delayFlagEnum), paramData);
+    public static void cacheParamData(Long taskId, Long paramId, DelayFlagEnum delayFlagEnum, BParamData paramData) {
+        paramIdParamDataMap.put(new ParamDataCacheKey(taskId, paramId, delayFlagEnum), paramData);
     }
 
     /**
@@ -357,8 +350,8 @@ public class CacheService extends CacheUtil {
      *
      * @param paramId 参数id
      */
-    public static BParamData getParamData(Long paramId, DelayFlagEnum delayFlagEnum) {
-        return paramIdParamDataMap.get(new CombineCacheKey(paramId, delayFlagEnum));
+    public static BParamData getParamData(Long taskId, Long paramId, DelayFlagEnum delayFlagEnum) {
+        return paramIdParamDataMap.get(new ParamDataCacheKey(taskId, paramId, delayFlagEnum));
     }
 
     /**
@@ -366,8 +359,8 @@ public class CacheService extends CacheUtil {
      *
      * @param paramId 参数id
      */
-    public static Double getParamValue(Long paramId, DelayFlagEnum delayFlagEnum) {
-        BParamData paramData = getParamData(paramId, delayFlagEnum);
+    public static Double getParamValue(Long taskId, Long paramId, DelayFlagEnum delayFlagEnum) {
+        BParamData paramData = getParamData(taskId, paramId, delayFlagEnum);
         if (paramData == null) {
             return null;
         }
@@ -380,8 +373,8 @@ public class CacheService extends CacheUtil {
      * @param satelliteId 卫星id
      * @param paramCode   参数代号
      */
-    public static Double getParamValue(Long satelliteId, String paramCode, DelayFlagEnum delayFlagEnum) {
-        return getParamValue(getBParam(satelliteId, paramCode).getId(), delayFlagEnum);
+    public static Double getParamValue(Long taskId, Long satelliteId, String paramCode, DelayFlagEnum delayFlagEnum) {
+        return getParamValue(taskId, getBParam(satelliteId, paramCode).getId(), delayFlagEnum);
     }
 
     /**
@@ -432,13 +425,11 @@ public class CacheService extends CacheUtil {
     private static void buildPkgFlagPkgsCache() {
         pkgFlagPkgsMap = new HashMap<>();
         pkgFlagBytesPkgsMap = new HashMap<>();
-        satIdPkgsMap.forEach((satelliteId, packages) -> {
-            packages.forEach(pkg -> {
-                String pkgFlag = pkg.getPkgFlag();
-                pkgFlagPkgsMap.put(new CombineCacheKey(satelliteId, pkgFlag), pkg);
-                pkgFlagBytesPkgsMap.put(new CombineCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
-            });
-        });
+        satIdPkgsMap.forEach((satelliteId, packages) -> packages.forEach(pkg -> {
+            String pkgFlag = pkg.getPkgFlag();
+            pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), pkg);
+            pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
+        }));
         log.info("========pkgFlag-pkgs映射创建完毕...==========");
     }
 
@@ -449,7 +440,7 @@ public class CacheService extends CacheUtil {
      * @param pkgCode     遥测包标识
      */
     public static BPackage getBPackage(Long satelliteId, String pkgCode) {
-        return pkgFlagPkgsMap.get(new CombineCacheKey(satelliteId, pkgCode));
+        return pkgFlagPkgsMap.get(new DoubleCompositeCacheKey(satelliteId, pkgCode));
     }
 
     /**
@@ -459,7 +450,7 @@ public class CacheService extends CacheUtil {
      * @param pkgCode     遥测包标识
      */
     public static BPackage getBPackage(Long satelliteId, byte pkgCode) {
-        return pkgFlagBytesPkgsMap.get(new CombineCacheKey(satelliteId, pkgCode & 0xFF));
+        return pkgFlagBytesPkgsMap.get(new DoubleCompositeCacheKey(satelliteId, pkgCode & 0xFF));
     }
 
     /**
@@ -469,15 +460,15 @@ public class CacheService extends CacheUtil {
      * @param pkgCode     遥测包标识
      */
     public static BPackage getBPackage(Long satelliteId, byte[] pkgCode) {
-        return pkgFlagBytesPkgsMap.get(new CombineCacheKey(satelliteId, ByteUtil.toInt(pkgCode)));
+        return pkgFlagBytesPkgsMap.get(new DoubleCompositeCacheKey(satelliteId, ByteUtil.toInt(pkgCode)));
     }
 
     /**
      * 建立pkgId-bPackage映射缓存
      */
     private static void buildPkgIdBPackageCache() {
-        pkgIdBPkgCache = ServiceUtil
-                .getPackageService()
+        pkgIdBPkgCache = SpringUtil
+                .getBean(IBPackageService.class)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BPackage::getId, e -> e));
@@ -495,7 +486,8 @@ public class CacheService extends CacheUtil {
      * 构建微厘遥测包匹配正则缓存
      */
     private static void buildAlnesPkgPatternCache() {
-        List<BSatellite> satellites = ServiceUtil.getSatelliteService().lambdaQuery()
+        List<BSatellite> satellites = SpringUtil.getBean(IBSatelliteService.class)
+                .lambdaQuery()
                 .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.ALNES)
                 .list();
         alnesPkgPatternCache = new HashMap<>();
@@ -531,7 +523,7 @@ public class CacheService extends CacheUtil {
     private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
 
     private static void buildPkgBParamsCache() {
-        Map<Long, List<BParam>> pkgIdParamsMap = ServiceUtil.getParamService()
+        Map<Long, List<BParam>> pkgIdParamsMap = SpringUtil.getBean(IBParamService.class)
                 .lambdaQuery()
                 .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
                 .isNotNull(BParam::getPkgId)
@@ -718,15 +710,11 @@ public class CacheService extends CacheUtil {
         }
 
         switch (procId) {
-            case UNSIGNED_INT:
-            case COMPLEMENT:
-            case TEMPERATURE:
-            case ASCII:
-            case DESCRIPTION: {
+            case UNSIGNED_INT, COMPLEMENT, TEMPERATURE, ASCII, DESCRIPTION -> {
                 // do nothing...
                 return true;
             }
-            case FLOAT: {
+            case FLOAT -> {
                 if (RegexUtil.test(procDesc, CURVE_REGEX)) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                             satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
@@ -740,7 +728,7 @@ public class CacheService extends CacheUtil {
                 }
                 return true;
             }
-            case DOUBLE: {
+            case DOUBLE -> {
                 if (paraLen == 4) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                             satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
@@ -754,8 +742,7 @@ public class CacheService extends CacheUtil {
                 }
                 return true;
             }
-            case CURVE:
-            case COMPLEMENT_CURVE: {
+            case CURVE, COMPLEMENT_CURVE -> {
                 if (StrUtil.isBlank(procDesc)) {
                     log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
                             satelliteId, paraCode, procId.getDesc(), procDesc);
@@ -780,20 +767,18 @@ public class CacheService extends CacheUtil {
      */
     private static void buildCodeBCurveCache() {
         codeBCurveCache = new HashMap<>();
-        ServiceUtil.getCurveService()
+        SpringUtil.getBean(IBCurveService.class)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BCurve::getSatelliteId))
-                .forEach((satelliteId, curves) -> {
-                    curves.forEach(curve -> codeBCurveCache.put(new CombineCacheKey(satelliteId, curve.getCode()), curve));
-                });
+                .forEach((satelliteId, curves) -> curves.forEach(curve -> codeBCurveCache.put(new DoubleCompositeCacheKey(satelliteId, curve.getCode()), curve)));
     }
 
     /**
      * 获取BCurve缓存
      */
     public static BCurve getCurve(Long satelliteId, String curveCode) {
-        return codeBCurveCache.get(new CombineCacheKey(satelliteId, curveCode));
+        return codeBCurveCache.get(new DoubleCompositeCacheKey(satelliteId, curveCode));
     }
 
     /**
@@ -802,24 +787,22 @@ public class CacheService extends CacheUtil {
     private static void buildCurveIdBCurvePointsCache() {
         curveIdBCurvePointsCache = new HashMap<>();
         /* 聚合所有星的曲线点，再将每颗星的曲线点按照curveId进行再次分组 */
-        ServiceUtil.getCurvePointService()
+        SpringUtil.getBean(IBCurvePointService.class)
                 .lambdaQuery()
                 .orderByAsc(BCurvePoint::getSatelliteId, BCurvePoint::getCurveId, BCurvePoint::getPointX)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BCurvePoint::getSatelliteId))
-                .forEach((satelliteId, curvePoints) -> {
-                    curvePoints.stream()
-                            .collect(Collectors.groupingBy(BCurvePoint::getCurveId))
-                            .forEach((curveId, curvePointList) -> curveIdBCurvePointsCache.put(new CombineCacheKey(satelliteId, curveId), curvePointList));
-                });
+                .forEach((satelliteId, curvePoints) -> curvePoints.stream()
+                        .collect(Collectors.groupingBy(BCurvePoint::getCurveId))
+                        .forEach((curveId, curvePointList) -> curveIdBCurvePointsCache.put(new DoubleCompositeCacheKey(satelliteId, curveId), curvePointList)));
     }
 
     /**
      * 获取BCurvePoints缓存
      */
     public static List<BCurvePoint> getCurvePoints(Long satelliteId, String curveId) {
-        return curveIdBCurvePointsCache.get(new CombineCacheKey(satelliteId, curveId));
+        return curveIdBCurvePointsCache.get(new DoubleCompositeCacheKey(satelliteId, curveId));
     }
 
     /**
@@ -827,20 +810,18 @@ public class CacheService extends CacheUtil {
      */
     private static void buildTemperatureCache() {
         paramCodeBTemperatureCache = new HashMap<>();
-        ServiceUtil.getTemperatureService()
+        SpringUtil.getBean(IBTemperatureService.class)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(BTemperature::getSatelliteId))
-                .forEach((satelliteId, rules) -> {
-                    rules.forEach(e -> paramCodeBTemperatureCache.put(new CombineCacheKey(satelliteId, e.getParamCode()), e));
-                });
+                .forEach((satelliteId, rules) -> rules.forEach(e -> paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, e.getParamCode()), e)));
     }
 
     /**
      * 获取BTemperature缓存
      */
     public static BTemperature getTemperature(Long satelliteId, String paramCode) {
-        return paramCodeBTemperatureCache.get(new CombineCacheKey(satelliteId, paramCode));
+        return paramCodeBTemperatureCache.get(new DoubleCompositeCacheKey(satelliteId, paramCode));
     }
 
     /**
@@ -848,7 +829,7 @@ public class CacheService extends CacheUtil {
      */
     private static void buildIdThermistorCache() {
         idBThermistorCache = new HashMap<>();
-        ServiceUtil.getThermistorService()
+        SpringUtil.getBean(IBThermistorService.class)
                 .list()
                 .forEach(e -> idBThermistorCache.put(e.getId(), e));
     }
@@ -864,7 +845,7 @@ public class CacheService extends CacheUtil {
      * 建立satId与pkgList之间的缓存
      */
     private static void buildSatIdPkgListCache() {
-        satIdPkgsMap = ServiceUtil.getPackageService()
+        satIdPkgsMap = SpringUtil.getBean(IBPackageService.class)
                 .lambdaQuery()
                 .orderByAsc(BPackage::getUpdateTime)
                 .list()
@@ -882,14 +863,15 @@ public class CacheService extends CacheUtil {
             /* 手动中断引用链，避免循环引用 */
             preFrame.setPreFrame(null);
         }
-        RegularTelemetryFrameCache.put(frame.getSatelliteId(), frame);
+
+        RegularTelemetryFrameCache.put(new DoubleCompositeCacheKey(frame.getSatellite(), frame.getTaskId()), frame);
     }
 
     /**
      * 获取各星遥测帧解析对象缓存
      */
-    public static RegularTelemetryFrame getRegularTelemetryFrame(Long satelliteId) {
-        return RegularTelemetryFrameCache.get(satelliteId);
+    public static RegularTelemetryFrame getRegularTelemetryFrame(Long satelliteId, Long taskId) {
+        return RegularTelemetryFrameCache.getIfPresent(new DoubleCompositeCacheKey(satelliteId, taskId));
     }
 
     /**
@@ -917,15 +899,15 @@ public class CacheService extends CacheUtil {
     /**
      * 缓存卫星实遥/延遥当前解析星上时间
      */
-    public static void cacheSatelliteTime(Long satelliteId, DelayFlagEnum delayFlagEnum, Timestamp satelliteTime) {
-        satelliteTimeCache.put(new CombineCacheKey(satelliteId, delayFlagEnum), satelliteTime);
+    public static void cacheSatelliteTime(Long satelliteId, Long taskId, DelayFlagEnum delayFlagEnum, Timestamp satelliteTime) {
+        satelliteTimeCache.put(new SatelliteTimeCacheKey(satelliteId, taskId, delayFlagEnum), satelliteTime);
     }
 
     /**
      * 获取卫星实遥/延遥当前解析星上时间缓存
      */
-    public static Timestamp getSatelliteTime(Long satelliteId, DelayFlagEnum delayFlag) {
-        return satelliteTimeCache.getIfPresent(new CombineCacheKey(satelliteId, delayFlag));
+    public static Timestamp getSatelliteTime(Long satelliteId, Long taskId, DelayFlagEnum delayFlag) {
+        return satelliteTimeCache.getIfPresent(new SatelliteTimeCacheKey(satelliteId, taskId, delayFlag));
     }
 
     /**
@@ -955,11 +937,9 @@ public class CacheService extends CacheUtil {
      */
     private static void buildSatIdCustomizedPackagesCache() {
         satIdCustomizedPackagesCache = new HashMap<>();
-        ServiceUtil.getCustomizedPackageService()
+        SpringUtil.getBean(IBCustomizedPackageService.class)
                 .list()
-                .forEach((cusPkg) -> {
-                    satIdCustomizedPackagesCache.put(cusPkg.getId(), cusPkg);
-                });
+                .forEach((cusPkg) -> satIdCustomizedPackagesCache.put(cusPkg.getId(), cusPkg));
     }
 
     /**
@@ -976,13 +956,11 @@ public class CacheService extends CacheUtil {
      */
     private static void buildSatIdCustomizedParamsCache() {
         satIdCustomizedParamsCache = new HashMap<>();
-        ServiceUtil.getCustomizedParamService()
-                .list()
-                .stream()
-                .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId))
-                .forEach((satId, params) -> {
-                    satIdCustomizedParamsCache.put(satId, params);
-                });
+        satIdCustomizedParamsCache.putAll(
+                SpringUtil.getBean(IBCustomizedParamService.class)
+                        .list()
+                        .stream()
+                        .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId)));
     }
 
     /**
@@ -1001,9 +979,7 @@ public class CacheService extends CacheUtil {
         paramIdCustomizedParamDataFactoryMap = new HashMap<>();
         satIdCustomizedParamsCache.forEach((satId, params) -> {
             BSatellite satellite = getSatellite(satId);
-            params.forEach(param -> {
-                paramIdCustomizedParamDataFactoryMap.put(param.getId(), CustomizedParamDataFactory.make(satellite, param));
-            });
+            params.forEach(param -> paramIdCustomizedParamDataFactoryMap.put(param.getId(), CustomizedParamDataFactory.make(satellite, param)));
         });
     }
 
@@ -1021,7 +997,7 @@ public class CacheService extends CacheUtil {
      */
     public static void buildParamIdRulesCache() {
         List<Long> associatedIds = new ArrayList<>();
-        List<BParamRule> paramRules = ServiceUtil.getParamRuleService()
+        List<BParamRule> paramRules = SpringUtil.getBean(IBParamRuleService.class)
                 .lambdaQuery()
                 .eq(BParamRule::getStatus, true)
                 .list();
@@ -1038,7 +1014,7 @@ public class CacheService extends CacheUtil {
 
         // 获取已被其他规则关联的规则,并去除
         if (CollectionUtil.isNotEmpty(associatedIds)) {
-            List<BParamRule> associatedRules = ServiceUtil.getParamRuleService()
+            List<BParamRule> associatedRules = SpringUtil.getBean(IBParamRuleService.class)
                     .lambdaQuery()
                     .in(BParamRule::getId, associatedIds)
                     .list();
@@ -1059,7 +1035,7 @@ public class CacheService extends CacheUtil {
      * 缓存所有参数的rule，key-ruleId value-bParamRuleJsons
      */
     public static void buildIdParamRuleCache() {
-        idParamRuleCache = ServiceUtil.getParamRuleService()
+        idParamRuleCache = SpringUtil.getBean(IBParamRuleService.class)
                 .lambdaQuery()
                 .eq(BParamRule::getStatus, true)
                 .list()
@@ -1142,59 +1118,5 @@ public class CacheService extends CacheUtil {
      */
     public static BParamData getCurrentParamData(long paramId) {
         return currentParamDataCache.get(paramId);
-    }
-
-    @Data
-    @AllArgsConstructor
-    public static class CombineCacheKey {
-        private Object key1;
-        private Object key2;
-    }
-
-    /**
-     * 自定义byte[]包装类，重写hashCode和equals方法
-     */
-    static class BytesWrapper {
-        private final byte[] bytes;
-
-        public BytesWrapper(byte[] bytes) {
-            this.bytes = bytes;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-            BytesWrapper that = (BytesWrapper) o;
-            return Arrays.equals(bytes, that.bytes);
-        }
-
-        @Override
-        public int hashCode() {
-            return Arrays.hashCode(bytes);
-        }
-    }
-
-
-    @AllArgsConstructor
-    static class ParamProcessCacheKey {
-        private final Long paramId;
-        private final byte[] bytes;
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;  // 自身对比
-            if (o == null || getClass() != o.getClass()) return false;  // 类型和空值检查
-            ParamProcessCacheKey that = (ParamProcessCacheKey) o;
-            return Objects.equals(paramId, that.paramId) &&  // Long类型比较
-                    Arrays.equals(bytes, that.bytes);  // byte数组比较
-        }
-
-        @Override
-        public int hashCode() {
-            int result = Objects.hash(paramId);  // Long类型的哈希码
-            result = 31 * result + Arrays.hashCode(bytes);  // byte数组的哈希码，然后与之前的结果组合
-            return result;
-        }
     }
 }

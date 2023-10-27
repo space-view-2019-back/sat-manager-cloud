@@ -2,6 +2,7 @@ package com.ht.cloud.telemetry.frame;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.HealthCheckMessageBO;
 import com.ht.cloud.model.entity.*;
@@ -11,7 +12,6 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
-import com.ht.cloud.utils.CacheService;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -130,7 +130,7 @@ public abstract class BaseTelemetryFrame {
     public List<BPackageData> produceCustomizedParamDatas(
             LocalDateTime satelliteTime, LocalDateTime insertTime, Long taskId) {
         /* 获取自定义遥测参数 */
-        List<BCustomizedParam> customizedParams = CacheService.getCustomizedParam(satelliteId);
+        List<BCustomizedParam> customizedParams = CacheManager.getCustomizedParam(satelliteId);
         if (CollectionUtil.isEmpty(customizedParams)) {
             return new ArrayList<>();
         }
@@ -145,7 +145,7 @@ public abstract class BaseTelemetryFrame {
                     return;
                 }
                 try {
-                    CustomizedParamDataFactory factory = CacheService.getCustomizedParamDataFactory(param.getId());
+                    CustomizedParamDataFactory factory = CacheManager.getCustomizedParamDataFactory(param.getId());
                     BParamData paramData = factory.produce(param.getHandleType(), satelliteTime, insertTime, taskId);
                     if (ObjectUtil.isNotNull(paramData)) {
                         paramDatas.add(paramData);
@@ -168,7 +168,7 @@ public abstract class BaseTelemetryFrame {
         if (CollectionUtil.isNotEmpty(paramDatas)) {
             Map<Long, List<BParamData>> paramDataMap = paramDatas.stream().collect(Collectors.groupingBy(BParamData::getPackageId));
             paramDataMap.forEach((packageId, paramDataList) -> {
-                BCustomizedPackage customizedPackage = CacheService.getCustomizedPackage(packageId);
+                BCustomizedPackage customizedPackage = CacheManager.getCustomizedPackage(packageId);
                 if (customizedPackage != null) {
                     BParamData firstParamData = paramDataList.get(0);
                     BPackageData pkgData = new BPackageData();
@@ -194,10 +194,10 @@ public abstract class BaseTelemetryFrame {
      * @param frame       遥测帧内容
      */
     public static Boolean isDuplicated(Long satelliteId, byte[] frame) {
-        if (CacheService.isFrameExist(satelliteId, frame)) {
+        if (CacheManager.isFrameExist(satelliteId, frame)) {
             return true;
         }
-        CacheService.recordFrame(satelliteId, frame);
+        CacheManager.recordFrame(satelliteId, frame);
         return false;
     }
 

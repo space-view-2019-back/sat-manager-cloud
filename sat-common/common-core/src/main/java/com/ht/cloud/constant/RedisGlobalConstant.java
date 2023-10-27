@@ -71,17 +71,6 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE = "SMC:INFORMATION:DINGTALKROBOT:SATELLITEID:%s:MSG_TYPE:%s";
 
     /**
-     * 钉钉机器人TOKEN缓存信息 卫星ID
-     */
-    public static String STRING_SMC_INFORMATION_DING_TALK_ROBOT_ID_TOKEN = "SMC:INFORMATION:DINGTALKROBOT:TOKEN:%s";
-
-
-    /**
-     * key-server name INFORMATION 标示卫星实时数传是否正已经结束
-     */
-    public static String HASH_SMC_INFORMATION_DATA_TRANS_END = "SMC:INFORMATION:DATA_TRANS_END:%s";
-
-    /**
      * key-server name INFORMATION 服务启动锁
      */
     public static String STRING_SMC_INFORMATION_SERVER_LOCK = "SMC:INFORMATION:SERVERLOCK:%s";
@@ -272,12 +261,6 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_INSTRUCTION_INSTRUCTION_RULE_TYPE_ID = "SMC:INSTRUCTION:INSTRUCTIONRULE:SATELLITEID%s:TYPE:%s:ID:%s";
 
-
-    /**
-     * SATELLITEID 卫星ID 存放当前卫星过境圈次
-     */
-//    public static String HASH_SMC_INSTRUCTION_SATELLITE_ID = "SMC:INSTRUCTION:SATELLITE:ID";
-
     /**
      * SATELLITEID 卫星ID 存放当前卫星过境圈次
      */
@@ -328,58 +311,9 @@ public class RedisGlobalConstant {
      */
     public static String STRING_SMC_IMAGE_PROCESSOR_FILE = "SMC:IMAGE_PROCESSOR:FILE_%s:%s";
 
-    /* ======================= sat-migrate ========================= */
-
-    /**
-     * 同步入库到PG中的遥测包数据
-     */
-    public static final String LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA = "SMC:MIGRATE:POSTGRE:FRAMEDATA";
-
-    /**
-     * 同步入库到TD中的遥测帧数据
-     */
-    public static final String LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA = "SMC:MIGRATE:TDENGINE:FRAMEDATA";
-
-    /**
-     * 同步入库到PG中的遥测包数据
-     */
-    public static final String LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA = "SMC:MIGRATE:POSTGRE:PACKAGEDATA";
-
-    /**
-     * 同步入库到TD中的遥测包数据
-     */
-    public static final String LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA = "SMC:MIGRATE:TDENGINE:PACKAGEDATA";
-
     /*
      * ===================== sat-AIT模块Redis Keys========================================
      */
-
-    /**
-     * 卫星缓存
-     */
-    public static final String STRING_SMC_AIT_SATELLITE = "SMC:AIT:SATELLITE";
-
-    /**
-     * 包缓存
-     */
-    public static final String STRING_SMC_AIT_PACKAGE = "SMC:AIT:PACKAGE";
-
-    /**
-     * 包缓存
-     */
-    public static final String STRING_SMC_AIT_GROUP_PACKAGE = "SMC:AIT:GROUP_PACKAGE";
-
-    /**
-     * 指令缓存
-     */
-    public static final String STRING_SMC_AIT_COMMAND = "SMC:AIT:COMMAND:%s";
-
-    /**
-     * 参数缓存
-     */
-    public static final String STRING_SMC_AIT_PARAM = "SMC:AIT:PARAM";
-
-
     /**
      * 数据存储
      */
@@ -394,7 +328,6 @@ public class RedisGlobalConstant {
      * 消息发送
      */
     public static final String STRING_AIT_MESSAGE_SEND = "SMC:AIT:MESSAGE_SEND";
-
 
     /*
      * ===================== sat-basic模块Redis Keys========================================

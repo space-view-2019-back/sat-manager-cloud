@@ -1,13 +1,11 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
-import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.service.IPGBPackageService;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.utils.Base64Util;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +13,6 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +40,8 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
     @Autowired
     private TDBPackageDataMapper tdBPackageDataMapper;
 
-    private final static String INSERT_SQL_HEADER = "INSERT INTO";
-    private final static String FIELDS = " (satellite_time,data,valid,insert_time) VALUES ";
+    @Autowired
+    private IPGBPackageService pgBPackageService;
 
     private final static List<TelemetryTypeEnum> typeEnumList = new ArrayList<>() {{
         add(TelemetryTypeEnum.REALTIME);
@@ -53,83 +50,51 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         add(TelemetryTypeEnum.CAN_DELAYED);
     }};
 
+    /**
+     * 执行批量保存操作，将指定的SQL语句执行入库操作。
+     *
+     * @param sql 要执行的SQL语句，用于批量保存数据
+     * @throws Exception 如果执行过程中发生异常，则抛出Exception异常
+     */
     @Override
-    public void saveBatch(List<BPackageData> packageDataList) throws Exception {
-        if (CollectionUtil.isEmpty(packageDataList)) {
-            log.error("TD遥测包批量入库函数传入List为空！");
-            return;
-        }
-        long now = System.currentTimeMillis();
-        StringBuffer sqlBuff = new StringBuffer(INSERT_SQL_HEADER);
-        packageDataList.forEach(packageData -> {
-            /* 数据正确性校验 */
-            // 判断数据是否为空
-            if (ObjectUtil.isNull(packageData)) {
-                return;
+    public void saveBatch(String sql) throws Exception {
+        try {
+            this.jdbcTemplate.execute(sql);
+        } catch (UncategorizedSQLException e) {
+            log.error("遥测包数据批量入库异常！");
+            String cause = e.getCause().getMessage();
+            /* 如果表不存在则自动建表 */
+            if (cause.contains("Table does not exist")) {
+                log.error("存在遥测包表未分区！");
+                this.partition(pgBPackageService.list()
+                        .stream()
+                        .map(BPackage::getId)
+                        .collect(Collectors.toSet()));
+                this.saveBatch(sql);
             }
-            // 判断数据字段是合理性,主要为三个字段packageId、type、satelliteTime
-            Long packageId = packageData.getPackageId();
-            byte type = packageData.getType();
-
-            Timestamp satelliteTime = packageData.getSatelliteTime();
-            if (ObjectUtil.isNull(packageId)
-                    || ObjectUtil.isNull(type)
-                    || ObjectUtil.isNull(satelliteTime)
-                    || satelliteTime.getTime() > now) {
-                return;
-            }
-
-            /* 生产插入SQL，低可读性高性能拼接 */
-            sqlBuff.append(" b_package_data_")
-                    .append(packageId)
-                    .append("_")
-                    .append(type)
-                    .append(FIELDS)
-                    .append("(")
-                    .append(satelliteTime.getTime())
-                    .append(",'")
-                    .append(Base64Util.encodeToString(packageData.getData(), false))
-                    .append("',")
-                    .append(packageData.getValid())
-                    .append(",")
-                    .append(packageData.getInsertTime().getTime())
-                    .append(")");
-        });
-
-        /* 避免插入空数据 */
-        if (!INSERT_SQL_HEADER.contentEquals(sqlBuff)) {
-//            log.info("执行SQL：{}", sqlBuff);
-            try {
-                this.jdbcTemplate.execute(sqlBuff.toString());
-            } catch (UncategorizedSQLException e) {
-                log.error("遥测包数据批量入库异常！");
-                String cause = e.getCause().getMessage();
-                /* 如果表不存在则自动建表 */
-                if (cause.contains("Table does not exist")) {
-                    log.error("存在遥测包表未分区！");
-                    this.partition(packageDataList.stream()
-                            .map(BPackageData::getPackageId)
-                            .collect(Collectors.toSet()));
-                } else {
-                    e.printStackTrace();
-                }
-                /* 重试入库 */
-                throw new RuntimeException(e);
-            }
+            throw e;
+        } catch (Exception e) {
+            throw e;
         }
     }
 
+    /**
+     * 创建TDengine数据库的超级表。
+     */
     @Override
     public void createSTable() {
         this.tdBPackageDataMapper.createSTable();
     }
 
+    /**
+     * 为指定的包ID集合创建分区表。
+     *
+     * @param packageIds 要创建分区表的包ID集合
+     */
     @Override
     public void partition(Set<Long> packageIds) {
-        int packageDataNum = packageIds.size();
-
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(10);
-        CountDownLatch countDownLatch = new CountDownLatch(packageDataNum);
+        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(16);
+        CountDownLatch countDownLatch = new CountDownLatch(packageIds.size());
         packageIds.forEach(packageId -> {
             fixedThreadPool.execute(() -> {
                 typeEnumList.forEach(typeEnum -> {
@@ -137,33 +102,65 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
                         tdBPackageDataMapper.createChildTable(packageId, typeEnum);
                         log.info("TD数据库：已创建表名为package_data_{}_{}的分区", packageId, typeEnum.getType());
                     } catch (Exception e) {
-                        log.error("TD数据库：已创建表名为package_data_{}_{}的分区失败！", packageId, typeEnum.getType());
                         e.printStackTrace();
+                        log.error("TD数据库：已创建表名为package_data_{}_{}的分区失败！", packageId, typeEnum.getType());
                     }
                 });
                 countDownLatch.countDown();
-
             });
         });
 
         ThreadUtil.safeAwait(countDownLatch);
     }
 
+    /**
+     * 创建数据库索引。
+     */
     @Override
     public void createIndex() {
-        try {
-            this.jdbcTemplate.execute("create index type_index on b_package_data(type)");
-        } catch (Exception e) {
-        }
+        this.safeExecute("create index type_index on b_package_data(type)");
     }
 
+    /**
+     * 删除指定包ID的所有分区表。
+     *
+     * @param packageId 要删除分区表的包ID
+     */
     @Override
     public void dropTables(Long packageId) {
         for (TelemetryTypeEnum telemetryTypeEnum : typeEnumList) {
-            try {
-                this.jdbcTemplate.execute(MessageFormat.format("drop table b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
-            } catch (Exception e) {
-            }
+            this.safeExecute(MessageFormat.format("drop table b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
+        }
+    }
+
+    /**
+     * 根据统计某卫星的遥测包数量
+     */
+    @Override
+    public long count(Long satelliteId) {
+        Set<Long> pkgIds = this.pgBPackageService
+                .lambdaQuery()
+                .eq(BPackage::getSatelliteId, satelliteId)
+                .list()
+                .stream()
+                .map(BPackage::getId)
+                .collect(Collectors.toSet());
+        if (pkgIds.isEmpty()) {
+            return 0;
+        }
+        return this.tdBPackageDataMapper.count(pkgIds);
+    }
+
+    /**
+     * 执行SQL语句并忽略任何异常。
+     *
+     * @param sql 要执行的SQL语句
+     */
+    private void safeExecute(String sql) {
+        try {
+            this.jdbcTemplate.execute(sql);
+        } catch (Exception e) {
+            // do nothing
         }
     }
 }

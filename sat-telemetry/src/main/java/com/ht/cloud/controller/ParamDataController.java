@@ -7,6 +7,7 @@ import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
@@ -18,7 +19,10 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.AttachmentExportUtil;
+import com.ht.cloud.utils.BatchParamStatistics;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -318,7 +322,7 @@ public class ParamDataController {
         List<String> titles = new ArrayList<>();
         titles.add(timeType == TimeTypeEnum.SATELLITE_TIME ? "星上时间" : "插入时间");
         paramIds.forEach(paramId -> {
-            BParam param = CacheService.getBParam(paramId);
+            BParam param = CacheManager.getBParam(paramId);
             if (param == null) {
                 return;
             }

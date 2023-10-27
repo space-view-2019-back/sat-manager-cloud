@@ -1,21 +1,12 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.dynamic.datasource.annotation.DS;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.entity.SServiceLog;
-import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.service.IPGBSatelliteService;
 import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.service.RocketMQService;
-import com.ht.cloud.utils.Base64Util;
-import com.ht.cloud.utils.ServiceLogUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +14,6 @@ import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -51,10 +40,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     @Autowired
     private TDBFrameDataMapper tdFrameDataMapper;
 
-    @Autowired
-    private RocketMQService rocketMQService;
-
-    private final static List<TelemetryTypeEnum> typeEnumList = new ArrayList<TelemetryTypeEnum>() {{
+    private final static List<TelemetryTypeEnum> typeEnumList = new ArrayList<>() {{
         add(TelemetryTypeEnum.REALTIME);
         add(TelemetryTypeEnum.DELAYED);
         add(TelemetryTypeEnum.CAN_REALTIME);
@@ -63,84 +49,37 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         add(TelemetryTypeEnum.CAN_MIXED);
     }};
 
-    private final static String INSERT_SQL_HEADER = "INSERT INTO";
-    private final static String FIELDS = " (satellite_time,data,seq,valid,insert_time,task_id) VALUES ";
 
+    /**
+     * 执行批量保存操作，将指定的SQL语句执行入库操作。
+     *
+     * @param sql 要执行的SQL语句，用于批量保存数据
+     * @throws Exception 如果执行过程中发生异常，则抛出Exception异常
+     */
     @Override
-    public void saveBatch(List<BFrameData> frameDataList) throws Exception {
-        if (CollectionUtil.isEmpty(frameDataList)) {
-            log.error("TD遥测帧批量入库函数传入List为空！");
-            return;
-        }
-        Instant now = Instant.now();
-        List<BFrameData> errorFrameDataList = new ArrayList<>();
-        StringBuffer sqlBuff = new StringBuffer(INSERT_SQL_HEADER);
-        frameDataList.forEach(frameData -> {
-            /* 数据正确性校验 */
-            // 判断数据是否为空
-            if (ObjectUtil.isNull(frameData)) {
-                return;
+    public void saveBatch(String sql) throws Exception {
+        try {
+            this.jdbcTemplate.execute(sql);
+        } catch (UncategorizedSQLException e) {
+            log.error("遥测帧数据批量入库异常！");
+            String cause = e.getCause().getMessage();
+            /* 如果表不存在则自动建表 */
+            if (cause.contains("Table does not exist")) {
+                log.error("存在遥测帧表未分区！");
+                this.partition();
+                this.saveBatch(sql);
             }
-            // 判断数据字段是合理性,主要为两个字段satelliteId与satelliteTime
-            Long satelliteId = frameData.getSatelliteId();
-            Timestamp satelliteTime = frameData.getSatelliteTime();
-            if (ObjectUtil.isNull(satelliteId)
-                    || ObjectUtil.isNull(satelliteTime)
-                    || satelliteTime.toInstant().isAfter(now)) {
-                errorFrameDataList.add(frameData);
-                return;
-            }
-            /* 生产插入SQL，低可读性高性能拼接 */
-            sqlBuff.append(" b_frame_data_")
-                    .append(satelliteId)
-                    .append("_")
-                    .append(frameData.getType())
-                    .append(FIELDS)
-                    .append("(")
-                    .append(satelliteTime.getTime())
-                    .append(",'")
-                    .append(Base64Util.encodeToString(frameData.getData(), false))
-                    .append("',")
-                    .append(frameData.getSeq())
-                    .append(",")
-                    .append(frameData.getValid())
-                    .append(",")
-                    .append(frameData.getInsertTime().getTime())
-                    .append(",")
-                    .append(frameData.getTaskId())
-                    .append(")");
-        });
-
-        /* 避免插入空数据 */
-        if (!INSERT_SQL_HEADER.equals(sqlBuff.toString())) {
-            // log.info("执行SQL：{}", sqlBuff);
-            try {
-                this.jdbcTemplate.execute(sqlBuff.toString());
-            } catch (UncategorizedSQLException e) {
-                log.error("遥测帧数据批量入库异常！");
-                String cause = e.getCause().getMessage();
-                /* 如果表不存在则自动建表 */
-                if (cause.contains("Table does not exist")) {
-                    log.info("存在遥测帧表未分区！");
-                    // 根据建立对应参数分区
-                    List<Long> satelliteIds = frameDataList.stream().map(BFrameData::getSatelliteId).collect(Collectors.toList());
-                    this.partition(satelliteIds);
-                } else {
-                    e.printStackTrace();
-                }
-                /* 重试入库 */
-                throw new RuntimeException(e);
-            }
-        }
-
-        /* 错误数据存储 */
-        if (CollectionUtil.isNotEmpty(errorFrameDataList)) {
-            BFrameData errorData = errorFrameDataList.get(0);
-            SServiceLog serviceLog = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SAT_MIGRATE_ERROR_FRAME, errorFrameDataList, errorData.getTaskId(), errorData.getSatelliteId());
-            rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, serviceLog);
+            throw e;
+        } catch (Exception e) {
+            throw e;
         }
     }
 
+    /**
+     * 为指定的卫星ID集合创建分区表。
+     *
+     * @param satelliteIdList 要创建分区表的卫星ID集合
+     */
     @Override
     public void partition(List<Long> satelliteIdList) {
         log.info("TD数据库：b_frame_data表开始分区...");
@@ -171,6 +110,9 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         ThreadUtil.safeAwait(countDownLatch);
     }
 
+    /**
+     * 为所有卫星ID集合创建分区表。
+     */
     @Override
     public void partition() {
         List<Long> satelliteIds = pgSatelliteService.list()
@@ -179,9 +121,11 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         this.partition(satelliteIds);
     }
 
+    /**
+     * 创建TDengine数据库的超级表。
+     */
     @Override
     public void createSTable() {
         this.tdFrameDataMapper.createSTable();
     }
-
 }

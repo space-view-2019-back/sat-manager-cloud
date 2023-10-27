@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
+import com.ht.cloud.controller.ParamDataController;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
@@ -102,8 +103,8 @@ public class BatchParamStatistics {
                 .showParamValue(true)
                 .build();
         // 进行历史查询
-        return ServiceUtil
-                .getParamDataController()
+        return SpringUtil
+                .getBean(ParamDataController.class)
                 .queryForTable(conditionDTO)
                 .getInfo();
     }

@@ -136,7 +136,7 @@ public class InstructionSendThread extends Thread {
         /*必须含有星时，队列继续运行*/
         if (!isUploadFlag) {
             while (true) {
-                LocalDateTime satelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
+                LocalDateTime satelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), this.instructionData.getTelemetryPlanId(), false);
                 if (ObjectUtil.isNotEmpty(satelliteTime)) {
                     log.info("{} 当前星时{}，队列继续运行", this.instructionData.getSatelliteName(), satelliteTime);
                     break;
@@ -1105,7 +1105,7 @@ public class InstructionSendThread extends Thread {
     private void setInstructionStatus(RTelemetryPlanInstruction currInstruction, InstructionStatusEnum statusEnum, String desc, Boolean updateTime) {
         Integer newStatus = statusEnum.getStatus();
         Long instructionId = currInstruction.getId();
-        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
+        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), currInstruction.getTelemetryPlanId(), false);
         if (null != currentSatelliteTime) {
             /* 获取指令原始状态 */
             RTelemetryPlanInstruction oldInstruction =

@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.service.ICustomRedisService;
 import com.ht.cloud.utils.JacksonUtil;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import java.util.Map;
  * @create: 2022-06-20
  **/
 @Service
+@Primary
 public class CustomRedisServiceImpl extends RedisServiceImpl implements ICustomRedisService {
     @Override
     public Map<Long, BParam> getIdBParamMap() {

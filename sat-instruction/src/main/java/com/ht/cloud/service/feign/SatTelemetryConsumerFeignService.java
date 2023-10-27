@@ -28,6 +28,8 @@ public interface SatTelemetryConsumerFeignService {
      * 获取卫星星时
      */
     @PostMapping("/telemetryFrame/getSatelliteTime")
-    CommonResponse<String> getSatelliteTime(@RequestParam("satelliteId") Long satelliteId, @RequestParam("delay") Boolean delay);
+    CommonResponse<String> getSatelliteTime(@RequestParam("satelliteId") Long satelliteId,
+                                            @RequestParam("taskId") Long taskId,
+                                            @RequestParam("delay") Boolean delay);
 
 }

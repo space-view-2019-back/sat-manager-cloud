@@ -1,15 +1,15 @@
-package com.ht.cloud.lifecycle;
+package com.ht.cloud.cache;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.service.IBCustomizedParamService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -26,17 +26,20 @@ import java.util.stream.Collectors;
  **/
 
 @Slf4j
-@Order(2)
+@Order(3)
 @Component
-public class RunAtStart implements ApplicationRunner {
+public class RedisCacheInitializer implements CommandLineRunner {
     @Autowired
     private IRedisService redisService;
 
     @Autowired
     private IBParamService paramService;
 
+    @Autowired
+    private IBCustomizedParamService customizedParamService;
+
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(String... args) {
         /* 缓存热点数据到Redis */
         initParamIdParamJsonMap();
         this.cacheSatellitePkgParamsMap();
@@ -53,9 +56,7 @@ public class RunAtStart implements ApplicationRunner {
             Map<String, String> pkgCodeBParamJsonsMap = new HashMap<>();
             bParams.stream()
                     .collect(Collectors.groupingBy(e -> e.getParaCode().substring(0, 2)))
-                    .forEach((pkgCode, pkgParams) -> {
-                        pkgCodeBParamJsonsMap.put(pkgCode, JacksonUtil.toJsonString(pkgParams));
-                    });
+                    .forEach((pkgCode, pkgParams) -> pkgCodeBParamJsonsMap.put(pkgCode, JacksonUtil.toJsonString(pkgParams)));
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PKGCODE_BPARAMS, satelliteId), pkgCodeBParamJsonsMap);
         });
     }
@@ -67,18 +68,13 @@ public class RunAtStart implements ApplicationRunner {
         /* 查询所有的遥测参数 */
         List<BParam> params = paramService.list();
         /* 查询用户自定义参数并将其转换为BParam */
-        ServiceUtil.getCustomizedParamService()
-                .list()
-                .forEach(customizedParam -> {
-                    params.add(BParam.convertBCustomizedParam(customizedParam));
-                });
+        customizedParamService.list()
+                .forEach(customizedParam -> params.add(BParam.convertBCustomizedParam(customizedParam)));
 
         Map<Long, List<BParam>> satelliteIdBParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         satelliteIdBParamsMap.forEach((satelliteId, bParams) -> {
             Map<String, String> paraCodeBParamMap = new HashMap<>();
-            bParams.forEach(param -> {
-                paraCodeBParamMap.put(param.getParaCode(), JacksonUtil.toJsonString(param));
-            });
+            bParams.forEach(param -> paraCodeBParamMap.put(param.getParaCode(), JacksonUtil.toJsonString(param)));
             redisService.hSetAll(String.format(RedisGlobalConstant.HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM, satelliteId), paraCodeBParamMap);
         });
     }
@@ -88,13 +84,14 @@ public class RunAtStart implements ApplicationRunner {
      * ,key-paramId value-paramJson
      */
     public static void initParamIdParamJsonMap() {
-        Map<String, String> paramIdParamJsonMap = ServiceUtil.getParamService()
+        Map<String, String> paramIdParamJsonMap = SpringUtil
+                .getBean(IBParamService.class)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
-        ServiceUtil.getRedisService().del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
-        ServiceUtil.getRedisService().hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
-        ServiceUtil.getCustomizedParamService()
+        SpringUtil.getBean(IRedisService.class).del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
+        SpringUtil.getBean(IRedisService.class).hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
+        SpringUtil.getBean(IBCustomizedParamService.class)
                 .list()
                 .forEach(item -> paramIdParamJsonMap.put(item.getId().toString(), JacksonUtil.toJsonString(BParam.convertBCustomizedParam(item))));
     }

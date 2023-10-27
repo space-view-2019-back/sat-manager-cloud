@@ -10,7 +10,10 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -43,6 +46,19 @@ public class IRocketMQServiceImpl implements IRocketMQService {
                 orderlyIdGenerator.nextId(this).toString());
     }
 
+    @Override
+    public void syncBatchSendOrderly(String destination, List<Message<String>> messages) {
+        try {
+            rocketMQOrderlyTemplate.syncSendOrderly(destination, messages, orderlyIdGenerator.nextId(this).toString());
+        } catch (Exception e) {
+            String caused = e.getCause().getMessage();
+            if (caused.contains("timeout")) {
+                this.syncBatchSendOrderly(destination, messages);
+                return;
+            }
+            e.printStackTrace();
+        }
+    }
 
     @Override
     public void asyncSend(String destination, Object message) {

@@ -6,10 +6,12 @@ import cn.hutool.extra.expression.ExpressionUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.entity.BParamData;
+import com.ht.cloud.service.IDEnumerateService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -34,7 +36,7 @@ public class CheckThreadFactory {
 
     static {
         /* 用于Redis正常，项目重启时恢复 订阅数据及订阅线程 */
-        Map<Object, Object> subscribeIdSubscribeJsonMap = ServiceUtil.getRedisService().hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID);
+        Map<Object, Object> subscribeIdSubscribeJsonMap = SpringUtil.getBean(IRedisService.class).hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID);
         subscribeIdSubscribeJsonMap.forEach((key, value) -> {
             CheckSubscribe subscribe = getCheckSubscribe(Long.valueOf(key.toString()));
             if (ObjectUtil.isNotNull(subscribe)) {
@@ -52,7 +54,7 @@ public class CheckThreadFactory {
         String exp = subscribe.getExp();
         String description = subscribe.getDescription();
         List<String> paramIds = RegexUtil.getSnowflakeIds(exp);
-        ServiceUtil.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString(), JacksonUtil.toJsonString(subscribe));
+        SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString(), JacksonUtil.toJsonString(subscribe));
 
         /* 创建lock */
         Object lock = new Object();
@@ -74,7 +76,7 @@ public class CheckThreadFactory {
                     boolean isReady = true;
                     String calcExp = exp;
                     for (String paramId : paramIds) {
-                        Object paramDataObj = ServiceUtil.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId);
+                        Object paramDataObj = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramId);
                         if (ObjectUtil.isNull(paramDataObj)) {
                             log.info("判读规则“{}”跳过判读，原因:参数{}无历史值...", description, paramId);
                             isReady = false;
@@ -136,7 +138,7 @@ public class CheckThreadFactory {
         /* 删除锁 */
         subscribeIdLockMap.remove(subscribeId);
         /* 从Redis中移除订阅规则记录 */
-        ServiceUtil.getRedisService().hDel(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
+        SpringUtil.getBean(IRedisService.class).hDel(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
 
         /* 打印日志 */
         log.info("规则判读线程“{}”，判读中止，订阅已取消！", subscribe.getDescription());
@@ -147,7 +149,7 @@ public class CheckThreadFactory {
      */
     public static void onCheckSuccess(CheckSubscribe subscribe) throws Exception {
         log.info("规则判读线程“{}”，判读成功，触发callback！", subscribe.getDescription());
-        String backendUrl = ServiceUtil.getEnumerateService().getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
+        String backendUrl = SpringUtil.getBean(IDEnumerateService.class).getByLabel("BACKEND_URL").getValue() + subscribe.getCallbackUrl();
         String callbackParam = subscribe.getCallbackParam();
         Object response = null;
 
@@ -168,7 +170,7 @@ public class CheckThreadFactory {
      * 获取CheckSubscribe对象
      */
     public static CheckSubscribe getCheckSubscribe(Long subscribeId) {
-        Object subscribeObj = ServiceUtil.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
+        Object subscribeObj = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_CHECKSUBSCRIBE_SUBSCRIBEID, subscribeId.toString());
 
         if (ObjectUtil.isNull(subscribeObj)) {
             return null;
@@ -188,7 +190,7 @@ public class CheckThreadFactory {
 
         /* 建立参数与判读订阅的关联 */
         paramIds.forEach(paramId -> {
-            ServiceUtil.getRedisService().sAdd(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId.toString());
+            SpringUtil.getBean(IRedisService.class).sAdd(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId.toString());
         });
     }
 
@@ -207,6 +209,6 @@ public class CheckThreadFactory {
      * 取消参数与判读订阅之间的联系
      */
     public static void cancelParamSubscribeConnection(String paramId, String subscribeId) {
-        ServiceUtil.getRedisService().sRemove(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId);
+        SpringUtil.getBean(IRedisService.class).sRemove(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId), subscribeId);
     }
 }

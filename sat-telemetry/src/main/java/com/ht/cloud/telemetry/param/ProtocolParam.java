@@ -1,6 +1,7 @@
 package com.ht.cloud.telemetry.param;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
@@ -112,7 +113,7 @@ public class ProtocolParam {
         try {
             /* 先拿历史缓存 */
             Long paramId = this.param.getId();
-            ParamProcessCache paramProcessCache = CacheService.getParamProcessCache(paramId, unmaskedRawValue);
+            ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
             if (paramProcessCache != null) {
                 /* 如果存在解析缓存，直接读取解析缓存 */
                 return new BParamData(
@@ -127,11 +128,11 @@ public class ProtocolParam {
             byte[] maskedRawValue = maskRawValue(param, unmaskedRawValue);
             String rawValueHex = ByteUtil.toHex(maskedRawValue);
             // 源码值解析值根据协议转换为工程值
-            Double paramValue = getParamValue(this.param, maskedRawValue, this.param.getProcId(), delayFlag);
+            Double paramValue = getParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
             // 工程值格式化
             String paramValueDetail = getParamValueDetail(this.param, paramValue);
             // 将解析结果置入缓存
-            CacheService.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
+            CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
             /* 构建BParamData对象 */
             return new BParamData(
                     this.param, delayFlag == DelayFlagEnum.DELAYED,
@@ -147,7 +148,7 @@ public class ProtocolParam {
     /**
      * 源码值解析值根据协议转换为工程值
      */
-    public static Double getParamValue(BParam param,
+    public static Double getParamValue(Long taskId, BParam param,
                                        byte[] rawValueBytes,
                                        ProcIdTypeEnum procIdType,
                                        DelayFlagEnum delayFlag) throws Exception {
@@ -166,7 +167,7 @@ public class ProtocolParam {
             case COMPLEMENT_CURVE:      // 补码曲线（源码值为补码）
                 return handleCurveType(param, handleComplement(rawValueBytes));
             case TEMPERATURE:           // 温度
-                return handleTemperature(param, handleUnsignedInt(rawValueBytes), delayFlag);
+                return handleTemperature(taskId, param, handleUnsignedInt(rawValueBytes), delayFlag);
             case ASCII:                 // 外挂处理
                 return handleASCII(rawValueBytes);
             default:
@@ -279,13 +280,13 @@ public class ProtocolParam {
         String procDesc = param.getProcDesc();
         long satelliteId = param.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
-        BCurve curve = CacheService.getCurve(satelliteId, procDesc);
+        BCurve curve = CacheManager.getCurve(satelliteId, procDesc);
         if (curve == null) {
             throw new RuntimeException(String.format("对应曲线解析方式%s在曲线表中不存在！", procDesc));
         }
 
         /* 计算曲线 */
-        List<BCurvePoint> curvePoints = CacheService.getCurvePoints(satelliteId, curve.getId());
+        List<BCurvePoint> curvePoints = CacheManager.getCurvePoints(satelliteId, curve.getId());
         if (ObjectUtil.isNull(curvePoints)) {
             throw new RuntimeException(String.format("对应曲线%s对应曲线点不存在！", procDesc));
         }
@@ -331,19 +332,19 @@ public class ProtocolParam {
     /**
      * 处理温度
      */
-    public static Double handleTemperature(BParam param, Double val, DelayFlagEnum delayFlag) throws Exception {
+    public static Double handleTemperature(Long taskId, BParam param, Double val, DelayFlagEnum delayFlag) throws Exception {
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
 
         /* 获取温度解析配置 */
-        BTemperature temperature = CacheService.getTemperature(satelliteId, paraCode);
+        BTemperature temperature = CacheManager.getTemperature(satelliteId, paraCode);
         if (temperature == null) {
             throw new RuntimeException("找不到对应温度解析规则！");
         }
 
         /* 获取热敏电阻配置 */
         Long thermistorId = temperature.getThermistorId();
-        BThermistor thermistor = CacheService.getThermistor(thermistorId);
+        BThermistor thermistor = CacheManager.getThermistor(thermistorId);
         if (thermistor == null) {
             throw new RuntimeException("温度解析异常,找不到对应热敏电阻类型！");
         }
@@ -366,12 +367,12 @@ public class ProtocolParam {
         if (matcher.find()) {
             /* 若存在字母，则是基准电压是其他参数的值 */
             // 获取参数代号的对应参数
-            BParam matchedParam = CacheService.getBParam(satelliteId, referenceVoltage);
+            BParam matchedParam = CacheManager.getBParam(satelliteId, referenceVoltage);
             if (ObjectUtil.isNull(matchedParam)) {
                 throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]不存在！", referenceVoltage));
             }
             // 获取参数历史值
-            BParamData matchedParamData = CacheService.getParamData(matchedParam.getId(), delayFlag);
+            BParamData matchedParamData = CacheManager.getParamData(taskId, matchedParam.getId(), delayFlag);
             if (ObjectUtil.isNull(matchedParamData)) {
                 throw new RuntimeException(String.format("温度解析异常,基准电压参数[%s]无历史值！", referenceVoltage));
             }

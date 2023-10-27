@@ -100,6 +100,7 @@ public class ProviderController {
         // 先做指令圈次记录
         String desc = "寰宇指令_" + name;
         BTelemetryPlan telemetryPlan = plans.get(0);
+        Long telemetryPlanId = telemetryPlan.getId();
         RTelemetryPlanInstruction ins = new RTelemetryPlanInstruction();
         ins.setInstructionType(InstructionTypeEnum.getEnum(type));
         ins.setContent(content);
@@ -110,9 +111,9 @@ public class ProviderController {
         ins.setSendDesc(insStatusEnum.getDesc());
         ins.setInsertTime(reqTime);
         ins.setUpdateTime(LocalDateTime.now());
-        ins.setTelemetryPlanId(telemetryPlan.getId());
+        ins.setTelemetryPlanId(telemetryPlanId);
         ins.setTaskType(telemetryPlan.getTaskType());
-        ins.setTaskId(telemetryPlan.getId());
+        ins.setTaskId(telemetryPlanId);
         ins.setSendType(InsSendTypeEnum.UN_SEND.getType());
         ins.setInstructionSendType(InsSendTypeEnum.UN_SEND.getType());
         ins.setResendCount(1);
@@ -121,7 +122,7 @@ public class ProviderController {
 
         // 保存指令日志记录
         Long instructionId = ins.getId();
-        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), false);
+        LocalDateTime currentSatelliteTime = ServiceUtil.getSatelliteTime(satellite.getId(), telemetryPlanId, false);
         /* 插入指令变更日志 */
         STelemetryPlanInstructionLog instructionLog = new STelemetryPlanInstructionLog();
         instructionLog.setNewValue(ins.getSendStatus());
@@ -138,9 +139,9 @@ public class ProviderController {
         instructionLog.setSatelliteId(satellite.getId());
         instructionLogService.save(instructionLog);
 
-        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlan.getId());
+        InstructionSendThread thread = InstructionSendCenter.satIdSendThreadMap.get(telemetryPlanId);
         if (ObjectUtils.isEmpty(thread)) {
-            log.error("圈次{}未匹配到线程队列", telemetryPlan.getId());
+            log.error("圈次{}未匹配到线程队列", telemetryPlanId);
             return CommonResponse.success();
         }
         thread.addHuanYuInsLogs(ins, desc, insStatusEnum);

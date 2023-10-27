@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.AnalyzeTypeEnum;
@@ -76,7 +77,7 @@ public class ParamStatistics {
                 break;
             }
             case CHANGE: {
-                BParam mainParam = CacheService.getBParam(this.mainParam.getParamId());
+                BParam mainParam = CacheManager.getBParam(this.mainParam.getParamId());
                 int modulus = (2 << (mainParam.getBitEnd() - mainParam.getBitStart() - 1));
                 this.countChangeStatistics = new CountChangeStatistics(modulus);
                 break;

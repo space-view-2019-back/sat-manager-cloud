@@ -8,6 +8,7 @@ package com.ht.cloud.telemetry.frame;
  **/
 
 import cn.hutool.core.date.TimeInterval;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BSatellite;
@@ -15,7 +16,10 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.RegexUtil;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -80,7 +84,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
 
         /* 校验数据正确性 */
         Long satelliteId = satellite.getId();
-        BPackage pkg = CacheService.getBPackage(satelliteId, pkgCode);
+        BPackage pkg = CacheManager.getBPackage(satelliteId, pkgCode);
         if (!validate(pkg, pkgCode, pkgLen, pkgData)) {
             return null;
         }
@@ -97,10 +101,10 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         this.delayFlag = DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > 180);
 
         // 将星时放入缓存
-        CacheService.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
+        CacheManager.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
         // 获取防重复处理过的星上时间
-        this.satelliteTime = CacheService.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
+        this.satelliteTime = CacheManager.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(

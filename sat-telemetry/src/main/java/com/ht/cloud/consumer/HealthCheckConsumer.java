@@ -1,6 +1,7 @@
 package com.ht.cloud.consumer;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -17,9 +18,12 @@ import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.model.vo.HealthCheckDetail;
 import com.ht.cloud.model.vo.HealthCheckResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.messaging.support.MessageBuilder;
 
 import java.sql.Timestamp;
 import java.util.*;
@@ -133,12 +137,13 @@ public class HealthCheckConsumer {
 
     private static void updateParamDataRedisCache(List<BParamData> paramDataList) {
         /* 缓存新进值 */
-        CacheService.cacheCurrentParamData(paramDataList);
+        CacheManager.cacheCurrentParamData(paramDataList);
 
         /* 将新进值放入Redis */
         Map<String, String> paramIdParamDataJsonMap = paramDataList.stream()
                 .collect(Collectors.toMap(e -> e.getParamId().toString(), JacksonUtil::toJsonString, (e1, e2) -> e2));
-        ServiceUtil.getRedisService().hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
+        SpringUtil.getBean(IRedisService.class)
+                .hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID, paramIdParamDataJsonMap);
     }
 
     /**
@@ -213,13 +218,13 @@ public class HealthCheckConsumer {
         }
 
         /* 开始进行健康判读 */
-        BSatellite satellite = CacheService.getSatellite(packageData.getBPackage().getSatelliteId());
+        BSatellite satellite = CacheManager.getSatellite(packageData.getBPackage().getSatelliteId());
         Long satelliteId = satellite.getId();
         paramDataList.forEach(paramData -> {
             try {
                 /* 获取参数信息 */
                 Long paramId = paramData.getParamId();
-                BParam param = CacheService.getBParam(paramId);
+                BParam param = CacheManager.getBParam(paramId);
                 String paramIdStr = paramId.toString();
 
                 /* 触发判读订阅 */
@@ -229,11 +234,11 @@ public class HealthCheckConsumer {
                 // }
 
                 /* 不需要判读直接推WebSocket */
-                List<BParamRule> paramRules = CacheService.getParamRules(paramId);
+                List<BParamRule> paramRules = CacheManager.getParamRules(paramId);
                 HealthCheckResult checkResult = null;
                 if (healthCheckFlag && paramRules != null) {
                     /* 健康状态判读 */
-                    checkResult = ServiceUtil.getParamRuleService().healthCheck(false, satelliteId, param, paramData, paramRules);
+                    checkResult = SpringUtil.getBean(IBParamRuleService.class).healthCheck(false, satelliteId, param, paramData, paramRules);
                     paramData = checkResult.getParamData();
                 }
 
@@ -256,13 +261,13 @@ public class HealthCheckConsumer {
                         .filter(checkDtl -> ObjectUtil.isNotEmpty(checkDtl.getParamRule()))
                         .forEach(checkDtl -> {
                             Long paramRuleId = checkDtl.getParamRule().getId();
-                            Object historyValue = ServiceUtil.getRedisService().hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
+                            Object historyValue = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
                             String currentRawValue = checkDtl.getParamData().getRawValue();
                             if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 String errorFmt = "判断[%s]错误";
                                 userMessageList.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                                ServiceUtil.getRedisService().hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, PARAM_ERROR_HISTORY_EXPIRE_SECOND);
+                                SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, PARAM_ERROR_HISTORY_EXPIRE_SECOND);
                                 log.error(checkDtl.getMessage());
                             } else {
                                 // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
@@ -271,7 +276,7 @@ public class HealthCheckConsumer {
             } catch (Exception e) {
                 log.error(String.format("卫星[%s]实时遥测参数[%s]健康判读异常",
                         satellite.getCnName(),
-                        CacheService.getBParam(paramData.getParamId()).getParaCode()), e);
+                        CacheManager.getBParam(paramData.getParamId()).getParaCode()), e);
             }
         });
 
@@ -320,7 +325,7 @@ public class HealthCheckConsumer {
         if (CollectionUtil.isEmpty(paramDataListToPush)) {
             return;
         }
-        ServiceUtil.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, paramDataListToPush);
+        SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, paramDataListToPush);
     }
 
     /**
@@ -331,11 +336,17 @@ public class HealthCheckConsumer {
             return;
         }
         /* 将frameData置入圈次帧缓存中，用于前端查看实时遥测帧质量图 */
-        CacheService.appendTaskFrameData(frameData.getTaskId(), frameData);
+        CacheManager.appendTaskFrameData(frameData.getTaskId(), frameData);
 
         /* 将frameData置入数据同步队列 */
         Timestamp correctedSatelliteTime = frameData.getCorrectedSatelliteTime();
-        ServiceUtil.getRedisService().lPush(correctedSatelliteTime == null ? RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_FRAMEDATA : RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_FRAMEDATA, JacksonUtil.toJsonString(frameData));
+        if (correctedSatelliteTime == null) {
+            // 若未进行星时校准，将数据录入TDengine
+            SpringUtil.getBean(IRocketMQService.class).syncSendOrderly(RocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG, frameData);
+        } else {
+            // 若未进行星时校准，将数据录入PostgreSQL
+            SpringUtil.getBean(IRocketMQService.class).syncSendOrderly(RocketMQGlobalConstant.TOPIC_POSTGRESQL_FRAME_DATA_SAVE_MSG, frameData);
+        }
     }
 
     private static void savePackageDataToTD(List<BPackageData> packageDataList) {
@@ -343,7 +354,17 @@ public class HealthCheckConsumer {
             return;
         }
         /* 将BPackageData置入数据同步队列 */
-        ServiceUtil.getRedisService().lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_TDENGINE_PACKAGEDATA, packageDataList.stream().map(JacksonUtil::toJsonString).toArray());
+        SpringUtil.getBean(IRocketMQService.class)
+                .syncBatchSendOrderly(
+                        RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
+                        packageDataList.stream()
+                                .map(e -> {
+                                    e.setBPackage(null);
+                                    e.setParamDataList(null);
+                                    return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
+                                })
+                                .toList()
+                );
     }
 
     private static void savePackageDataToPG(List<BPackageData> packageDataList) {
@@ -351,7 +372,17 @@ public class HealthCheckConsumer {
             return;
         }
         /* 将BPackageData置入数据同步队列 */
-        ServiceUtil.getRedisService().lPushAll(RedisGlobalConstant.LIST_SMC_MIGRATE_POSTGRE_PACKAGEDATA, packageDataList.stream().map(JacksonUtil::toJsonString).toArray());
+        SpringUtil.getBean(IRocketMQService.class)
+                .syncBatchSendOrderly(
+                        RocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG,
+                        packageDataList.stream()
+                                .map(e -> {
+                                    e.setBPackage(null);
+                                    e.setParamDataList(null);
+                                    return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
+                                })
+                                .toList()
+                );
     }
 
     /**
@@ -364,14 +395,14 @@ public class HealthCheckConsumer {
         BSatellite satellite = userMessageListToSave.get(0).getSatellite();
         userMessageListToSave.forEach(item -> item.setTitle(satellite.getCnName() + "_" + item.getTitle()));
         /* 用户消息入库 */
-        ServiceUtil.getUserMessageService().saveBatch(userMessageListToSave);
+        SpringUtil.getBean(IRUserMessageService.class).saveBatch(userMessageListToSave);
         // 圈次标识错误，有效期三天
-        ServiceUtil.getRedisService().set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
+        SpringUtil.getBean(IRedisService.class).set(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, telemetryPlanIdId), Boolean.FALSE.toString(), 60 * 60 * 24 * 3);
         List<DingTalkMessage> dingMessageList = new ArrayList<>(); // 推送钉钉消息
         List<WebSocketMessage> userMsgList = new ArrayList<>(); // 推送给用户的消息
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
-        List<SUser> pushUserList = ServiceUtil.getSatBasicFeignService().getUserIdsByCode(satellite.getId(), Collections.singletonList("screen")).getInfo();
+        List<SUser> pushUserList = SpringUtil.getBean(SatBasicFeignService.class).getUserIdsByCode(satellite.getId(), Collections.singletonList("screen")).getInfo();
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();
             /* 生成钉钉消息对象 */
@@ -395,15 +426,15 @@ public class HealthCheckConsumer {
 
         try {
             /* 钉钉消息推送 */
-            ServiceUtil.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
+            SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(dingMessageList.get(0).getSatelliteId().toString()), dingMessageList);
         } catch (Exception e) {
             log.error("健康判读钉钉消息推送异常!", e);
         }
 
         /* 用户消息持久化与推送 */
         if (CollectionUtil.isNotEmpty(addUserSubscribeList)) {
-            ServiceUtil.getUserSubscribeMessageService().saveBatch(addUserSubscribeList);
-            ServiceUtil.getRocketMQService().asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, userMsgList);
+            SpringUtil.getBean(IRUserSubscribeMessageService.class).saveBatch(addUserSubscribeList);
+            SpringUtil.getBean(IRocketMQService.class).asyncSendOrderly(RocketMQGlobalConstant.TOPIC_WEBSOCKET_PUSH_MSG, userMsgList);
         }
     }
 

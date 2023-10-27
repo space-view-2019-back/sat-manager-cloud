@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.List;
  * @since 2020-07-01
  */
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BPackage implements Serializable {
 
@@ -91,7 +93,7 @@ public class BPackage implements Serializable {
         BPackage pkg = new BPackage();
         pkg.setId(customizedPackage.getId());
         pkg.setPkgCode(customizedPackage.getPkgCode());
-        pkg.setPkgDesc("_"+customizedPackage.getPkgDesc());
+        pkg.setPkgDesc("_" + customizedPackage.getPkgDesc());
         pkg.setSatelliteId(customizedPackage.getSatelliteId());
         pkg.setCustomizedPackage(customizedPackage);
         pkg.setSort(1);
@@ -113,8 +115,8 @@ public class BPackage implements Serializable {
         return pkg;
     }
 
-    public String getPackageCode(){
-        if(null == customizedPackage){
+    public String getPackageCode() {
+        if (null == customizedPackage) {
             return pkgCode;
         }
         return customizedPackage.getId().toString();

@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.dao.mapper.BParamRuleMapper;
@@ -132,7 +133,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
         String[] paramRuleIds = associatedRuleId.split(",");
         Long telemetryPlanId = currData.getTaskId(), satelliteId = currData.getSatelliteId();
         for (String ruleId : paramRuleIds) {
-            BParamRule paramRule = CacheService.getParamRule(Long.valueOf(ruleId));
+            BParamRule paramRule = CacheManager.getParamRule(Long.valueOf(ruleId));
             if (null == paramRule) {
                 pushRuleCfgErrorMsg(satelliteId, telemetryPlanId, "参数规则配置不全", Long.valueOf(ruleId));
                 log.error("参数规则配置不全，请检查{}", ruleId);
@@ -413,7 +414,7 @@ public class BParamRuleServiceImpl extends ServiceImpl<BParamRuleMapper, BParamR
      */
     private BParamData getHistoryData(Long telemetryPlanId, BParam param) {
         long paramId = param.getId();
-        BParamData preParamData = CacheService.getPreParamData(paramId);
+        BParamData preParamData = CacheManager.getPreParamData(paramId);
         if (preParamData == null) {
             return null;
         }

@@ -1,9 +1,9 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.ht.cloud.lifecycle.RunAtStart;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.cache.RedisCacheInitializer;
 import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.utils.CacheService;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,9 +16,9 @@ public class ParamRuleController {
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<Object> resetCache() {
         /* 刷新相关参数规则缓存 */
-        RunAtStart.initParamIdParamJsonMap();
-        CacheService.buildIdParamRuleCache();
-        CacheService.buildParamIdRulesCache();
+        RedisCacheInitializer.initParamIdParamJsonMap();
+        CacheManager.buildIdParamRuleCache();
+        CacheManager.buildParamIdRulesCache();
         return CommonResponse.success();
     }
 }

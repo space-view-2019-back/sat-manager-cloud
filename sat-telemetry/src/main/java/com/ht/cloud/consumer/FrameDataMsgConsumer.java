@@ -1,5 +1,6 @@
 package com.ht.cloud.consumer;
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -8,12 +9,10 @@ import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
-import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.ThreadUtil;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
@@ -22,6 +21,7 @@ import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -34,10 +34,10 @@ import org.springframework.stereotype.Component;
  **/
 
 @Slf4j
-@Order(3)
+@Order(999)
 @Component
 @Profile("!testMode")
-public class FrameDataMsgConsumer {
+public class FrameDataMsgConsumer implements CommandLineRunner {
 
     @Value("${spring.application.name}")
     private String applicationName;
@@ -45,11 +45,41 @@ public class FrameDataMsgConsumer {
     @Autowired
     private RocketMQProperties properties;
 
+    @Autowired
+    private IRedisService redisService;
+
     private DefaultMQPushConsumer normalFrameConsumer;
 
     private DefaultMQPushConsumer canFrameConsumer;
 
     private boolean canFrameConsumeSuspended = false;
+
+    @Override
+    public void run(String... args) throws Exception {
+        if (!"sat-telemetry-consumer".equals(applicationName)) {
+            log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
+            return;
+        }
+
+        log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                normalFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                canFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        this.scheduleConsumer();
+    }
 
     /**
      * 对消费器进行调度
@@ -65,7 +95,7 @@ public class FrameDataMsgConsumer {
                 }
 
                 try {
-                    if (ServiceUtil.getRedisService().hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                    if (redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
                         if (!canFrameConsumeSuspended) {
                             log.info("实时遥测过境，CAN数据消费暂停...");
                             canFrameConsumer.suspend();
@@ -85,35 +115,6 @@ public class FrameDataMsgConsumer {
                 ThreadUtil.safeSleep(interval);
             }
         }).start();
-    }
-
-    @PostConstruct
-    public void consume() {
-        if (!"sat-telemetry-consumer".equals(applicationName)) {
-            log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
-            return;
-        }
-
-        log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            try {
-                CacheService.checkReady();
-                normalFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
-
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            try {
-                CacheService.checkReady();
-                canFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
-
-        this.scheduleConsumer();
     }
 
     private DefaultMQPushConsumer buildConsumer(String topic, String group) throws Exception {
@@ -140,7 +141,7 @@ public class FrameDataMsgConsumer {
                 /* 校验遥测帧是否重复 */
                 Long satelliteId = frameDataMessage.getSatelliteId();
                 if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
-                    BSatellite satellite = CacheService.getSatellite(satelliteId);
+                    BSatellite satellite = CacheManager.getSatellite(satelliteId);
                     log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
@@ -160,7 +161,7 @@ public class FrameDataMsgConsumer {
                         HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
-                    log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheService.getSatellite(satelliteId).getCnName(), mqMsgId), e);
+                    log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheManager.getSatellite(satelliteId).getCnName(), mqMsgId), e);
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;

@@ -6,6 +6,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
@@ -134,7 +135,7 @@ public class TelemetryFrameController {
 
         /* 获取圈次遥测帧数据 */
         // 判断Redis中是否存在对应圈次的遥测帧缓存
-        List<BFrameData> frameDataList = CacheService.getTaskFrameDataList(planId);
+        List<BFrameData> frameDataList = CacheManager.getTaskFrameDataList(planId);
         if (frameDataList == null) {
             LocalDateTime actualEndTime = plan.getActualEndTime();
             boolean passing = ObjectUtil.isEmpty(actualEndTime);
@@ -142,7 +143,7 @@ public class TelemetryFrameController {
             frameDataList = this.tdFrameDataService.query(satelliteId, plan.getId(), TimeTypeEnum.INSERT_TIME, false, actualStartTime, queryEndTime);
             if (!passing && CollectionUtil.isNotEmpty(frameDataList)) {
                 // 如果过境完毕，将查询出的数据存入Redis缓存中，作为热点数据
-                CacheService.cacheTaskFrameDataList(planId, frameDataList);
+                CacheManager.cacheTaskFrameDataList(planId, frameDataList);
             }
         }
 
@@ -217,7 +218,7 @@ public class TelemetryFrameController {
         if (BSatellite.FrameTypeEnum.REGULAR.equals(satellite.getFrameType())) {
             pattern = Pattern.compile(satellite.getRegularFrameParseConfig().getFrameRegex());
         } else {
-            pattern = CacheService.getAlnesPkgPattern(satelliteId);
+            pattern = CacheManager.getAlnesPkgPattern(satelliteId);
         }
         Matcher matcher = pattern.matcher(hexData);
         while (matcher.find()) {
@@ -292,8 +293,8 @@ public class TelemetryFrameController {
      */
     @RequestMapping("/getSatelliteTime")
     @SaCheckPermission(value = "内部使用")
-    public CommonResponse<String> getSatelliteTime(Long satelliteId, Boolean delay) {
-        Timestamp satelliteTime = CacheService.getSatelliteTime(satelliteId, DelayFlagEnum.getEnum(delay));
+    public CommonResponse<String> getSatelliteTime(Long satelliteId, Long taskId, Boolean delay) {
+        Timestamp satelliteTime = CacheManager.getSatelliteTime(satelliteId, taskId, DelayFlagEnum.getEnum(delay));
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         return CommonResponse.success(formattedTime);
     }

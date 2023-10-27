@@ -1,7 +1,5 @@
 package com.ht.cloud.service;
 
-import com.ht.cloud.model.entity.BFrameData;
-
 import java.util.List;
 
 /**
@@ -15,24 +13,27 @@ import java.util.List;
 public interface ITDBFrameDataService {
 
     /**
-     * 批量数据插入
+     * 执行批量保存操作，将指定的SQL语句执行入库操作。
      *
-     * @param frameDataList 插入的数据
+     * @param sql 要执行的SQL语句，用于批量保存数据
+     * @throws Exception 如果执行过程中发生异常，则抛出Exception异常
      */
-    void saveBatch(List<BFrameData> frameDataList) throws Exception;
+    void saveBatch(String sql) throws Exception;
 
     /**
-     * 遥测帧表分区
+     * 为指定的卫星ID集合创建分区表。
+     *
+     * @param satelliteIdList 要创建分区表的卫星ID集合
      */
     void partition(List<Long> satelliteIdList);
 
     /**
-     * 遥测帧表分区
+     * 为所有卫星ID集合创建分区表。
      */
     void partition();
 
     /**
-     * 创建超级表
+     * 创建TDengine数据库的超级表。
      */
     void createSTable();
 

@@ -72,6 +72,20 @@ public class RocketMQGlobalConstant {
     public static final String CONSUMER_CHANNEL_DATA_MSG_GROUP = "consumer_channel_data_msg_group_";
 
     /**
+     * PostgreSQL遥测帧入库数据推送渠道号
+     * 推送内容：遥测帧数据
+     */
+    public static final String TOPIC_POSTGRESQL_FRAME_DATA_SAVE_MSG = "topic_postgresql_frame_data_save_msg";
+    public static final String CONSUMER_POSTGRESQL_FRAME_DATA_SAVE_MSG_GROUP = "consumer_postgresql_frame_data_save_msg_group";
+
+    /**
+     * PostgreSQL遥测包入库数据推送渠道号
+     * 推送内容：遥测包数据
+     */
+    public static final String TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG = "topic_postgresql_package_data_save_msg";
+    public static final String CONSUMER_POSTGRESQL_PACKAGE_DATA_SAVE_MSG_GROUP = "consumer_postgresql_package_data_save_msg_group";
+
+    /**
      * TDengine遥测帧入库数据推送渠道号
      * 推送内容：遥测帧数据
      */

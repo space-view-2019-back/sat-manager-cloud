@@ -1,5 +1,6 @@
 package com.ht.cloud.telemetry.pkg;
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
@@ -7,7 +8,6 @@ import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import lombok.Data;
 import lombok.Getter;
@@ -39,11 +39,11 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                                    DelayFlagEnum delayFlag, Boolean canFlag,
                                    Boolean valid, Boolean unpackParam,
                                    byte[] data) {
-        this.taskId = taskId;
+        super.taskId = taskId;
         this.satellite = satellite;
         this.insertTime = insertTime;
         this.pkg = pkg;
-        this.params = CacheService.getPkgBParams(pkg.getId());
+        this.params = CacheManager.getPkgBParams(pkg.getId());
         this.delayFlag = delayFlag;
         this.canFlag = canFlag;
         this.valid = valid;
@@ -104,7 +104,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             // 截取包识别码，1~2字节
             byte identifier = searchData[searchIndex + 1];
             // 判断包类型
-            BPackage pkg = CacheService.getBPackage(satelliteId, identifier);
+            BPackage pkg = CacheManager.getBPackage(satelliteId, identifier);
             // 获取包长，4~6字节
             byte[] pkgLen = ByteUtil.subByLength(searchData, searchIndex + 4, 2);
             int pkgDataLen = ByteUtil.toInt(pkgLen) + 1;
@@ -194,20 +194,20 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
         List<BParamData> paramDataList = new ArrayList<>(params.length);
         for (BParam param : params) {
             Long paramId = param.getId();
-            ProtocolParam protocolParam = CacheService.getParamIdProtocolParamCache(paramId);
+            ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(paramId);
 
             try {
                 byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
 
                 /* 开始解析参数 */
                 BParamData paramData = protocolParam.unpack(
-                        this.taskId,
+                        super.taskId,
                         this.delayFlag,
                         unmaskedRawValue,
                         this.satelliteTime, this.insertTime);
 
                 if (paramData != null) {
-                    CacheService.cacheParamData(paramId, delayFlag, paramData);
+                    CacheManager.cacheParamData(super.taskId, paramId, delayFlag, paramData);
                     paramDataList.add(paramData);
                 }
             } catch (Exception e) {
@@ -227,14 +227,14 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
         BSatellite.RegularFrameParseConfig frameParseConfig = satellite.getRegularFrameParseConfig();
 
         /* 计算当前星时 */
-        BParam secondsParam = CacheService.getBParam(satelliteId, "YY001");
+        BParam secondsParam = CacheManager.getBParam(satelliteId, "YY001");
         int seconds = ByteUtil.toInt(ByteUtil.subByLength(this.data, secondsParam.getParaOffset(), secondsParam.getParaLen()));
-        BParam msParam = CacheService.getBParam(satelliteId, "YY002");
+        BParam msParam = CacheManager.getBParam(satelliteId, "YY002");
         int ms = ByteUtil.toInt(ByteUtil.subByLength(this.data, msParam.getParaOffset(), msParam.getParaLen()));
         Timestamp satelliteTime = new Timestamp(frameParseConfig.getSatelliteTimeBaseTime().getTime() + seconds * 1000L + ms);
 
         /* 将解析出的星时置入缓存 */
-        CacheService.cacheSatelliteTime(satelliteId, this.delayFlag, satelliteTime);
+        CacheManager.cacheSatelliteTime(satelliteId, super.taskId, this.delayFlag, satelliteTime);
         return satelliteTime;
     }
 
@@ -300,7 +300,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
         public void setLeftPackage(RegularTelemetryPackage leftPackage) {
             /* 设置遗留包星时为上一帧星时 */
             DelayFlagEnum delayFlag = leftPackage.getDelayFlag();
-            Timestamp satelliteTime = CacheService.getSatelliteTime(this.satelliteId, delayFlag);
+            Timestamp satelliteTime = CacheManager.getSatelliteTime(this.satelliteId, parseConfig.getTelemetryPlanId(), delayFlag);
             if (satelliteTime == null) {
                 return;
             }
@@ -328,7 +328,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
         public void addPackages(RegularTelemetryPackage pkg) {
             /* 获取星时 */
             DelayFlagEnum delayFlag = pkg.getDelayFlag();
-            Timestamp satelliteTime = CacheService.getSatelliteTime(this.satelliteId, delayFlag);
+            Timestamp satelliteTime = CacheManager.getSatelliteTime(this.satelliteId, parseConfig.getTelemetryPlanId(), delayFlag);
             if (delayFlag == DelayFlagEnum.DELAYED && satelliteTime == null) {
                 log.error("{},当前暂无delayedSatelliteTime，当前遥测帧延时遥测包{}已被丢弃！", this.satellite.getCnName(), pkg.getPkg().getPkgDesc());
                 return;
@@ -372,6 +372,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             if (leftData.length > 300) {
                 // 包长最大不会超过300，避免因为异常情况导致数据无限留给下一帧
                 this.leftData = null;
+                return;
             }
 
             this.leftData = leftData;

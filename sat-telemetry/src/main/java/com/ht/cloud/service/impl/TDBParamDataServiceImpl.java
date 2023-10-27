@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
@@ -9,7 +10,6 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -46,7 +46,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         /* 参数校验 */
         List<BParam> params = new ArrayList<>();
         for (Long paramId : paramIds) {
-            BParam param = CacheService.getBParam(paramId);
+            BParam param = CacheManager.getBParam(paramId);
             if (param == null) {
                 log.error("错误的参数ID {}", paramId);
                 continue;
@@ -92,7 +92,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
                     .get(packageData.getPackageId())
                     .forEach(param -> {
                         try {
-                            BParamData paramData = CacheService
+                            BParamData paramData = CacheManager
                                     .getParamIdProtocolParamCache(param.getId())
                                     .unpack(null,
                                             packageData.getDelayFlagEnum(),

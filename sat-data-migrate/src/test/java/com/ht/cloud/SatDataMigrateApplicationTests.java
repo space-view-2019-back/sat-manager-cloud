@@ -95,10 +95,24 @@ public class SatDataMigrateApplicationTests {
     @Test
     public void dropTDPackageTable() {
         pgBPackageService.lambdaQuery()
-                .eq(BPackage::getSatelliteId, 1669533018032275457L)
+                .notIn(BPackage::getSatelliteId, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 9L, 12L, 13L, 14L, 15L, 1669533265940807681L, 1669533294965391361L, 1669533018032275457L)
                 .list()
-                .forEach(pkg -> {
-                    tdBPackageDataService.dropTables(pkg.getId());
+                .stream()
+                .parallel()
+                .forEach(pkg -> tdBPackageDataService.dropTables(pkg.getId()));
+    }
+
+    @Test
+    public void countPackageBySatellite() {
+        this.pgSatelliteService
+                .lambdaQuery()
+                .notIn(BSatellite::getId, 1L, 2L, 3L, 4L, 5L, 6L, 7L, 9L, 12L, 13L, 14L, 15L, 1669533265940807681L, 1669533294965391361L, 1669533018032275457L)
+                .orderByAsc(BSatellite::getId)
+                .list()
+                .forEach(satellite -> {
+                    Long satelliteId = satellite.getId();
+                    long count = tdBPackageDataService.count(satelliteId);
+                    log.info("卫星{}遥测包数量为{}", satelliteId, count);
                 });
     }
 

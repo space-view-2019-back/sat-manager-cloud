@@ -1,5 +1,6 @@
 package com.ht.cloud.telemetry.param.factory;
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.exception.ParamDataNullException;
 import com.ht.cloud.model.entity.BCustomizedParam;
 import com.ht.cloud.model.entity.BSatellite;
@@ -7,7 +8,10 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.vo.orekit.GPSData;
 import com.ht.cloud.model.vo.orekit.OrbitElement;
 import com.ht.cloud.model.vo.orekit.OrbitParam;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.OrbitDateUtil;
+import com.ht.cloud.utils.OrbitMathUtil;
+import com.ht.cloud.utils.OrbitUtil;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -51,23 +55,22 @@ public class QX1ParamDataFactory extends CustomizedParamDataFactory {
     private double produceEu(int index) throws ParamDataNullException {
         /* 以下基准时间和参数均为QX-1的 */
         LocalDateTime baseTime = DateUtil.toLocalDateTime("2012-07-01 00:00:00", "yyyy-MM-dd HH:mm:ss");
-        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheService.getSatelliteTime(super.satelliteId, DelayFlagEnum.REALTIME));
+        LocalDateTime satelliteTime = DateUtil.toLocalDateTime(CacheManager.getSatelliteTime(super.satelliteId, super.taskId, DelayFlagEnum.REALTIME));
         satelliteTime = satelliteTime.minusHours(8); // 星时UTC
         double gpsTime = Duration.between(baseTime, satelliteTime).getSeconds(); // GPS时间
 
-        Long satelliteId = this.getSatellite().getId();
-        float za031 = CacheService.getParamValue(satelliteId, "ZA031", DelayFlagEnum.REALTIME).floatValue();
-        float za032 = CacheService.getParamValue(satelliteId, "ZA032", DelayFlagEnum.REALTIME).floatValue();
-        float za033 = CacheService.getParamValue(satelliteId, "ZA033", DelayFlagEnum.REALTIME).floatValue();
-        float za034 = CacheService.getParamValue(satelliteId, "ZA034", DelayFlagEnum.REALTIME).floatValue();
+        float za031 = CacheManager.getParamValue(super.taskId, super.satelliteId, "ZA031", DelayFlagEnum.REALTIME).floatValue();
+        float za032 = CacheManager.getParamValue(super.taskId, super.satelliteId, "ZA032", DelayFlagEnum.REALTIME).floatValue();
+        float za033 = CacheManager.getParamValue(super.taskId, super.satelliteId, "ZA033", DelayFlagEnum.REALTIME).floatValue();
+        float za034 = CacheManager.getParamValue(super.taskId, super.satelliteId, "ZA034", DelayFlagEnum.REALTIME).floatValue();
         Float[] Qbi = new Float[]{za031, za032, za033, za034}; // 闭环使用四元数Qbi(ZA031~ZA034)
-        float ys003 = CacheService.getParamValue(satelliteId, "YS003", DelayFlagEnum.REALTIME).floatValue();
-        float ys004 = CacheService.getParamValue(satelliteId, "YS004", DelayFlagEnum.REALTIME).floatValue();
-        float ys005 = CacheService.getParamValue(satelliteId, "YS005", DelayFlagEnum.REALTIME).floatValue();
+        float ys003 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS003", DelayFlagEnum.REALTIME).floatValue();
+        float ys004 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS004", DelayFlagEnum.REALTIME).floatValue();
+        float ys005 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS005", DelayFlagEnum.REALTIME).floatValue();
         Float[] gpsR = new Float[]{ys003, ys004, ys005}; // YS003-YS005
-        float ys006 = CacheService.getParamValue(satelliteId, "YS006", DelayFlagEnum.REALTIME).floatValue();
-        float ys007 = CacheService.getParamValue(satelliteId, "YS007", DelayFlagEnum.REALTIME).floatValue();
-        float ys008 = CacheService.getParamValue(satelliteId, "YS008", DelayFlagEnum.REALTIME).floatValue();
+        float ys006 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS006", DelayFlagEnum.REALTIME).floatValue();
+        float ys007 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS007", DelayFlagEnum.REALTIME).floatValue();
+        float ys008 = CacheManager.getParamValue(super.taskId, super.satelliteId, "YS008", DelayFlagEnum.REALTIME).floatValue();
         Float[] gpsV = new Float[]{ys006, ys007, ys008}; // YS006-YS008
 
         /* 计算各种儒略日 */

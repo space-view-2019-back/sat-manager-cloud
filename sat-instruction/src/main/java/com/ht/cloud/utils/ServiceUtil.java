@@ -120,10 +120,10 @@ public class ServiceUtil {
     /**
      * 获取卫星星时
      */
-    public static LocalDateTime getSatelliteTime(Long satelliteId, Boolean delay) {
-        CommonResponse<String> satelliteTimeResp = ServiceUtil.util.satTelemetryConsumerFeignService.getSatelliteTime(satelliteId, delay);
+    public static LocalDateTime getSatelliteTime(Long satelliteId, Long taskId, Boolean delay) {
+        CommonResponse<String> satelliteTimeResp = ServiceUtil.util.satTelemetryConsumerFeignService.getSatelliteTime(satelliteId, taskId, delay);
         if (!satelliteTimeResp.isStatus()
-            || StrUtil.isEmpty(satelliteTimeResp.getInfo())) {
+                || StrUtil.isEmpty(satelliteTimeResp.getInfo())) {
             return null;
         }
         String formattedSatelliteTime = satelliteTimeResp.getInfo();

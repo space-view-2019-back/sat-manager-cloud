@@ -1,5 +1,10 @@
 package com.ht.cloud.service;
 
+
+import org.springframework.messaging.Message;
+
+import java.util.List;
+
 /**
  * @program: sat-manager-cloud
  * @description:
@@ -8,6 +13,8 @@ package com.ht.cloud.service;
  **/
 public interface IRocketMQService {
     void syncSendOrderly(String destination, Object message);
+
+    void syncBatchSendOrderly(String destination, List<Message<String>> messages);
 
     void asyncSend(String destination, Object message);
 

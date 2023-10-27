@@ -24,4 +24,15 @@
             #{type}
         )
     </update>
+
+    <select id="count" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM
+        b_package_data
+        WHERE
+        package_id IN
+        <foreach collection="packageIds" item="packageId" separator="," open="(" close=")">
+            #{packageId}
+        </foreach>
+    </select>
 </mapper>

@@ -7,6 +7,7 @@ package com.ht.cloud.telemetry.frame;
  * @create: 2021-03-16
  **/
 
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BSatellite;
@@ -88,7 +89,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         FrameUnpackResult frameUnpackResult = new FrameUnpackResult(super.makeBFrameData(), packageDataList);
 
         /* 缓存当前帧到本地内存，作为下一帧遥测帧的上一帧遥测帧信息 */
-        CacheService.cacheRegularTelemetryFrame(this);
+        CacheManager.cacheRegularTelemetryFrame(this);
 
         /* 生产自定义包数据（全为实时遥测） */
         // if (this.parseConfig.getParseCustomizedParam()) {
@@ -192,7 +193,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
     public Boolean checkContinuous() {
         super.frameCount = ByteUtil.toInt(this.count);
         /* 获取上一帧数据 */
-        this.preFrame = CacheService.getRegularTelemetryFrame(this.satelliteId);
+        this.preFrame = CacheManager.getRegularTelemetryFrame(this.satelliteId, this.taskId);
         if (this.preFrame == null) {
             return false;
         }
@@ -258,7 +259,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         return new RegularTelemetryPackage(
                 this.parseConfig.getTelemetryPlanId(),
                 this.satellite, this.insertTime,
-                CacheService.getBPackage(satelliteId, "30"),
+                CacheManager.getBPackage(satelliteId, "30"),
                 DelayFlagEnum.REALTIME, this.parseConfig.getCanFlag(),
                 this.valid, this.parseConfig.getParseParam(),
                 this.fixedPackageData);
