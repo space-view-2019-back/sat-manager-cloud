@@ -63,7 +63,7 @@
         <!-- db & orm -->
         <druid.version>1.2.20</druid.version>
         <dynamic-datasource.version>4.1.3</dynamic-datasource.version>
-        <mybatis-plus-boot-starter.version>3.5.3.2</mybatis-plus-boot-starter.version>
+        <mybatis-plus-boot-starter.version>3.5.4</mybatis-plus-boot-starter.version>
         <taos-jdbcdriver.version>3.2.5</taos-jdbcdriver.version>
         <!-- <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version> -->
         <postgresql-connector.version>42.6.0</postgresql-connector.version>
