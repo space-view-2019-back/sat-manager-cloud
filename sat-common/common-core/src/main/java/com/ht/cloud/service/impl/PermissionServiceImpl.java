@@ -34,7 +34,7 @@ public class PermissionServiceImpl implements PermissionService {
 
     @PostConstruct
     public void init() {
-        if (!"sat-gateway".equals(serverName)) {
+        if (!"sat-gateway".equals(serverName) && !"sat-customized-23".equals(serverName)) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 /*等待redis加载完成，避免阻塞*/
                 ThreadUtil.safeSleep(5000);

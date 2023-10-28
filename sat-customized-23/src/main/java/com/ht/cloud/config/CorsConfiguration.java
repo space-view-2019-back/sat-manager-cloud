@@ -12,14 +12,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  **/
 
 @Configuration
-public class PlatWebMvcConfiguration implements WebMvcConfigurer {
-	
+public class CorsConfiguration implements WebMvcConfigurer {
+
     @Override
-	public void addCorsMappings(CorsRegistry registry) {
-    	registry.addMapping("/**").allowedOrigins("*")
-        .allowedHeaders("*")
-        .allowedMethods("GET","POST","OPTIONS")
-        .allowCredentials(true)
-        .maxAge(3600L);
-	}
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/**")
+                .allowedOriginPatterns("*")
+                .allowedHeaders("*")
+                .allowedMethods("GET", "POST", "OPTIONS")
+                .allowCredentials(true)
+                .maxAge(3600L);
+    }
 }
