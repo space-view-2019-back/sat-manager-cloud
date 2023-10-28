@@ -152,7 +152,7 @@ public class TDengineTests {
      */
     @Test
     public void migrateCsvToTDengine() {
-        String fileName = "D:\\BFrameData_231014.csv";
+        String fileName = "E:\\Download\\BFrameData_new.csv";
         // 这里 只要，然后读取第一个sheet 同步读取会自动finish
         EasyExcel.read(fileName, new FrameCsvListener()).sheet().doRead();
     }
@@ -162,7 +162,7 @@ public class TDengineTests {
         /**
          * 每隔n条进行一次批量操作，然后清理list ，方便内存回收
          */
-        private static final int BATCH_COUNT = 100000;
+        private static final int BATCH_COUNT = 2000;
         private List<BFrameData> cachedDataList = ListUtils.newArrayListWithExpectedSize(BATCH_COUNT);
 
         private final Set<Long> dataTransmissionTaskIds;

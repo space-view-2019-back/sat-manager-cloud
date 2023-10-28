@@ -3,8 +3,8 @@ package com.ht.cloud.consumer.postgresql;
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.service.IPGBPackageDataService;
+import com.ht.cloud.model.entity.BFrameData;
+import com.ht.cloud.service.IPGBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +24,7 @@ import java.util.List;
 
 /**
  * @program: sat-manager-cloud
- * @description: PostgreSQL入库遥测包消费类
+ * @description: PostgreSQL入库遥测帧消费类
  * @author: JiachengLai
  * @create: 2023-10-27
  **/
@@ -32,12 +32,12 @@ import java.util.List;
 @Order(999)
 @Component
 @Profile("!testMode")
-public class PackageDataConsumer implements CommandLineRunner {
+public class PGFrameDataConsumer implements CommandLineRunner {
     @Autowired
     private RocketMQProperties properties;
 
     @Autowired
-    private IPGBPackageDataService pgBPackageDataService;
+    private IPGBFrameDataService pgBFrameDataService;
 
     /**
      * 计算一次入库操作的耗时（ms）
@@ -48,8 +48,8 @@ public class PackageDataConsumer implements CommandLineRunner {
     public void run(String... args) {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
-                buildConsumer(RocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_POSTGRESQL_PACKAGE_DATA_SAVE_MSG_GROUP);
-                log.info("数据库类型[PostgreSQL]，数据类型[b_package_data]入库线程[启动]...");
+                buildConsumer(RocketMQGlobalConstant.TOPIC_POSTGRESQL_FRAME_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_POSTGRESQL_FRAME_DATA_SAVE_MSG_GROUP);
+                log.info("数据库类型[PostgreSQL]，数据类型[b_frame_data]入库线程[启动]...");
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -74,15 +74,15 @@ public class PackageDataConsumer implements CommandLineRunner {
         consumer.setPullThresholdForTopic(40960); // 拉消息本地队列缓存消息最大数
         consumer.subscribe(topic, "*");
         consumer.setMessageListener((MessageListenerOrderly) (list, consumeConcurrentlyContext) -> {
-            List<BPackageData> batchSaveList = new ArrayList<>();
+            List<BFrameData> batchSaveList = new ArrayList<>();
 
             for (MessageExt messageExt : list) {
                 try {
-                    BPackageData packageData = JacksonUtil.parseObject(new String(messageExt.getBody()), BPackageData.class);
-                    if (packageData == null) {
+                    BFrameData frameData = JacksonUtil.parseObject(new String(messageExt.getBody()), BFrameData.class);
+                    if (frameData == null) {
                         continue;
                     }
-                    batchSaveList.add(packageData);
+                    batchSaveList.add(frameData);
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -105,16 +105,16 @@ public class PackageDataConsumer implements CommandLineRunner {
      *
      * @throws RuntimeException 可能抛出的异常
      */
-    private void triggerSave(List<BPackageData> batchSaveList) throws Exception {
+    private void triggerSave(List<BFrameData> batchSaveList) throws Exception {
         saveTimer.restart();
         try {
             // 执行插入操作
-            pgBPackageDataService.saveBatch(batchSaveList);
+            pgBFrameDataService.saveBatch(batchSaveList);
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
             int saveNum = batchSaveList.size();
-            log.info("数据库类型[PostgreSQL]，数据类型[b_package_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
+            log.info("数据库类型[PostgreSQL]，数据类型[b_frame_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
                     saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
         }
     }

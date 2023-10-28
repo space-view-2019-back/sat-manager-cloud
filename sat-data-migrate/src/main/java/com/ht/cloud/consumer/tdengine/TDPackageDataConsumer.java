@@ -5,8 +5,8 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.TDengineConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
-import com.ht.cloud.model.entity.BFrameData;
-import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.Base64Util;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @program: sat-manager-cloud
- * @description: TDengine入库遥测帧消费类
+ * @description: TDengine入库遥测包消费类
  * @author: JiachengLai
  * @create: 2023-10-27
  **/
@@ -35,12 +35,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Order(999)
 @Component
 @Profile("!testMode")
-public class FrameDataConsumer implements CommandLineRunner {
+public class TDPackageDataConsumer implements CommandLineRunner {
     @Autowired
     private RocketMQProperties properties;
 
     @Autowired
-    private ITDBFrameDataService tdBFrameDataService;
+    private ITDBPackageDataService tdBPackageDataService;
 
     /**
      * 用于构建批量SQL插入语句的缓冲区
@@ -66,8 +66,8 @@ public class FrameDataConsumer implements CommandLineRunner {
     public void run(String... args) {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
-                buildConsumer(RocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_TDENGINE_FRAME_DATA_SAVE_MSG_GROUP);
-                log.info("数据库类型[TDengine]，数据类型[b_frame_data]入库线程[启动]...");
+                buildConsumer(RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP);
+                log.info("数据库类型[TDengine]，数据类型[b_package_data]入库线程[启动]...");
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -99,19 +99,19 @@ public class FrameDataConsumer implements CommandLineRunner {
 
             for (MessageExt messageExt : list) {
                 try {
-                    BFrameData frameData = JacksonUtil.parseObject(new String(messageExt.getBody()), BFrameData.class);
-                    if (frameData == null) {
+                    BPackageData pkgData = JacksonUtil.parseObject(new String(messageExt.getBody()), BPackageData.class);
+                    if (pkgData == null) {
                         continue;
                     }
 
                     // 数据错误，直接剔除
-                    if (!this.validData(frameData, now)) {
-                        log.warn("存在错误数据{}", JacksonUtil.toJsonString(frameData));
+                    if (!this.validData(pkgData, now)) {
+                        log.warn("存在错误数据{}", JacksonUtil.toJsonString(pkgData));
                         continue;
                     }
 
                     /* 数据正确，进行拼接 */
-                    this.concatSQL(frameData);
+                    this.concatSQL(pkgData);
                     saveNumCounter.incrementAndGet();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -143,12 +143,12 @@ public class FrameDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-            tdBFrameDataService.saveBatch(sqlBuilder.toString());
+            tdBPackageDataService.saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
             int saveNum = saveNumCounter.get();
-            log.info("数据库类型[TDengine]，数据类型[b_frame_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
+            log.info("数据库类型[TDengine]，数据类型[b_package_data]，入库条数[{}]，耗时[{}ms]，速度[{}条/秒]...",
                     saveNum, saveCostMS, saveNum * 1000.0 / saveCostMS);
         }
     }
@@ -156,42 +156,38 @@ public class FrameDataConsumer implements CommandLineRunner {
     /**
      * 数据拼接到sqlBuff。
      *
-     * @param frameData 数据帧对象
+     * @param pkgData 数据包对象
      */
-    private void concatSQL(BFrameData frameData) {
-        sqlBuilder.append(" b_frame_data_")
-                .append(frameData.getSatelliteId())
+    private void concatSQL(BPackageData pkgData) {
+        sqlBuilder.append("b_package_data_")
+                .append(pkgData.getPackageId())
                 .append("_")
-                .append(frameData.getType())
+                .append(pkgData.getType())
                 .append(" VALUES ")
                 .append("(")
-                .append(frameData.getSatelliteTime().getTime())
+                .append(pkgData.getSatelliteTime().getTime())
                 .append(",'")
-                .append(Base64Util.encodeToString(frameData.getData(), false))
+                .append(Base64Util.encodeToString(pkgData.getData(), false))
                 .append("',")
-                .append(frameData.getSeq())
+                .append(pkgData.getValid())
                 .append(",")
-                .append(frameData.getValid())
-                .append(",")
-                .append(frameData.getInsertTime().getTime())
-                .append(",")
-                .append(frameData.getTaskId())
+                .append(pkgData.getInsertTime().getTime())
                 .append(")");
     }
 
     /**
      * 校验数据正确性。
      *
-     * @param frameData 要校验的数据对象
-     * @param now       当前时间戳
+     * @param packageData 要校验的数据对象
+     * @param now         当前时间戳
      * @return 数据是否有效
      */
-    private boolean validData(BFrameData frameData, long now) {
-        Timestamp satelliteTime = frameData.getSatelliteTime();
+    private boolean validData(BPackageData packageData, long now) {
+        Timestamp satelliteTime = packageData.getSatelliteTime();
         return ObjectUtil.isNotNull(satelliteTime)
                 && satelliteTime.getTime() <= now
-                && ObjectUtil.isNotNull(frameData.getSatelliteId())
-                && ObjectUtil.isNotNull(frameData.getType());
+                && ObjectUtil.isNotNull(packageData.getPackageId())
+                && ObjectUtil.isNotNull(packageData.getType());
     }
 
     /**
