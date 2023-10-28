@@ -408,6 +408,9 @@ public class ProtocolParam {
         } catch (Exception e) {
             throw new RuntimeException(String.format("温度解析异常,热敏电阻温度计算异常,算式：[%s]！", trFormula));
         }
+        if (thermistorTemperature.equals(Double.NaN)) {
+            throw new RuntimeException(String.format("温度解析异常,热敏电阻温度计算值为NAN,算式：[%s]！", trFormula));
+        }
         return thermistorTemperature;
     }
 
