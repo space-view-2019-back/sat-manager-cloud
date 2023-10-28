@@ -168,17 +168,11 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
      * 生产累加和计算数据
      */
     private byte[] produceCheckSumCalcData() {
-        byte[] pkgZoneData;
-        switch (this.frameParseConfig.getCheckSumDataType()) {
-            case "decryptedData":
-                pkgZoneData = this.decryptedData;
-                break;
-            case "encryptedData":
-                pkgZoneData = this.encryptedData;
-                break;
-            default:
-                throw new RuntimeException("差错控制域所用数据类型错误！");
-        }
+        byte[] pkgZoneData = switch (this.frameParseConfig.getCheckSumDataType()) {
+            case "decryptedData" -> this.decryptedData;
+            case "encryptedData" -> this.encryptedData;
+            default -> throw new RuntimeException("差错控制域所用数据类型错误！");
+        };
         return ByteUtil.concat(
                 this.frameParseConfig.getFrameMatchIdentifier(),
                 this.fixedPackageData,

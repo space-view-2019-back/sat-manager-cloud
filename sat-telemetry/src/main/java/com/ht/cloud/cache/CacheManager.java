@@ -694,7 +694,10 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
         /* 描述类型为曲线 */
         if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-            if (procId == ProcIdTypeEnum.COMPLEMENT) {
+            if (procId == ProcIdTypeEnum.TEMPERATURE) {
+                // 温度类型采用b_temperature表，不使用AIT基础库中的曲线表
+                return true;
+            } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
                 // 如果解析类型为补码，直接修正为补码曲线
                 log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
                         satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());

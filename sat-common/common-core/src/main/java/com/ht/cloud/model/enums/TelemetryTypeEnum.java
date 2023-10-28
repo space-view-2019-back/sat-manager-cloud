@@ -38,6 +38,13 @@ public enum TelemetryTypeEnum {
         };
     }
 
+    /**
+     * 根据延迟标志和CAN标志获取遥测数据包类型。
+     *
+     * @param delayFlag 延迟标志，指示是否为延迟数据包
+     * @param canFlag   CAN标志，指示是否为CAN数据包
+     * @return 对应的遥测数据包类型
+     */
     public static TelemetryTypeEnum getPackageType(Boolean delayFlag, Boolean canFlag) {
         if (delayFlag) {
             if (canFlag) {
@@ -54,6 +61,13 @@ public enum TelemetryTypeEnum {
         }
     }
 
+    /**
+     * 根据延迟标志和CAN标志获取遥测数据包类型。
+     *
+     * @param delayFlagEnum 延迟标志枚举
+     * @param canFlag       CAN标志，指示是否为CAN数据包
+     * @return 对应的遥测数据包类型
+     */
     public static TelemetryTypeEnum getPackageType(DelayFlagEnum delayFlagEnum, Boolean canFlag) {
         switch (delayFlagEnum) {
             case REALTIME -> {
