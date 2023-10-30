@@ -62,7 +62,7 @@ public class InstructionTemplateController {
      * @param templateType 任务指令模板类型，详见TemplateTypeEnum
      */
     @RequestMapping("/getInstructionTemplateDetails")
-    @SaCheckPermission(value = {"instructionManagement:display", "instructionGenerator:display"}, mode = SaMode.OR)
+    @SaCheckPermission(value = {"instructionManagement:display", "instructionGenerator:display", "taskManagement:manage"}, mode = SaMode.OR)
     public CommonResponse<?> getInstructionTemplateDetails(Long satelliteId, Integer templateType) {
         /* 获取卫星的所有指令模板 */
         List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
