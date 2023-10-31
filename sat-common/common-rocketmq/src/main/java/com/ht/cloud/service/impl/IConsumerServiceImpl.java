@@ -1,7 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import com.ht.cloud.model.GroupConsumeInfo;
-import com.ht.cloud.service.ConsumerService;
+import com.ht.cloud.service.IConsumerService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.common.MQVersion;
 import org.apache.rocketmq.common.admin.ConsumeStats;
@@ -17,7 +17,7 @@ import java.util.*;
 
 @Slf4j
 @Service
-public class ConsumerServiceImpl implements ConsumerService {
+public class IConsumerServiceImpl implements IConsumerService {
     @Autowired
     protected DefaultMQAdminExt mqAdminExt;
 

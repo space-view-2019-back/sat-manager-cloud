@@ -48,6 +48,7 @@ public class BFrameData implements Serializable {
 
     /**
      * data进行Base64Encode之后的数据
+     * TDengine中data字段其实存储的是这个
      */
     @JsonIgnore
     @TableField(exist = false)
@@ -129,6 +130,8 @@ public class BFrameData implements Serializable {
 
     public void setBase64Data(byte[] base64Data) {
         this.base64Data = base64Data;
-        this.data = Base64Util.decodeFast(base64Data);
+        if (base64Data != null) {
+            this.data = Base64Util.decodeFast(base64Data);
+        }
     }
 }

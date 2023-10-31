@@ -73,7 +73,6 @@
         <rugged.version>3.0</rugged.version>
 
         <!-- documents -->
-        <easyexcel.version>3.3.2</easyexcel.version>
         <myexcel.version>4.3.2</myexcel.version>
         <poi-ooxml.version>5.2.3</poi-ooxml.version>
         <freemarker.version>2.3.32</freemarker.version>
@@ -279,12 +278,6 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-math3</artifactId>
                 <version>${commons-math3.version}</version>
-            </dependency>
-            <!-- easyexcel -->
-            <dependency>
-                <groupId>com.alibaba</groupId>
-                <artifactId>easyexcel</artifactId>
-                <version>${easyexcel.version}</version>
             </dependency>
             <!-- myexcel -->
             <dependency>

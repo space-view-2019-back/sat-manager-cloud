@@ -12,6 +12,7 @@ import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRocketMQService;
+import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -54,6 +55,9 @@ public class SatTelemetryApplicationTests {
 
     @Autowired
     private IRocketMQService rocketMQService;
+
+    @Autowired
+    private ITDBFrameDataService tdFrameDataService;
 
     @Test
     public void mockAlnesRealtimeFrameReceive() {

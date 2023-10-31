@@ -52,6 +52,7 @@ public class BPackageData implements Serializable {
 
     /**
      * data进行Base64Encode之后的数据
+     * TDengine中data字段其实存储的是这个
      */
     @JsonIgnore
     @TableField(exist = false)

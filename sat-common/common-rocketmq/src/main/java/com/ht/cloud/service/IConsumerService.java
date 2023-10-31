@@ -5,7 +5,7 @@ import com.ht.cloud.model.GroupConsumeInfo;
 
 import java.util.List;
 
-public interface ConsumerService {
+public interface IConsumerService {
     List<GroupConsumeInfo> queryGroupList();
 
     GroupConsumeInfo queryGroup(String consumerGroup);
