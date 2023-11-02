@@ -1,6 +1,6 @@
 package com.ht.cloud;
 
-import com.alibaba.excel.util.ListUtils;
+import com.alibaba.nacos.shaded.com.google.common.collect.Lists;
 import com.github.liaochong.myexcel.core.Csv;
 import com.github.liaochong.myexcel.core.CsvBuilder;
 import com.github.liaochong.myexcel.core.SaxExcelReader;
@@ -68,7 +68,7 @@ public class TDFrameDataTests {
             TreeSet<BFrameData> sortedFrameDataSet = csvDataProcessor.getSortedFrameDataSet();
 
             /* 将数据分批次推送到MQ进行入库 */
-            List<BFrameData> dataList = ListUtils.newArrayListWithExpectedSize(BATCH_COUNT);
+            List<BFrameData> dataList = Lists.newArrayListWithExpectedSize(BATCH_COUNT);
             for (BFrameData data : sortedFrameDataSet) {
                 dataList.add(data);
                 if (dataList.size() >= BATCH_COUNT) {
