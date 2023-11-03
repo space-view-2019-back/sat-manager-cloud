@@ -270,6 +270,22 @@ public class TelemetryFrameController {
         }
     }
 
+    @RequestMapping("/playBackByFile")
+    @SaCheckPermission(value = "taskManagement:manage")
+    public CommonResponse<?> playBackByFile(@RequestBody FramePlaybackConfig config) {
+        try {
+            config.setHexData(FileUtil.readUtf8String(config.getFilePath()));
+            if (ObjectUtil.isNotNull(config.getRemoveSourceFile())
+                    && config.getRemoveSourceFile()) {
+                FileUtil.del(config.getFilePath());
+            }
+            return playBackByString(config);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("遥测帧回放失败！");
+        }
+    }
+
     @RequestMapping("/playBackObsDat")
     @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
