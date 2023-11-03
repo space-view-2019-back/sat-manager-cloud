@@ -26,6 +26,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import javax.sql.DataSource;
 import java.io.File;
 import java.io.FileReader;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -78,6 +79,9 @@ public class SatDataMigrateApplicationTests {
     private ITDBFrameDataService tdBFrameDataService;
 
     @Autowired
+    private IPGBInstructionGroupService pgbInstructionGroupService;
+
+    @Autowired
     private ITDBPackageDataService tdBPackageDataService;
 
     @Autowired
@@ -118,11 +122,24 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void migrateAll() {
+
         Map<Long, String> databaseUrl = new HashMap<>();
-        databaseUrl.put(16L, "YT_1_A_T");
-        databaseUrl.put(17L, "YT_1_B_T");
-        databaseUrl.put(20L, "YT_1_E_T");
-        databaseUrl.put(21L, "YT_1_F_T");
+//        databaseUrl.put(16L, "YT_1_A_T");
+//        databaseUrl.put(17L, "YT_1_B_T");
+//        databaseUrl.put(20L, "YT_1_E_T");
+
+        databaseUrl.put(1719909060907421696L, "YT04_" + "040" + "1" + "D_T");
+        databaseUrl.put(1719909060907421697L, "YT04_" + "040" + "2" + "D_T");
+        databaseUrl.put(1719909060907421698L, "YT04_" + "040" + "3" + "D_T");
+        databaseUrl.put(1719909060907421699L, "YT04_" + "040" + "4" + "D_T");
+        databaseUrl.put(1719910148746375168L, "YT05_" + "050" + "1" + "D_T");
+        databaseUrl.put(1719910148746375169L, "YT05_" + "050" + "2" + "D_T");
+        databaseUrl.put(1719910148746375170L, "YT05_" + "050" + "3" + "D_T");
+        databaseUrl.put(1719910148746375171L, "YT05_" + "050" + "4" + "D_T");
+        databaseUrl.put(1719910407815847936L, "YT06_" + "060" + "1" + "D_T");
+        databaseUrl.put(1719910407815847937L, "YT06_" + "060" + "2" + "D_T");
+        databaseUrl.put(1719910407815847938L, "YT06_" + "060" + "3" + "D_T");
+        databaseUrl.put(1719910407820042240L, "YT06_" + "060" + "4" + "D_T");
 
         String dataBasesLock = "sqlserver", dataBasesUrl = "jdbc:sqlserver://127.0.0.1;databaseName=";
         DataSourceProperty dataSourceProperty = new DataSourceProperty();
@@ -142,6 +159,7 @@ public class SatDataMigrateApplicationTests {
             this.migrateBCurve(satelliteId);
             this.migrateBCurvePoint(satelliteId);
             this.migrateBCommand(satelliteId);
+            log.info("======================【{}】迁移完成================", databases);
         });
 
     }
@@ -196,13 +214,13 @@ public class SatDataMigrateApplicationTests {
 
             String paraCode = msParam.getParaCode();
             Integer scheduledByteLen = msParam.getParaLen();
-            String paraMask = msParam.getParaMask();
+            String paraMask = msParam.getParaMask().replaceAll(StrUtil.SPACE, StrUtil.EMPTY);
             String paraName = msParam.getParaName();
             if (actualByteLen != scheduledByteLen) {
                 log.error("参数{}__{}，offset与paraLen不符,offset：{}、{}、{}、{},paraLen：{}，已将paraLen校准为{}", paraCode, paraName, offset1, offset2, offset3, offset4, scheduledByteLen, actualByteLen);
                 scheduledByteLen = actualByteLen;
             }
-            String tempParaMask = paraMask.replaceAll("0x", "");
+            String tempParaMask = paraMask.replaceAll("0x", "").replaceAll(StrUtil.SPACE, StrUtil.EMPTY);
             if (tempParaMask.length() >> 1 != actualByteLen) {
                 log.error("参数{}__{},paraMask与校准后paraLen仍不符，paramMask：{}，paraLen：{}", paraCode, paraName, paraMask, scheduledByteLen);
             }
@@ -235,7 +253,11 @@ public class SatDataMigrateApplicationTests {
                 // AIT基础库解析包时会包含6字节星时，所以所有参数都加了6字节，这里减去
                 tempPGParam.setParaOffset(offset1 - 6);
             }
-            tempPGParam.setParaMask(paraMask);
+            try {
+                tempPGParam.setParaMask(paraMask);
+            } catch (Exception e) {
+                log.info("11111111111111");
+            }
             tempPGParam.setProcId(ProcIdTypeEnum.getEnumByType(msParam.getProcId()));
             tempPGParam.setProcDesc(StrUtil.deleteWhitespace(msParam.getProcDesc()));
             tempPGParam.setUpdateTime(msParam.getUpdateTime());
@@ -388,6 +410,28 @@ public class SatDataMigrateApplicationTests {
             }
             pgBInstructionList.add(BInstruction);
         });
+        //预分组,并移除就数据
+        pgbInstructionGroupService.lambdaUpdate().eq(BInstructionGroup::getSatelliteId, satelliteId).remove();
+        Map<String, List<BInstruction>> satInsGroupMap = pgBInstructionList.stream().collect(Collectors.groupingBy(BInstruction::getCategory));
+        List<BInstructionGroup> addGroupList = new ArrayList<>();
+        satInsGroupMap.forEach((category, groupIns) -> {
+            BInstructionGroup instructionGroup = new BInstructionGroup();
+            String[] catInfos = category.split("_");
+            instructionGroup.setCode(catInfos[0]);
+            if (catInfos.length > 1) {
+                instructionGroup.setName(catInfos[1]);
+            }
+            instructionGroup.setSatelliteId(satelliteId);
+            instructionGroup.setDescription("系统根据AIT数据库，自动添加");
+            instructionGroup.setCreateUserId(0L);
+            instructionGroup.setCreateTime(LocalDateTime.now());
+            instructionGroup.setId(IdUtil.getSnowflakeNextId());
+            groupIns.forEach(instruction -> {
+                instruction.setGroupId(instructionGroup.getId());
+            });
+            addGroupList.add(instructionGroup);
+        });
+        pgbInstructionGroupService.saveBatch(addGroupList);
         pgBInstructionService.saveBatch(pgBInstructionList);
     }
 
