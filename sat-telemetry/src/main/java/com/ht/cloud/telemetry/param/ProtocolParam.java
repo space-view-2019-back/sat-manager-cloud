@@ -427,6 +427,10 @@ public class ProtocolParam {
      * 处理描述值
      */
     private String handleDescription(BParam param, Long paramValue) {
+        if (CollectionUtil.isEmpty(param.getDescriptionMap())) {
+            log.error("{} 描述类型配置错误,当前配置 {}", param.getId(), param.getProcDesc());
+            return StrUtil.EMPTY;
+        }
         String description = param.getDescriptionMap().get(paramValue);
         if (description == null) {
             return paramValue.toString();
