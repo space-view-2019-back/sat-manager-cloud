@@ -84,8 +84,8 @@ public class TDFrameDataConsumer implements CommandLineRunner {
     private void buildConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
         consumer.setNamesrvAddr(properties.getNameServer());
-        consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
-        consumer.setConsumeMessageBatchMaxSize(1024); // 批量消费消息最大条数，[1,1024]
+        consumer.setPullBatchSize(512); // consumer去broker中拉取的消费条数，[1,1024]
+        consumer.setConsumeMessageBatchMaxSize(512); // 批量消费消息最大条数，[1,1024]
         consumer.setConsumeThreadMin(1); // 最小消费线程数
         consumer.setConsumeThreadMax(1); // 最大消费线程数
         consumer.setConsumeConcurrentlyMaxSpan(5000); // 单队列并行消费允许的最大跨度
