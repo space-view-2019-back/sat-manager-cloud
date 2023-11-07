@@ -3,9 +3,15 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BPackageDataMapper;
 import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBPackageDataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.text.MessageFormat;
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -21,4 +27,24 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
     @Autowired
     private BPackageDataMapper packageDataMapper;
 
+    @Override
+    public List<BPackageData> query(Long[] packageIds, TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes, LocalDateTime startTime, LocalDateTime endTime) {
+        switch (timeType) {
+            case SATELLITE_TIME -> {
+                return this.lambdaQuery()
+                        .in(BPackageData::getPackageId, packageIds)
+                        .in(BPackageData::getType, dataTypes)
+                        .between(BPackageData::getSatelliteTime, startTime, endTime)
+                        .list();
+            }
+            case INSERT_TIME -> {
+                return this.lambdaQuery()
+                        .in(BPackageData::getPackageId, packageIds)
+                        .in(BPackageData::getType, dataTypes)
+                        .between(BPackageData::getInsertTime, startTime, endTime)
+                        .list();
+            }
+        }
+        throw new RuntimeException(MessageFormat.format("不支持的timeType：[{0}]", timeType));
+    }
 }

@@ -57,17 +57,13 @@ public class HealthCheckConsumer {
     }
 
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
-        TelemetryParseConfig parseConfig = message.getParseConfig();
-        Boolean correctSatelliteTime = parseConfig.getCorrectSatelliteTime();
         Timestamp satelliteTime = message.getSatelliteTime();
         Timestamp frameInsertTime = message.getFrameInsertTime();
         Long timeOffset = null;
-        if (correctSatelliteTime) {
-            long durationSec = DateUtil.durationSeconds(satelliteTime, frameInsertTime);
-            if (durationSec >= 604800) {
-                // 星时与插入时间间隔大于一周则视为星时错误，进行校时操作
-                timeOffset = durationSec;
-            }
+        long durationSec = DateUtil.durationDays(satelliteTime, frameInsertTime);
+        if (durationSec >= 180) {
+            // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
+            timeOffset = durationSec;
         }
         return timeOffset;
     }

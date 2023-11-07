@@ -108,7 +108,6 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 .parseParam(true)
                 .parseCustomizedParam(true)
                 .sendToHealthCheckQueue(true)
-                .correctSatelliteTime(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_CORRECT_TIMEL)))
                 .healthCheck(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)))
                 .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
