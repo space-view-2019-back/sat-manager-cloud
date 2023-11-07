@@ -5,7 +5,7 @@
         CREATE STABLE IF NOT EXISTS
             b_frame_data (
             satellite_time TIMESTAMP,
-            data BINARY(800),
+            data BINARY(1600),
             seq INT,
             valid BOOL,
             insert_time TIMESTAMP,
