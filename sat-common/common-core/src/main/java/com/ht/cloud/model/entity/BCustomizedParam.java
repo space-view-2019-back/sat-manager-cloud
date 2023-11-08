@@ -4,9 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.model.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.model.enums.ParamValueTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
-import com.ht.cloud.model.enums.RawValueTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
@@ -91,8 +89,8 @@ public class BCustomizedParam implements Serializable {
      */
     public static BCustomizedParam convertBParam(BParam param) {
         Map<String, Object> handleDescMap = new LinkedHashMap<>();
-        handleDescMap.put("rawValueType", param.getRawValueType());
-        handleDescMap.put("paraValueType", param.getParaValueType());
+        // handleDescMap.put("rawValueType", param.getRawValueType());
+        // handleDescMap.put("paraValueType", param.getParaValueType());
         handleDescMap.put("paraOffset", param.getParaOffset());
         handleDescMap.put("paraLen", param.getParaLen());
         handleDescMap.put("paraMask", param.getParaMask());
@@ -125,14 +123,14 @@ public class BCustomizedParam implements Serializable {
             throw new RuntimeException("自定义参数handleDesc不能为空！");
         }
         BParam param = JacksonUtil.parseObject(handleDesc, BParam.class);
-        RawValueTypeEnum rawValueType = param.getRawValueType();
-        if (ObjectUtil.isNull(rawValueType)) {
-            throw new RuntimeException("rawValueType字段不能为空！");
-        }
-        ParamValueTypeEnum paraValueType = param.getParaValueType();
-        if (ObjectUtil.isNull(paraValueType)) {
-            throw new RuntimeException("paraValueType字段不能为空！");
-        }
+        // RawValueTypeEnum rawValueType = param.getRawValueType();
+        // if (ObjectUtil.isNull(rawValueType)) {
+        //     throw new RuntimeException("rawValueType字段不能为空！");
+        // }
+        // ParamValueTypeEnum paraValueType = param.getParaValueType();
+        // if (ObjectUtil.isNull(paraValueType)) {
+        //     throw new RuntimeException("paraValueType字段不能为空！");
+        // }
         Integer paraLen = param.getParaLen();
         if (ObjectUtil.isNull(paraLen)) {
             throw new RuntimeException("paraLen字段不能为空！");

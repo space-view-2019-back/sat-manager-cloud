@@ -13,7 +13,6 @@ import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
-import com.ht.cloud.model.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
@@ -680,14 +679,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         String paraCode = param.getParaCode();
         Long satelliteId = param.getSatelliteId();
         ProcIdTypeEnum procId = param.getProcId();
-        RawValueTypeEnum rawValueType = param.getRawValueType();
         String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
         Integer paraLen = param.getParaLen();
 
         if (RegexUtil.test(procDesc, DESCRIPTION_REGEX) && procId != ProcIdTypeEnum.DESCRIPTION) {
             // 如果是解析类型描述为“描述类型模式”，直接修正其解析协议为描述
-            log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                    satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
+            log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                    satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
             param.setProcId(ProcIdTypeEnum.DESCRIPTION);
             return true;
         }
@@ -699,14 +697,14 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 return true;
             } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
                 // 如果解析类型为补码，直接修正为补码曲线
-                log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
                 param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
                 return true;
             } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
                 // 其他直接修正为曲线类型
-                log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
                 param.setProcId(ProcIdTypeEnum.CURVE);
                 return true;
             }
@@ -719,8 +717,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             }
             case FLOAT -> {
                 if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值类型[{}]，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                            satelliteId, paraCode, rawValueType.getDesc(), procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                    log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                            satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
                     param.setProcId(ProcIdTypeEnum.CURVE);
                     return true;
                 } else if (paraLen != 4) {

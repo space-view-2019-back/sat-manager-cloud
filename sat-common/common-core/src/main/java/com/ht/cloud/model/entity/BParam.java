@@ -4,9 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.model.enums.CustomizedParamHandleTypeEnum;
-import com.ht.cloud.model.enums.ParamValueTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
-import com.ht.cloud.model.enums.RawValueTypeEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -43,16 +41,6 @@ public class BParam implements Serializable, Cloneable {
      * 参数名
      */
     private String paraName;
-
-    /**
-     * 工程值类型
-     */
-    private ParamValueTypeEnum paraValueType;
-
-    /**
-     * 源码值类型
-     */
-    private RawValueTypeEnum rawValueType;
 
     /**
      * 字节长度
