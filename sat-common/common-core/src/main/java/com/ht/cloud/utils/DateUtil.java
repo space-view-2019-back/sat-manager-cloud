@@ -409,6 +409,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定毫秒值后的Timestamp对象
      */
     public static Timestamp plusMilliseconds(Timestamp timestamp, long milliSeconds) {
+        if (milliSeconds == 0) {
+            return timestamp;
+        }
         return new Timestamp(timestamp.getTime() + milliSeconds);
     }
 
@@ -420,6 +423,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定秒值后的Timestamp对象
      */
     public static Timestamp plusSeconds(Timestamp timestamp, long seconds) {
+        if (seconds == 0) {
+            return timestamp;
+        }
         return new Timestamp(timestamp.getTime() + seconds * MILLISECONDS_IN_A_SECOND);
     }
 
@@ -431,6 +437,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定分钟数后的Timestamp对象
      */
     public static Timestamp plusMinutes(Timestamp timestamp, int minutes) {
+        if (minutes == 0) {
+            return timestamp;
+        }
         return new Timestamp(timestamp.getTime() + minutes * MILLISECONDS_IN_A_MINUTE);
     }
 
@@ -442,6 +451,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定天数后的Timestamp对象
      */
     public static Timestamp plusDays(Timestamp timestamp, int days) {
+        if (days == 0) {
+            return timestamp;
+        }
         return new Timestamp(timestamp.getTime() + days * MILLISECONDS_IN_A_DAY);
     }
 
@@ -453,6 +465,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定周数后的Timestamp对象
      */
     public static Timestamp plusWeeks(Timestamp timestamp, int weeks) {
+        if (weeks == 0) {
+            return timestamp;
+        }
         return new Timestamp(timestamp.getTime() + weeks * MILLISECONDS_IN_A_WEEK);
     }
 
@@ -464,6 +479,9 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
      * @return 累加指定月数后的Timestamp对象
      */
     public static Timestamp plusMonths(Timestamp timestamp, int months) {
+        if (months == 0) {
+            return timestamp;
+        }
         return Timestamp.valueOf(timestamp.toLocalDateTime().plusMonths(months));
     }
 

@@ -420,7 +420,6 @@ public class BaseClientHandler extends SimpleChannelInboundHandler<String> {
                     .parseParam(true)
                     .parseCustomizedParam(true)
                     .sendToHealthCheckQueue(true)
-                    .correctSatelliteTime(true)
                     .healthCheck(true)
                     .pushByWebsocket(true)
                     .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.CAN)

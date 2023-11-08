@@ -20,6 +20,6 @@ public interface IBParamDataService {
      * 将遥测包解析成为遥测参数
      */
     List<BParamData> queryFromPackage(Long[] paramIds,
-                                      TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
+                                      TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes, Boolean showErrorSatelliteTimeData,
                                       LocalDateTime startTime, LocalDateTime endTime);
 }

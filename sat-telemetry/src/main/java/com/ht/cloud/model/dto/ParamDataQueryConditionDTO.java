@@ -82,4 +82,9 @@ public class ParamDataQueryConditionDTO {
      * 是否显示精确的星上时间（星时根据毫秒值聚合）
      */
     private boolean accurateSatelliteTime;
+
+    /**
+     * 是否显示星时错误数据
+     */
+    private boolean showErrorSatelliteTimeData;
 }

@@ -48,8 +48,6 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
     @Autowired
     private IRedisService redisService;
 
-    private DefaultMQPushConsumer normalFrameConsumer;
-
     private DefaultMQPushConsumer canFrameConsumer;
 
     private boolean canFrameConsumeSuspended = false;
@@ -64,7 +62,15 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
         log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
-                normalFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
+                buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            try {
+                buildConsumer(RocketMQGlobalConstant.TOPIC_ALNES_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_ALNES_TELEMETRY_FRAME_DATA_MSG_GROUP);
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -89,7 +95,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 
         new Thread(() -> {
             while (true) {
-                if (normalFrameConsumer == null || canFrameConsumer == null) {
+                if (canFrameConsumer == null) {
                     ThreadUtil.safeSleep(interval);
                     continue;
                 }

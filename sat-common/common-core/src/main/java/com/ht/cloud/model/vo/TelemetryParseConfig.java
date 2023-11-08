@@ -64,14 +64,14 @@ public class TelemetryParseConfig {
     private Boolean sendToHealthCheckQueue = true;
 
     /**
-     * 是否星时校准
-     */
-    private Boolean correctSatelliteTime;
-
-    /**
      * 是否参数健康判读
      */
     private Boolean healthCheck;
+
+    /**
+     * 是否入库
+     */
+    private Boolean saveToDB = true;
 
     /**
      * 是否WebSocket推送
@@ -84,54 +84,50 @@ public class TelemetryParseConfig {
         this.dataTypeEnum = dataTypeEnum;
         this.canFlag = canFlag;
         switch (dataTypeEnum) {
-            case REALTIME:
+            case REALTIME -> {
                 this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
-                this.correctSatelliteTime = true;
                 this.healthCheck = true;
                 this.pushByWebsocket = true;
-                break;
-            case CAN:
+            }
+            case CAN -> {
                 this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = true;
                 this.parseParam = true;
-                this.parseCustomizedParam = true;
-                this.correctSatelliteTime = true;
+                this.parseCustomizedParam = false;
                 this.healthCheck = false;
                 this.pushByWebsocket = false;
-                break;
-            case PLAYBACK:
+            }
+            case PLAYBACK -> {
                 this.sendToHealthCheckQueue = true;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
-                this.correctSatelliteTime = false;
                 this.healthCheck = true;
                 this.pushByWebsocket = true;
-                break;
-            case ONLY_UNPACK_PACKAGE:
+            }
+            case ONLY_UNPACK_PACKAGE -> {
                 this.sendToHealthCheckQueue = false;
                 this.skipDelayedPackage = false;
                 this.parseParam = false;
                 this.parseCustomizedParam = false;
-                this.correctSatelliteTime = false;
                 this.healthCheck = false;
                 this.pushByWebsocket = false;
-                break;
-            case NO_SEND_HEALTH_MONITOR:
+            }
+            case NO_SEND_HEALTH_MONITOR -> {
                 this.sendToHealthCheckQueue = false;
                 this.skipDelayedPackage = false;
                 this.parseParam = true;
                 this.parseCustomizedParam = true;
-                this.correctSatelliteTime = false;
                 this.healthCheck = false;
                 this.pushByWebsocket = false;
-                break;
+            }
         }
     }
 
+    @Getter
     @AllArgsConstructor
     public enum DataTypeEnum {
         REALTIME(1, "实时遥测"),
@@ -140,13 +136,11 @@ public class TelemetryParseConfig {
         ONLY_UNPACK_PACKAGE(4, "仅解包不解参不判读"),
         NO_SEND_HEALTH_MONITOR(5, "不发送至健康判读微服务");
 
-        @Setter
+        @JsonValue
         @EnumValue
-        private Integer type;
+        private final Integer type;
 
-        @Getter
-        @Setter
-        private String desc;
+        private final String desc;
 
         @JsonCreator
         public static DataTypeEnum getEnumByType(Integer type) {
@@ -157,11 +151,6 @@ public class TelemetryParseConfig {
                 }
             }
             return null;
-        }
-
-        @JsonValue
-        public Integer getType() {
-            return type;
         }
     }
 }

@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -96,7 +97,7 @@ public class ParamDataController {
         /* 历史数据查询 */
         List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
                 queryCondition.getTimeType(), queryCondition.getParamTypes(),
-                searchTimeRange[0], searchTimeRange[1]);
+                true, searchTimeRange[0], searchTimeRange[1]);
 
         /* 指令根据星时分组 */
         Map<String, Object> result = new LinkedHashMap<>();
@@ -135,10 +136,11 @@ public class ParamDataController {
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
+        boolean showErrorSatelliteTimeData = queryCondition.isShowErrorSatelliteTimeData();
 
         /* 遥测参数查询 */
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
-                paramIds, timeType, paramTypes,
+                paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
                 searchTimeRange[0], searchTimeRange[1]);
 
         /* 查询指令发送日志 */
@@ -155,7 +157,7 @@ public class ParamDataController {
                         e -> DateUtil.formatAccurately(e.getSatelliteTime())
                         : e -> DateUtil.formatByDefault(e.getSatelliteTime());
             } else {
-                insLogGroupingFun = e -> DateUtil.formatByDefault(e.getInsertTime());
+                insLogGroupingFun = e -> DateUtil.formatAccurately(e.getInsertTime());
             }
 
             // 指令发送日志根据时间分组
@@ -200,19 +202,39 @@ public class ParamDataController {
         /* 数据处理成指定格式发送给前端 */
         // 根据查询时间类型决定timeLabel
         final String timeLabel = isSatelliteTime ? "satelliteTime" : "insertTime";
-        // 根据查询时间类型决定groupingBy时的function
-        Function<BParamData, String> paramDataGroupingFun;
+
+        // 根据不同类型时间分组、排序
+        Map<String, List<BParamData>> timeBParamDataListMap;
         if (isSatelliteTime) {
-            paramDataGroupingFun = accurateSatelliteTime ?
-                    e -> DateUtil.formatAccurately(e.getSatelliteTime())
-                    : e -> DateUtil.formatByDefault(e.getSatelliteTime());
+            timeBParamDataListMap = paramDatas
+                    .parallelStream()
+                    .collect(Collectors.groupingBy(
+                            accurateSatelliteTime ? e -> DateUtil.formatAccurately(e.getSatelliteTime()) : e -> DateUtil.formatByDefault(e.getSatelliteTime()),
+                            TreeMap::new, Collectors.toList()));
         } else {
-            paramDataGroupingFun = e -> DateUtil.formatByDefault(e.getInsertTime());
+            Map<Long, Map<Timestamp, AtomicInteger>> paramIdInsertTimeCounterMap = new HashMap<>();
+            paramDatas.stream()
+                    .sorted(Comparator.comparing(BParamData::getSatelliteTime))
+                    .forEach(e -> {
+                        // 获取当前元素的insertTime
+                        Timestamp insertTime = e.getInsertTime();
+                        // 计算或获取当前paramId对应的insertTime计数器映射
+                        Map<Timestamp, AtomicInteger> insertTimeCounter = paramIdInsertTimeCounterMap.computeIfAbsent(e.getParamId(), k -> new HashMap<>());
+                        // 获取或创建当前insertTime的计数器，并递增
+                        AtomicInteger counter = insertTimeCounter.computeIfAbsent(insertTime, k -> new AtomicInteger(0));
+                        int increment = counter.getAndIncrement();
+                        // 如果计数器大于0，说明有重复的insertTime，需要增加毫秒数
+                        if (increment > 0) {
+                            // 为insertTime增加计数器值对应的毫秒数
+                            e.setInsertTime(DateUtil.plusMilliseconds(insertTime, increment));
+                        }
+                    });
+            timeBParamDataListMap = paramDatas
+                    .parallelStream()
+                    .collect(Collectors.groupingBy(e -> DateUtil.formatAccurately(e.getInsertTime()),
+                            TreeMap::new, Collectors.toList()));
         }
-        // 根据星时分组、排序
-        Map<String, List<BParamData>> timeBParamDataListMap = paramDatas
-                .parallelStream()
-                .collect(Collectors.groupingBy(paramDataGroupingFun, TreeMap::new, Collectors.toList()));
+
 
         /* 处理为前端Table显示专用格式
          *   [{
@@ -273,7 +295,9 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds, queryCondition.getTimeType(), queryCondition.getParamTypes(), searchTimeRange[0], searchTimeRange[1]);
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(paramIds,
+                queryCondition.getTimeType(), queryCondition.getParamTypes(), queryCondition.isShowErrorSatelliteTimeData(),
+                searchTimeRange[0], searchTimeRange[1]);
 
         /* 处理为前端Table显示专用格式
          *  {

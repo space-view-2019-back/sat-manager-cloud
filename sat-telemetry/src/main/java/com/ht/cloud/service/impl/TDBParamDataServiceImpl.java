@@ -17,10 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -40,7 +37,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
 
     @Override
     public List<BParamData> queryFromPackage(Long[] paramIds,
-                                             TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes,
+                                             TimeTypeEnum timeType, TelemetryTypeEnum[] dataTypes, Boolean showErrorSatelliteTimeData,
                                              LocalDateTime startTime, LocalDateTime endTime) {
         TimeInterval timer = DateUtil.timer();
         /* 参数校验 */
@@ -63,8 +60,8 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
 
         /* 查询遥测包数据并归类 */
         Long[] pkgIds = pkgIdBParamsMap.keySet().toArray(new Long[0]);
-        List<BPackageData> packageDataList = this.tdBPackageDataService
-                .query(pkgIds, timeType, dataTypes, startTime, endTime);
+        Set<BPackageData> packageDataList = this.tdBPackageDataService
+                .query(pkgIds, timeType, dataTypes, showErrorSatelliteTimeData, startTime, endTime);
 
         List<BParamData> paramDataList = produceByPackageDataList(pkgIdBParamsMap, packageDataList);
         log.info("遥测参数查询耗时:{}", timer.intervalMs());
@@ -75,7 +72,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
      * 根据遥测包数据解析出遥测参数
      */
     public List<BParamData> produceByPackageDataList(Map<Long, List<BParam>> pkgIdBParamsMap,
-                                                     List<BPackageData> packageDataList) {
+                                                     Set<BPackageData> packageDataList) {
         /* 遥测包数据解析 */
         TimeInterval timer = DateUtil.timer(true);
         timer.start("遥测包解析耗时");
