@@ -10,9 +10,7 @@ import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.ParamValueTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
-import com.ht.cloud.model.enums.RawValueTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -244,8 +242,6 @@ public class SatDataMigrateApplicationTests {
 
             tempPGParam.setParaCode(paraCode);
             tempPGParam.setParaName(paraName);
-            tempPGParam.setParaValueType(ParamValueTypeEnum.getEnumByType(msParam.getParaValueType()));
-            tempPGParam.setRawValueType(RawValueTypeEnum.getEnumByType(msParam.getRawValueType()));
             tempPGParam.setParaLen(scheduledByteLen);
             if (frameType == BSatellite.FrameTypeEnum.REGULAR) {
                 tempPGParam.setParaOffset(offset1);
