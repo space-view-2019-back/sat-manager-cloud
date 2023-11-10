@@ -1320,7 +1320,7 @@ public class UserController {
     }
 
     @GetMapping(value = "/getAllUser")
-    @SaCheckPermission(value = "satelliteManagement:display")
+    @SaCheckPermission(value = {"satelliteManagement:display", "healthMonitor:display"})
     public CommonResponse<?> getAllUser() {
         Map<Long, String> retMap = userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         return CommonResponse.success(retMap);

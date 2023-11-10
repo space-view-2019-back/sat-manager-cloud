@@ -32,7 +32,7 @@ public class WatchRuleController {
     @Autowired
     private IBWatchRuleService watchRuleService;
 
-    @SaCheckPermission(value = "interpretationManagement:display")
+    @SaCheckPermission(value = {"interpretationManagement:display", "healthMonitor:display"})
     @RequestMapping(value = "/ruleTypeList")
     public CommonResponse<?> ruleTypeList() {
         List<RuleTypeVo> ret = new ArrayList<>();
