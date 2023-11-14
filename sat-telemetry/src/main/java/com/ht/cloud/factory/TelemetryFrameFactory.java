@@ -24,12 +24,13 @@ public class TelemetryFrameFactory {
         BSatellite.FrameTypeEnum frameType = satellite.getFrameType();
         try {
             switch (frameType) {
-                case REGULAR:
+                case REGULAR -> {
                     return new RegularTelemetryFrame(satellite, parseConfig, message.getData());
-                case ALNES:
+                }
+                case ALNES -> {
                     return new AlnesTypeTelemetryFrame(satellite, parseConfig, message.getData());
-                default:
-                    log.error("TelemetryFrameFactory创建子类失败，错误的frameType类型");
+                }
+                default -> log.error("TelemetryFrameFactory创建子类失败，错误的frameType类型");
             }
         } catch (Exception e) {
             log.error("TelemetryFrameFactory创建子类失败！", e);
