@@ -115,7 +115,6 @@ public class ProtocolParam {
             byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
             /* 先拿历史缓存 */
             Long paramId = this.param.getId();
-            ByteUtil.toHex(unmaskedRawValue);
             ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
             if (paramProcessCache != null) {
                 /* 如果存在解析缓存，直接读取解析缓存 */
