@@ -197,13 +197,11 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(paramId);
 
             try {
-                byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
-
                 /* 开始解析参数 */
                 BParamData paramData = protocolParam.unpack(
                         super.taskId,
                         this.delayFlag,
-                        unmaskedRawValue,
+                        this.data,
                         this.satelliteTime, this.insertTime);
 
                 if (paramData != null) {

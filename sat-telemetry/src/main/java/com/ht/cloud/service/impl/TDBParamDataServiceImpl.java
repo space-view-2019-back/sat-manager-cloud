@@ -9,7 +9,6 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBParamDataService;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.DateUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -82,8 +81,6 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
         AtomicLong paramDataCounter = new AtomicLong();
         // 遥测包数据解析
         packageDataList.forEach(packageData -> {
-            // 获取遥测包对象
-            byte[] data = packageData.getData();
             // 获取本次解析遥测参数
             pkgIdBParamsMap
                     .get(packageData.getPackageId())
@@ -93,7 +90,7 @@ public class TDBParamDataServiceImpl implements IBParamDataService {
                                     .getParamIdProtocolParamCache(param.getId())
                                     .unpack(null,
                                             packageData.getDelayFlagEnum(),
-                                            ProtocolParam.extractUnmaskedRawValue(param, data),
+                                            packageData.getData(),
                                             packageData.getSatelliteTime(), packageData.getInsertTime());
                             if (paramData != null) {
                                 result.add(paramData);
