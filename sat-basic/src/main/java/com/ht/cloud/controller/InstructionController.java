@@ -7,7 +7,6 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import cn.hutool.core.util.RandomUtil;
 import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
@@ -322,7 +321,7 @@ public class InstructionController {
     public void getInstructionSeqTemplate(HttpServletResponse response) {
         // 设置标题
         try {
-            String headerName = RandomUtil.randomString(5) + "指令序列模板",
+            String headerName = "指令序列模板",
                     fileName = headerName + ".xlsx",
                     filePath = ServiceUtil.util.getTempPath() + fileName;
             File tempFile = new File(filePath);
