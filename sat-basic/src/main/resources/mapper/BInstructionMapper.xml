@@ -2,40 +2,85 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BInstructionMapper">
 
+
     <select id="getManageList" resultType="com.ht.cloud.model.entity.BInstruction">
-        select *
+        select
+        id
+        ,code,
+        name,
+        type,
+        content,
+        satellite_id,
+        group_id,
+        status,
+        operate_type,
+        file_code,
+        version_id,
+        verify_info ,
+        apply_info,
+        commit_user_id,
+        update_time
         from b_instruction
         <where>
-            <if test="query.satelliteId != null">
-                and satellite_id = #{query.satelliteId}
-            </if>
-            and (( status = 1 and verify_id = #{query.loginId})
-            or  ( status = 3 and apply_info ~ #{query.loginIdStr}))
+            and (( status = 1 and verify_info ~ #{query.loginIdStr})
+            or ( status = 3 and apply_info ~ #{query.loginIdStr}))
+            and satellite_id in
+            <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
         </where>
+        order by satellite_id desc,file_code desc
     </select>
 
     <select id="getOperateInsList" resultType="com.ht.cloud.model.entity.BInstruction">
         select id,
                code,
-               name,
-               type,
-               content,
-               is_disable,
                satellite_id,
-               category,
-               group_id,
                status,
-               operate_type,
-               verify_id,
-               apply_info,
-               file_code
+        operate_type,
+        verify_info,
+        apply_info,
+        version_id
         from b_instruction
         where
-             id in
+        id in
         <foreach collection='query.insList' item='id' open='(' separator=',' close=')'>
             #{id}
         </foreach>
-        and (( status = 1 and verify_id = #{query.loginId})
-        or  ( status = 3 and apply_info ~ #{query.loginIdStr}))
+        and (( status = 1 and verify_info ~ #{query.loginIdStr})
+        or ( status = 3 and apply_info ~ #{query.loginIdStr}))
     </select>
+
+    <select id="manageCount" resultType="java.lang.Long">
+        select
+        count(id)
+        from b_instruction
+        <where>
+            satellite_id in
+            <foreach collection='query.satelliteIdList' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+            and (( status = 1 and verify_info ~ #{query.loginIdStr})
+            or ( status = 3 and apply_info ~ #{query.loginIdStr}))
+        </where>
+    </select>
+
+
+    <update id="updateBatchApply" flushCache="true">
+
+        <foreach collection="dataList" item="item" separator=";">
+            update b_instruction
+            set update_time = #{item.updateTime},
+            operate_type =#{item.operateType},
+            verify_info =#{item.verifyInfo},
+            apply_info =#{item.applyInfo},
+            <if test="updateVersion">
+                version_id = #{item.versionId},
+            </if>
+            status =#{item.status}
+            where id = #{item.id}
+        </foreach>
+    </update>
+
+
 </mapper>

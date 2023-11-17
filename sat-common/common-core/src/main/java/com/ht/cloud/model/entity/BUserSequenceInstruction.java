@@ -2,6 +2,7 @@ package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.InstructionTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -30,7 +31,7 @@ public class BUserSequenceInstruction implements Serializable {
     /**
      * 指令类型，指令类型 1-直接指令 2-间接指令 3-程控指令块 4-程控数据块 ,参考：InstructionTypeEnum
      */
-    private Integer type;
+    private InstructionTypeEnum type;
 
     /**
      * 指令代号

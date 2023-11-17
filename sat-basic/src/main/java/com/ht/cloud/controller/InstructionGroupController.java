@@ -11,7 +11,7 @@ import com.ht.cloud.model.dto.ins.SaveInsGroupDTO;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.entity.BInstructionGroup;
 import com.ht.cloud.model.entity.SInstructionUpdateLog;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.enums.InstructionApplyStatus;
 import com.ht.cloud.model.enums.OperateTypeEnum;
 import com.ht.cloud.service.IBInstructionGroupService;
 import com.ht.cloud.service.IBInstructionService;
@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -94,6 +95,13 @@ public class InstructionGroupController {
         return CommonResponse.success(instructionGroupList);
     }
 
+    @PostMapping("/getMapping")
+    @SaCheckPermission(value = "insManagement:display")
+    public CommonResponse<Map<Long, String>> getList() {
+        return CommonResponse.success(instructionGroupService.lambdaQuery().select(BInstructionGroup::getName, BInstructionGroup::getCode, BInstructionGroup::getId)
+                .list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode)));
+    }
+
     @PostMapping("/remove")
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Param("groupId") Long groupId) {
@@ -107,7 +115,7 @@ public class InstructionGroupController {
         if (CollectionUtil.isEmpty(instructionList)) {
             instructionGroupService.removeById(groupId);
         } else {
-            long handleCount = instructionList.stream().filter(item -> InstructionAddStatusEnum.VERIFY.equals(item.getStatus()) || InstructionAddStatusEnum.APPLY.equals(item.getStatus())).count();
+            long handleCount = instructionList.stream().filter(item -> InstructionApplyStatus.VERIFY.equals(item.getStatus()) || InstructionApplyStatus.APPLY.equals(item.getStatus())).count();
             if (handleCount > 0) {
                 return CommonResponse.error("存在未审批的指令，禁止删除");
             }
@@ -118,7 +126,7 @@ public class InstructionGroupController {
             instructionList.forEach(bInstruction -> {
                 SInstructionUpdateLog log = new SInstructionUpdateLog();
                 log.setInsId(bInstruction.getId());
-                log.setInsStatus(InstructionAddStatusEnum.VERIFY);
+                log.setInsStatus(InstructionApplyStatus.VERIFY);
                 log.setOperateType(OperateTypeEnum.DELETE);
                 log.setCreateUserId(curUserId);
                 log.setCreateTime(now);
@@ -127,7 +135,7 @@ public class InstructionGroupController {
             });
             instructionService.lambdaUpdate()
                     .set(BInstruction::getOperateType, OperateTypeEnum.DELETE)
-                    .set(BInstruction::getStatus, InstructionAddStatusEnum.VERIFY)
+                    .set(BInstruction::getStatus, InstructionApplyStatus.VERIFY)
                     .in(BInstruction::getId, instructionList.stream().map(item -> item.getId()).collect(Collectors.toList())).update();
             instructionUpdateLogService.saveBatch(updateLogList);
         }

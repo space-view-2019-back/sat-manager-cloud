@@ -13,7 +13,8 @@ public enum OperateTypeEnum {
     ADD(1, "添加"),
     UPDATE(2, "修改"),
     DELETE(3, "删除"),
-    DISABLE(4, "禁用");
+    DISABLE(4, "禁用"),
+    ENABLE(5, "启用");
 
 
     @EnumValue
@@ -24,7 +25,7 @@ public enum OperateTypeEnum {
 
     @JsonCreator
     public static OperateTypeEnum getEnum(Integer type) {
-    	OperateTypeEnum[] enums = OperateTypeEnum.values();
+        OperateTypeEnum[] enums = OperateTypeEnum.values();
         for (OperateTypeEnum temp : enums) {
             if (temp.getType().equals(type)) {
                 return temp;

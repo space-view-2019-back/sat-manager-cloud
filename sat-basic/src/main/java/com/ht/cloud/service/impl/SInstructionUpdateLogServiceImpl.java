@@ -1,9 +1,12 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SInstructionUpdateLogMapper;
+import com.ht.cloud.model.dto.ins.QueryMyApplyInsDTO;
 import com.ht.cloud.model.entity.SInstructionUpdateLog;
 import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.vo.ins.InstructionApplyLog;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,11 +30,27 @@ public class SInstructionUpdateLogServiceImpl extends ServiceImpl<SInstructionUp
 
     @Override
     public List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList) {
-        return instructionUpdateLogMapper.getLastLogList(updateIdList,null);
+        return instructionUpdateLogMapper.getLastLogList(updateIdList, null);
     }
 
     @Override
     public List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList, OperateTypeEnum operateType) {
-        return instructionUpdateLogMapper.getLastLogList(updateIdList,operateType.getType());
+        return instructionUpdateLogMapper.getLastLogList(updateIdList, operateType.getType());
+    }
+
+
+    @Override
+    public List<SInstructionUpdateLog> getLastVersionList(List<Long> versionIdList) {
+        return instructionUpdateLogMapper.getLastVersionList(versionIdList);
+    }
+
+    @Override
+    public Page<InstructionApplyLog> myApplyList(QueryMyApplyInsDTO query) {
+        return instructionUpdateLogMapper.myApplyList(query);
+    }
+
+    @Override
+    public List<InstructionApplyLog> lastApplyList(List<Long> versionIdList) {
+        return instructionUpdateLogMapper.lastApplyList(versionIdList);
     }
 }

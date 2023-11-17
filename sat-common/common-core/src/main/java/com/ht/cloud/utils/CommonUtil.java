@@ -46,18 +46,6 @@ public class CommonUtil {
     }
 
     /**
-     * 检查所给字符串参数是否都不为空
-     */
-    public static boolean checkStringsNotBlank(String... args) {
-        for (String temp : args) {
-            if (StrUtil.isBlank(temp)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * 根据子类型获取对应的参数值
      *
      * @param options

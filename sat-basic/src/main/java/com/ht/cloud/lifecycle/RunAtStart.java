@@ -98,13 +98,15 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        this.runQuartzTask();
-        initStationProvider();
-        /*对应缓存写入内存*/
-        initReportParamIdMap();
-        initParamCodeMap();
-        refreshWeather();
-        fixResourceCode();
+//        this.runQuartzTask();
+//        initStationProvider();
+//        /*对应缓存写入内存*/
+//        initReportParamIdMap();
+//        initParamCodeMap();
+//        refreshWeather();
+//        fixResourceCode();
+//
+//        fixInsGroup();
     }
 
     private void fixResourceCode() {

@@ -1,9 +1,11 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.dto.ins.OperateInsDTO;
-import com.ht.cloud.model.dto.ins.QueryInsDTO;
+import com.ht.cloud.model.dto.ins.QueryApplyInsDTO;
 import com.ht.cloud.model.entity.BInstruction;
+import com.ht.cloud.model.vo.ins.InstructionCoreDataVo;
 
 import java.util.List;
 
@@ -17,7 +19,16 @@ import java.util.List;
  */
 public interface IBInstructionService extends IService<BInstruction> {
 
-    List<BInstruction> getManageList(QueryInsDTO query);
+    Page<BInstruction> getManageList(QueryApplyInsDTO query);
+
+    Long manageCount(QueryApplyInsDTO query);
 
     List<BInstruction> getOperateInsList(OperateInsDTO dataDto);
+
+    void updateBatchApply(List<BInstruction> batchUpdateInsList);
+
+    void updateBatchVersion(List<BInstruction> batchUpdateInsList);
+
+    InstructionCoreDataVo copyInsCoreData(BInstruction instruction);
+
 }

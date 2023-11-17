@@ -69,7 +69,9 @@ public class SaveSatelliteVo {
     /**
      * 主任设计师
      */
-    private Long chiefDesigner;
+    private List<Long> chiefDesignerList;
+
+    private String chiefDesigner;
 
     /**
      * 运管负责人

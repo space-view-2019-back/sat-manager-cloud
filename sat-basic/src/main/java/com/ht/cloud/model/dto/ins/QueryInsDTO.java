@@ -1,9 +1,7 @@
 package com.ht.cloud.model.dto.ins;
 
-import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.enums.InstructionApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 
 import java.util.List;
@@ -19,11 +17,11 @@ public class QueryInsDTO {
     /**
      * 状态
      */
-    private InstructionAddStatusEnum status;
+    private InstructionApplyStatus status;
 
     /**
      * 类型
-     * */
+     */
     private InstructionTypeEnum type;
 
     /**
@@ -31,17 +29,20 @@ public class QueryInsDTO {
      */
     private Long satelliteId;
 
+    private List<Long> satelliteIdList;
+
     private boolean showDetail = false;
+    private boolean count = false;
 
     /**
-    * 登录用户
-    * */
+     * 登录用户
+     */
     private Long loginId;
     private String loginIdStr;
 
 
     public void setLoginId(Long loginId) {
         this.loginId = loginId;
-        this.loginIdStr = JacksonUtil.toJsonString(new InstructionApplyInfoDTO(loginId)) ;
+        this.loginIdStr = loginId.toString();
     }
 }

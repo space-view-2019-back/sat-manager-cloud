@@ -87,6 +87,8 @@ public class DataTransThread extends Thread {
     private void endHandle() {
         log.info("{} 處理完成,清除緩存信息", copyPath);
         ServiceUtil.serviceUtil.redisService.hDel(RedisGlobalConstant.HASH_SMC_2CUSTOMIZED23_DATA_PKG_QUEUE, copyPath);
+        log.info("源文件移除 {}", srcPath);
+        com.ht.cloud.utils.FileUtil.del(srcPath);
     }
 
     private void startHandle() throws Exception {
@@ -889,28 +891,4 @@ public class DataTransThread extends Thread {
         private Double altitude;
     }
 
-    public static void main(String[] args) {
-        String path = "E:\\test_data\\frame\\地面站\\", aisSrcFile = path + "ais数据D星";
-        String hexData = ByteUtil.toHex(FileUtil.readBytes(aisSrcFile)), reg = "0EAF000E[0-9A-Z]{16}";
-        List<String> aisDataList = RegexUtil.getAll(reg, hexData);
-        String aisFileName = path + "OUT_AIS.dat";
-        File aisFile = new File(aisFileName);
-        try {
-            aisFile.createNewFile();
-            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(aisFile, true));
-            for (String data : aisDataList) {
-                if (data.startsWith("0EAF000E49")) {
-                    outputStream.write(HexUtil.hexToBytes(data.substring(10, 16)));
-                } else if (data.startsWith("0EAF000E00")) {
-                    outputStream.write(HexUtil.hexToBytes(data.substring(14)));
-                } else {
-                    outputStream.write(HexUtil.hexToBytes(data.substring(10)));
-                }
-            }
-            outputStream.close();
-        } catch (Exception e) {
-            log.error("AIS文件创建失败！", e);
-        }
-        System.out.println("11111111111111");
-    }
 }

@@ -96,8 +96,10 @@ public class SatelliteController {
             return CommonResponse.error("Id 错误");
         }
         vo.transExp();
+        vo.setChiefDesigner(StrUtil.join(StrUtil.COMMA, vo.getChiefDesignerList()));
         satelliteService.updateSatellite(vo);
         satelliteStationService.lambdaUpdate().eq(RSatelliteStation::getSatelliteId, vo.getId()).remove();
+
         if (CollectionUtil.isNotEmpty(vo.getStationIdList())) {
             satelliteStationService.saveBatch(vo.getStationIdList().stream().map(item -> {
                 RSatelliteStation satelliteStation = new RSatelliteStation();
@@ -107,6 +109,7 @@ public class SatelliteController {
                 return satelliteStation;
             }).collect(Collectors.toList()));
         }
+
         // 记录日志
         Long satelliteId = satellite.getId();
         redisService.hSet(RedisGlobalConstant.HASH_SMC_COMMON_BSATELLITE, satellite.getId().toString(), JacksonUtil.toJsonString(satellite));
@@ -456,11 +459,12 @@ public class SatelliteController {
                 .list();
 
         satellites.forEach(satellite -> {
-            satellite.setConstellation(constellationIdConstellationNameMap.get(satellite.getConstellationId()));
+            satellite.setConstellation(constellationIdConstellationNameMap.getOrDefault(satellite.getConstellationId(), "其他"));
         });
 
         Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
                 .collect(Collectors.groupingBy(BSatellite::getConstellation));
+
         return CommonResponse.success(constellationSatellitesMap);
     }
 
@@ -519,7 +523,7 @@ public class SatelliteController {
 
 
     @RequestMapping(value = "/getAuthSatelliteList")
-    public CommonResponse<Set<Long>> getAuthSatelliteList() {
+    public CommonResponse<List<BSatellite>> getAuthSatelliteList() {
         SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
         Set<Long> satelliteIdSet = user.getMenuResources()
                 .stream()
@@ -530,6 +534,13 @@ public class SatelliteController {
             CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName, BSatellite::getId).in(BSatellite::getId, satelliteIdSet).list());
         }
         return CommonResponse.success();
+    }
+
+
+    @RequestMapping(value = "/getMapping")
+    public CommonResponse<Map<Long, String>> getMapping() {
+        return CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName, BSatellite::getId)
+                .list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName)));
     }
 
     /**

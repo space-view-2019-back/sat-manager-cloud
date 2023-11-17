@@ -28,16 +28,13 @@
         where su.id in (
             select user_id
             from r_user_role rur
-            where rur.role_id in (
-                select id
-                from r_role
-                where template_id = (
-                    select id
-                    from s_role_template
-                    where name = #{roleName}
-                ) and satellite_id = #{satelliteId}
-            )
-        )
+            where rur.role_id in (select id
+                                  from r_role
+                                  where template_id = (select id
+                                                       from s_role_template
+                                                       where name = #{roleName})
+                                    and satellite_id = #{satelliteId}))
+          and su.status = 1
     </select>
 
     <select id="listPage" resultType="com.ht.cloud.model.entity.SUser">

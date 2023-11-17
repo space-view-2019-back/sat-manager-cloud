@@ -237,6 +237,16 @@ public class BSatellite implements Serializable {
      */
     private Integer sort;
 
+    /**
+     * 主任设计师
+     */
+    private String chiefDesigner;
+
+    /**
+     * 运管负责人
+     */
+    private Long operationsManager;
+
 
     /*====================自定义参数=========================*/
 

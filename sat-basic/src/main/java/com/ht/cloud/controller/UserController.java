@@ -1322,7 +1322,7 @@ public class UserController {
     @GetMapping(value = "/getAllUser")
     @SaCheckPermission(value = {"satelliteManagement:display", "healthMonitor:display"})
     public CommonResponse<?> getAllUser() {
-        Map<Long, String> retMap = userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
+        Map<Long, String> retMap = userService.lambdaQuery().eq(SUser::getSource, "公司内部").list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         return CommonResponse.success(retMap);
     }
 

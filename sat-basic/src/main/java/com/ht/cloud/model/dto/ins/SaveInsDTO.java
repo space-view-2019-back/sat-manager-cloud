@@ -2,14 +2,10 @@ package com.ht.cloud.model.dto.ins;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
-
-import java.util.List;
 
 @Data
 public class SaveInsDTO {
@@ -69,12 +65,6 @@ public class SaveInsDTO {
     /**
      * 校对人
      */
-    @NotNull(message = "校对人必填")
     private Long verifyId;
 
-    /**
-     * 审批人
-     */
-    @NotEmpty(message = "审批人必填")
-    private List<InstructionApplyInfoDTO> applyInfoList;
 }
