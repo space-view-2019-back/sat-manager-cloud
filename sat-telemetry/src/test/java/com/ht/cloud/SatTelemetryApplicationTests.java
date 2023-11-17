@@ -7,16 +7,15 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParam;
+import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -161,6 +160,35 @@ public class SatTelemetryApplicationTests {
             });
         });
         countDownLatch.await();
+    }
+
+    @Test
+    public void playbackQueryFrames() {
+        long satelliteId = 8L;
+
+        TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                .telemetryPlanId(1514840777177522177L)
+                .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
+                .skipDelayedPackage(false)
+                .parseParam(true)
+                .parseCustomizedParam(false)
+                .sendToHealthCheckQueue(true)
+                .healthCheck(false)
+                .pushByWebsocket(true)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
+                .build();
+
+        List<BFrameData> frameDataList = tdFrameDataService.query(satelliteId, null, TimeTypeEnum.SATELLITE_TIME, false,
+                DateUtil.toLocalDateTime("2023-11-14 08:59:06"), DateUtil.toLocalDateTime("2023-11-14 08:59:07"));
+
+        while (true) {
+            frameDataList.forEach(frameData -> {
+                FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(satelliteId, ByteUtil.toHex(frameData.getData()), 0, parseConfig);
+                telemetryFrameController.playBackByString(config);
+            });
+            Scanner scanner = new Scanner(System.in);
+            scanner.nextLine();
+        }
     }
 
     @Test

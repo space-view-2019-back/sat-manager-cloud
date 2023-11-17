@@ -108,9 +108,11 @@ public class ProtocolParam {
      * 参数解析
      */
     public BParamData unpack(Long taskId, DelayFlagEnum delayFlag,
-                             byte[] unmaskedRawValue,
+                             byte[] data,
                              Timestamp satelliteTime, Timestamp insertTime) throws Exception {
         try {
+            /* 根据byteOffset与byteLen提取未掩码的源码 */
+            byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
             /* 先拿历史缓存 */
             Long paramId = this.param.getId();
             ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
@@ -152,27 +154,25 @@ public class ProtocolParam {
                                        byte[] rawValueBytes,
                                        ProcIdTypeEnum procIdType,
                                        DelayFlagEnum delayFlag) throws Exception {
-        switch (procIdType) {
-            case UNSIGNED_INT:          // 无符号整型
-            case DESCRIPTION:           // 描述（转为无符号整型）
-                return handleUnsignedInt(rawValueBytes);
-            case COMPLEMENT:            // 补码
-                return handleComplement(rawValueBytes);
-            case FLOAT:                 // 浮点数
-                return handleFloat(rawValueBytes);
-            case DOUBLE:                // 双精度
-                return handleDouble(rawValueBytes);
-            case CURVE:                 // 曲线（源码值为无符号整型）
-                return handleCurveType(param, handleUnsignedInt(rawValueBytes));
-            case COMPLEMENT_CURVE:      // 补码曲线（源码值为补码）
-                return handleCurveType(param, handleComplement(rawValueBytes));
-            case TEMPERATURE:           // 温度
-                return handleTemperature(taskId, param, handleUnsignedInt(rawValueBytes), delayFlag);
-            case ASCII:                 // 外挂处理
-                return handleASCII(rawValueBytes);
-            default:
-                throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
-        }
+        return switch (procIdType) {          // 无符号整型
+            case UNSIGNED_INT, DESCRIPTION ->           // 描述（转为无符号整型）
+                    handleUnsignedInt(rawValueBytes);
+            case COMPLEMENT ->            // 补码
+                    handleComplement(rawValueBytes);
+            case FLOAT ->                 // 浮点数
+                    handleFloat(rawValueBytes);
+            case DOUBLE ->                // 双精度
+                    handleDouble(rawValueBytes);
+            case CURVE ->                 // 曲线（源码值为无符号整型）
+                    handleCurveType(param, handleUnsignedInt(rawValueBytes));
+            case COMPLEMENT_CURVE ->      // 补码曲线（源码值为补码）
+                    handleCurveType(param, handleComplement(rawValueBytes));
+            case TEMPERATURE ->           // 温度
+                    handleTemperature(taskId, param, handleUnsignedInt(rawValueBytes), delayFlag);
+            case ASCII ->                 // 外挂处理
+                    handleASCII(rawValueBytes);
+            default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
+        };
     }
 
     /**
