@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
@@ -124,7 +125,9 @@ public class ParamStatistics {
 
         switch (analyzeType) {
             case VALUE: {
-                result.add(new ParamReportVO(this.valueStatistics.getMinimum(), this.valueStatistics.getMaximum(), this.valueStatistics.getAverage()));
+                if (ObjectUtil.isNotNull(this.valueStatistics.getMinimum())) {
+                    result.add(new ParamReportVO(this.valueStatistics.getMinimum(), this.valueStatistics.getMaximum(), this.valueStatistics.getAverage()));
+                }
                 break;
             }
             case CHANGE: {
@@ -148,7 +151,10 @@ public class ParamStatistics {
         if (paramData == null) {
             return null;
         }
-
+        // 判断主参数是否符合条件
+        if (!mainParam.checkCondition(paramData.getParamValue())) {
+            return null;
+        }
         // 判断关联参数是否出现且符合条件
         if (relatedParams != null) {
             for (ConditionalParamVO relatedParam : relatedParams) {
