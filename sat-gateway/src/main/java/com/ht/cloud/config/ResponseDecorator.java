@@ -30,14 +30,18 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
     @Override
     @SuppressWarnings(value = "unchecked")
     public Mono<Void> writeWith(Publisher<? extends DataBuffer> body) {
+        HttpHeaders responseHeaders = getDelegate().getHeaders();
+        List<String> acceptEncoding = responseHeaders.get("Accept-Encoding");
 
-        if (body instanceof Flux) {
+        // 提前判断是否需要进行Gzip压缩
+        boolean shouldCompress = CollectionUtil.isNotEmpty(acceptEncoding) && acceptEncoding.get(0).contains("gzip");
+
+        if (body instanceof Flux && shouldCompress) {
             Flux<DataBuffer> fluxBody = (Flux<DataBuffer>) body;
-            /* 如果不是application/json类型数据，则可能为二进制数据直接返回 */
-            HttpHeaders responseHeaders = getDelegate().getHeaders();
+
+            // 检查Content-Type
             List<String> contentType = responseHeaders.get("Content-Type");
-            if (CollectionUtil.isEmpty(contentType)
-                    || !contentType.contains("application/json")) {
+            if (CollectionUtil.isEmpty(contentType) || !contentType.contains("application/json")) {
                 return super.writeWith(body);
             }
 
@@ -45,27 +49,24 @@ public class ResponseDecorator extends ServerHttpResponseDecorator {
                 DataBuffer join = new DefaultDataBufferFactory().join(dataBuffers);
                 byte[] content = new byte[join.readableByteCount()];
                 join.read(content);
-                DataBufferUtils.release(join);// 释放掉内存
+                DataBufferUtils.release(join); // 释放掉内存
 
-                /* 修改响应体 */
-                List<String> acceptEncoding = responseHeaders.get("Accept-Encoding");
-                if (CollectionUtil.isNotEmpty(acceptEncoding) && acceptEncoding.get(0).contains("gzip")) {
-                    try {
-                        // int originContentLen = content.length;
-                        // TimeInterval timer = DateUtil.timer(true);
-                        content = ParallelGzipUtil.compress(content);
-                        // log.info("parallelGzip耗时{}ms，压缩率{}%", DateUtil.nano2ms(timer.interval()), content.length * 100.0 / originContentLen);
-                        responseHeaders.set("Content-Encoding", "gzip");
-                    } catch (Exception e) {
-                        log.error("接口数据进行parallelGzip压缩失败！", e);
-                    }
+                try {
+                    // int originContentLen = content.length;
+                    // TimeInterval timer = DateUtil.timer(true);
+                    content = ParallelGzipUtil.compress(content);
+                    // log.info("parallelGzip耗时{}ms，压缩率{}%", DateUtil.nano2ms(timer.interval()), content.length * 100.0 / originContentLen);
+                    responseHeaders.set("Content-Encoding", "gzip");
+                } catch (Exception e) {
+                    log.error("接口数据进行parallelGzip压缩失败！", e);
                 }
 
-                // 若不加此行代码，浏览器可能会出现ERR_HTTP2_PROTOCOL_ERROR
                 responseHeaders.setContentLength(content.length);
                 return bufferFactory().wrap(content);
             }));
         }
+
+        // 如果不需要压缩，或者body不是Flux类型，直接调用父类方法
         return super.writeWith(body);
     }
 }
