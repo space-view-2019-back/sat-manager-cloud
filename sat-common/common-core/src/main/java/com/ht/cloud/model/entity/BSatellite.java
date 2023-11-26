@@ -116,6 +116,11 @@ public class BSatellite implements Serializable {
     private Long payloadTransmitIntervalLimit;
 
     /**
+     * 延时星时偏移最大范围（秒）,负数关闭，对S7，8有效
+     */
+    private Long delayOffsetRange;
+
+    /**
      * 卫星所属星座ID,对应b_constellation表
      */
     private Long constellationId;

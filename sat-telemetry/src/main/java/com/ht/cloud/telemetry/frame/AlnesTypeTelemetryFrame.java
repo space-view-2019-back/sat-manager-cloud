@@ -98,7 +98,8 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             return null;
         }
         // 设定延遥标识
-        this.delayFlag = DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > 180);
+        this.delayFlag = this.satellite.getDelayOffsetRange() < 0L? DelayFlagEnum.REALTIME:
+                (DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > this.satellite.getDelayOffsetRange()));
 
         // 将星时放入缓存
         CacheManager.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
