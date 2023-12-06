@@ -52,19 +52,18 @@ public class UserCachePackage implements Serializable, Cloneable {
 
     private List<UserCacheParam> cacheParamList = new ArrayList<>();
 
-
-    public static UserCachePackage newCachePackage(BPackage bPackage){
+    public static UserCachePackage newCachePackage(BPackage bPackage) {
         UserCachePackage userCache = new UserCachePackage();
         userCache.setPkgCode(bPackage.getPkgCode());
         userCache.setId(bPackage.getId());
         userCache.setSatelliteId(bPackage.getSatelliteId());
         userCache.setPkgDesc(bPackage.getPkgDesc());
-        userCache.setCustomized(ObjectUtil.isNotNull(bPackage.getCustomizedPackage()));
-        return  userCache;
+        userCache.setCustomized(ObjectUtil.isNotNull(bPackage.getCustomFlag()));
+        return userCache;
     }
 
-    public String getPackageInfo(){
-        return getPkgCode()+getPkgDesc();
+    public String getPackageInfo() {
+        return getPkgCode() + getPkgDesc();
     }
 
 }

@@ -30,7 +30,7 @@ import java.util.List;
 @Slf4j
 public class RegularTelemetryPackage extends BaseTelemetryPackage {
 
-    private BPackage pkg;                       // 对应的遥测包
+    private BPackage pkg;                   // 对应的遥测包
     private BParam[] params;                // 遥测包对应的遥测参数
 
     public RegularTelemetryPackage(Long taskId,
@@ -40,15 +40,15 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                                    Boolean valid, Boolean unpackParam,
                                    byte[] data) {
         super.taskId = taskId;
-        this.satellite = satellite;
-        this.insertTime = insertTime;
+        super.satellite = satellite;
+        super.insertTime = insertTime;
         this.pkg = pkg;
         this.params = CacheManager.getPkgBParams(pkg.getId());
-        this.delayFlag = delayFlag;
-        this.canFlag = canFlag;
-        this.valid = valid;
-        this.unpackParam = unpackParam;
-        this.data = data;
+        super.delayFlag = delayFlag;
+        super.canFlag = canFlag;
+        super.valid = valid;
+        super.unpackParam = unpackParam;
+        super.data = data;
     }
 
     /**
@@ -83,8 +83,7 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                                  BSatellite satellite, TelemetryParseConfig parseConfig,
                                  RegularTelemetryFrame preFrame,
                                  Boolean frameValid, byte[] searchData,
-                                 Integer firstPackageHeaderPointer)
-            throws Exception {
+                                 Integer firstPackageHeaderPointer) throws Exception {
         final Long satelliteId = satellite.getId();
         final int searchDataLen = searchData.length;
         final Boolean skipDelayedPackage = parseConfig.getSkipDelayedPackage();

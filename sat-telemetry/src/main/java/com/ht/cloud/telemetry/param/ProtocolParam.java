@@ -33,11 +33,6 @@ public class ProtocolParam {
     private BParam param;
 
     /**
-     * 自定义参数
-     */
-    private BCustomizedParam customizedParam;
-
-    /**
      * 堵死构造，要构造使用make函数
      */
     private ProtocolParam() {
@@ -48,15 +43,6 @@ public class ProtocolParam {
      */
     private ProtocolParam(BParam param) {
         this.param = param;
-    }
-
-    /**
-     * 构建根据解析协议解析的遥测参数对象
-     *
-     * @param customizedParam 用户自定义解析参数
-     */
-    public static ProtocolParam make(BCustomizedParam customizedParam) {
-        return make(BParam.convertBCustomizedParam(customizedParam));
     }
 
     /**
@@ -154,25 +140,48 @@ public class ProtocolParam {
                                        byte[] rawValueBytes,
                                        ProcIdTypeEnum procIdType,
                                        DelayFlagEnum delayFlag) throws Exception {
-        return switch (procIdType) {          // 无符号整型
-            case UNSIGNED_INT, DESCRIPTION ->           // 描述（转为无符号整型）
+        return switch (procIdType) {
+            case UNSIGNED_INT, DESCRIPTION ->
+                // 无符号整数
                     handleUnsignedInt(rawValueBytes);
-            case COMPLEMENT ->            // 补码
+            case COMPLEMENT ->
+                // 补码
                     handleComplement(rawValueBytes);
-            case FLOAT ->                 // 浮点数
+            case FLOAT ->
+                // 浮点数
                     handleFloat(rawValueBytes);
-            case DOUBLE ->                // 双精度
+            case DOUBLE ->
+                // 双精度
                     handleDouble(rawValueBytes);
-            case CURVE ->                 // 曲线（源码值为无符号整型）
+            case CURVE ->
+                // 曲线（源码值为无符号整型）
                     handleCurveType(param, handleUnsignedInt(rawValueBytes));
-            case COMPLEMENT_CURVE ->      // 补码曲线（源码值为补码）
+            case COMPLEMENT_CURVE ->
+                // 补码曲线（源码值为补码）
                     handleCurveType(param, handleComplement(rawValueBytes));
-            case TEMPERATURE ->           // 温度
+            case TEMPERATURE ->
+                // 温度
                     handleTemperature(taskId, param, handleUnsignedInt(rawValueBytes), delayFlag);
-            case ASCII ->                 // 外挂处理
+            case ASCII ->
+                // 外挂处理
                     handleASCII(rawValueBytes);
+            case FORMULA ->
+                // 自定义公式
+                    handleFormula(param, taskId);
+            case FUNCTION ->
+                // 自定义函数
+                    handleFunction(param, taskId);
             default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
         };
+    }
+
+    private static Double handleFunction(BParam param, Long taskId) {
+        return CacheManager.getCustomFunctionFactory(param).produceByFunction(taskId);
+    }
+
+    private static Double handleFormula(BParam param, Long taskId) {
+        // TODO：等待适配
+        throw new RuntimeException(String.format("卫星[%s]参数[%s]解析异常！暂未适配公式解析！", param.getSatelliteId(), param.getParaCode()));
     }
 
     /**
@@ -222,9 +231,7 @@ public class ProtocolParam {
             /* 如果小数部分不为0 */
             sb.append('.'); // 添加小数点
             String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
-            for (int i = 4 - fracStr.length(); i > 0; i--) {
-                sb.append('0'); // 补齐四位小数
-            }
+            sb.append("0".repeat(Math.max(0, 4 - fracStr.length()))); // 补齐四位小数
             sb.append(fracStr); // 添加小数部分
         }
         return sb;

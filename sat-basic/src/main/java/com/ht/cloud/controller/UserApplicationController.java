@@ -61,10 +61,6 @@ public class UserApplicationController {
     private MenuController menuController;
     @Autowired
     private UserController userController;
-    @Autowired
-    private IBCustomizedPackageService customizedPackageService;
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
 
     /**
      * 用户申请 角色/资源/参数
@@ -385,15 +381,7 @@ public class UserApplicationController {
         Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(item -> item.getId()).collect(Collectors.toList());
         final List<BPackage> allPackages = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list();
-        customizedPackageService.lambdaQuery().isNull(BCustomizedPackage::getUserId).in(BCustomizedPackage::getSatelliteId, satIdList).list().forEach(item -> {
-            allPackages.add(BPackage.convertBCustomizedPackage(item));
-        });
         Map<Long, List<BPackage>> satIdPkgsMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
-
-        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().isNull(BCustomizedParam::getUserId).in(BCustomizedParam::getSatelliteId, satIdList).list();
-        for (BCustomizedParam item : customizedParamList) {
-            allParamList.add(BParam.convertBCustomizedParam(item));
-        }
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = allParamList.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         idBSatelliteMap.forEach((satId, satEty) -> {
@@ -420,18 +408,18 @@ public class UserApplicationController {
 
             pckList.forEach(pckEty -> {
                 String changeId = String.format("%03d", pckSelectMap.size());
-                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "_" : "";
-                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "1_" : "0_";
+                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomFlag()) ? "_" : "";
+                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomFlag()) ? "1_" : "0_";
                 String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
                 VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
-                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()));
-                pckSelectMap.put(pckEty.getPackageCode(), packVo);
-                packNameMaps.put(sort + pckName, pckEty.getPackageCode());
+                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomFlag()));
+                pckSelectMap.put(pckEty.getPkgCode(), packVo);
+                packNameMaps.put(sort + pckName, pckEty.getPkgCode());
             });
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
                 // 自定义包
-                if (ObjectUtil.isNotEmpty(e.getCustomizedParam())) {
-                    return e.getCustomizedParam().getCustomizedPackageId().toString();
+                if (ObjectUtil.isNotEmpty(e.getCustomFlag())) {
+                    return e.getPkgId().toString();
                 } else {
                     String pkgCode = e.getParaCode().substring(0, 2);
                     VxeTableVO bPackage = pckSelectMap.get(pkgCode);
@@ -462,20 +450,16 @@ public class UserApplicationController {
                         if (userApplyParamMap.containsKey(param.getId())) {
                             return true;
                         }
-                        String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), ObjectUtil.isNotEmpty(param.getCustomizedParam()));
-                        if (userRoleParamSet.contains(paramKey)) {
-                            return true;
-                        }
-                        return false;
+                        String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), ObjectUtil.isNotEmpty(param.getCustomFlag()));
+                        return userRoleParamSet.contains(paramKey);
                     }).map(
                             param -> {
-                                boolean isCustomizedParam = ObjectUtil.isNotEmpty(param.getCustomizedParam());
-                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), isCustomizedParam), aliasId = null;
+                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), param.getCustomFlag()), aliasId = null;
                                 Integer status = 0;
                                 if (userApplyParamMap.containsKey(param.getId())) {
                                     RPermissionApplicationDetail detail = userApplyParamMap.get(param.getId());
                                     status = getAppPerDetailStatus(detail);
-                                    aliasId = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, 0, detail.getId(), ObjectUtil.isNotEmpty(param.getCustomizedParam()));
+                                    aliasId = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, 0, detail.getId(), ObjectUtil.isNotEmpty(param.getCustomFlag()));
                                     pckTable.setStatus(status);
                                     satVo.setStatus(status);
                                 }
@@ -484,10 +468,10 @@ public class UserApplicationController {
 //                                paramVo.setCustomized(isCustomizedParam);
                                 paramVo.setCustomized(false);
                                 return paramVo;
-                            }).collect(Collectors.toList()));
+                            }).toList());
                 }
             });
-            allTableList.addAll(pckTableList.stream().filter(item -> packTableMap.get(item.getId()) != null).collect(Collectors.toList()));
+            allTableList.addAll(pckTableList.stream().filter(item -> packTableMap.get(item.getId()) != null).toList());
             allTableList.addAll(paramTableList);
         });
         retMap.put("assignParams", new ArrayList<>(userRoleParamSet));

@@ -54,6 +54,10 @@ public class OrekitUtil {
         manager.addProvider(new DirectoryCrawler(orekitData));
     }
 
+    public static void init() {
+        // do nothing，仅仅是触发static{}
+    }
+
     /**
      * LocalDateTime转AbsoluteDate
      */

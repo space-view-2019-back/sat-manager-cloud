@@ -79,9 +79,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBParamService paramService;
 
     @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
     private WeatherController weatherController;
 
     @Autowired
@@ -173,11 +170,6 @@ public class RunAtStart implements ApplicationRunner {
                         writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
                         writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
                     });
-            customizedParamService.lambdaQuery().select(BCustomizedParam::getId, BCustomizedParam::getParaCode, BCustomizedParam::getParaName, BCustomizedParam::getSatelliteId).eq(BCustomizedParam::getSatelliteId, satellite.getId()).list()
-                    .forEach(item -> {
-                        writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
-                        writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
-                    });
             redisService.hSetAll(redisKey, writeMap);
             log.info("初始化参数到Reids =={}", satellite.getCnName());
         });
@@ -215,7 +207,7 @@ public class RunAtStart implements ApplicationRunner {
         int interval = 30;
         if (null != enumConfig) {
             try {
-                Map<String, String> configInfo = JacksonUtil.parseObject(enumConfig.getValue(), new TypeReference<Map<String, String>>() {
+                Map<String, String> configInfo = JacksonUtil.parseObject(enumConfig.getValue(), new TypeReference<>() {
                 });
                 autoGetWorkPlan = Boolean.valueOf(configInfo.get("auto"));
                 interval = Integer.valueOf(configInfo.get("interval"));

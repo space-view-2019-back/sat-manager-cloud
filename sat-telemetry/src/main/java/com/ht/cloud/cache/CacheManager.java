@@ -17,7 +17,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
+import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -193,25 +193,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
     /**
-     * 卫星自定义包id-自定义包映射缓存
-     * key-自定义包id
-     * value-自定义遥测包List
-     */
-    private static Map<Long, BCustomizedPackage> satIdCustomizedPackagesCache;
-
-    /**
-     * 卫星自定义参数缓存
-     * key-satelliteId
-     * value-自定义参数List
-     */
-    private static Map<Long, List<BCustomizedParam>> satIdCustomizedParamsCache;
-
-    /**
      * 自定义参数id-自定义参数解析工厂映射缓存
      * key-自定义参数id
      * value-自定义参数解析工厂
      */
-    private static Map<Long, CustomizedParamDataFactory> paramIdCustomizedParamDataFactoryMap;
+    private static Map<Long, CustomFunctionFactory> paramIdCustomFunctionFactoryMap;
 
     /* ++++++++++++++++++++++++++++++++++健康判读相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -267,9 +253,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         buildParamCodeBParamCache();
         buildParamIdBParamCache();
         buildParamIdProtocolParamCache();
-        buildSatIdCustomizedPackagesCache();
-        buildSatIdCustomizedParamsCache();
-        buildParamIdCustomizedParamDataFactoryCache();
         buildParamIdRulesCache();
         buildIdParamRuleCache();
         log.info("========遥测解析微服务热点数据创建完毕==========");
@@ -934,61 +917,10 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     /**
-     * 建立卫星自定义包id-自定义包映射缓存
-     */
-    private static void buildSatIdCustomizedPackagesCache() {
-        satIdCustomizedPackagesCache = new HashMap<>();
-        SpringUtil.getBean(IBCustomizedPackageService.class)
-                .list()
-                .forEach((cusPkg) -> satIdCustomizedPackagesCache.put(cusPkg.getId(), cusPkg));
-    }
-
-    /**
-     * 获取自定义包缓存
-     *
-     * @param pkgId 自定义遥测包id
-     */
-    public static BCustomizedPackage getCustomizedPackage(Long pkgId) {
-        return satIdCustomizedPackagesCache.get(pkgId);
-    }
-
-    /**
-     * 建立卫星自定义参数缓存
-     */
-    private static void buildSatIdCustomizedParamsCache() {
-        satIdCustomizedParamsCache = new HashMap<>();
-        satIdCustomizedParamsCache.putAll(
-                SpringUtil.getBean(IBCustomizedParamService.class)
-                        .list()
-                        .stream()
-                        .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId)));
-    }
-
-    /**
-     * 获取卫星自定义参数缓存
-     *
-     * @param satId 卫星id
-     */
-    public static List<BCustomizedParam> getCustomizedParam(Long satId) {
-        return satIdCustomizedParamsCache.get(satId);
-    }
-
-    /**
-     * 建立自定义参数id-自定义参数解析工厂映射缓存
-     */
-    private static void buildParamIdCustomizedParamDataFactoryCache() {
-        paramIdCustomizedParamDataFactoryMap = new HashMap<>();
-        satIdCustomizedParamsCache.forEach((satId, params) -> {
-            BSatellite satellite = getSatellite(satId);
-            params.forEach(param -> paramIdCustomizedParamDataFactoryMap.put(param.getId(), CustomizedParamDataFactory.make(satellite, param)));
-        });
-    }
-
-    /**
      * 获取自定义参数解析工厂缓存
      */
-    public static CustomizedParamDataFactory getCustomizedParamDataFactory(Long customizedParamId) {
-        return paramIdCustomizedParamDataFactoryMap.get(customizedParamId);
+    public static CustomFunctionFactory getCustomFunctionFactory(BParam param) {
+        return paramIdCustomFunctionFactoryMap.computeIfAbsent(param.getId(), id -> CustomFunctionFactory.make(param));
     }
 
     /* ++++++++++++++++++++++++++++++++++++++++++++++++++健康判读缓存++++++++++++++++++++++++++++++++++++++++++++++++++ */

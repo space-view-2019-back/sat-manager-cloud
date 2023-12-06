@@ -8,7 +8,6 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.util.List;
 
 /**
  * <p>
@@ -61,45 +60,21 @@ public class BPackage implements Serializable {
      */
     private Long satelliteId;
 
-    /* 自定义参数 */
-    @TableField(exist = false)
-    private List<BParam> bParamList;
+    /**
+     * 自定义标识（true：自定义；false：常规）
+     */
+    private Boolean customFlag;
 
     /**
-     * 该包下是否已有参数被订阅
+     * 自定义参数用户id，对应s_user表
      */
-    @TableField(exist = false)
-    private Boolean isParamSubscribe;
-
-    /**
-     * 自定义包
-     */
-    @TableField(exist = false)
-    private BCustomizedPackage customizedPackage;
+    private Long userId;
 
     @TableField(exist = false)
     private int sort = 0;
 
     @TableField(exist = false)
     private String tempPackageName;
-
-    @TableField(exist = false)
-    private String showPackageName;
-
-    /**
-     * 将BCustomizedPackage对象转换为BPackage对象
-     */
-    public static BPackage convertBCustomizedPackage(BCustomizedPackage customizedPackage) {
-        BPackage pkg = new BPackage();
-        pkg.setId(customizedPackage.getId());
-        pkg.setPkgCode(customizedPackage.getPkgCode());
-        pkg.setPkgDesc("_" + customizedPackage.getPkgDesc());
-        pkg.setSatelliteId(customizedPackage.getSatelliteId());
-        pkg.setCustomizedPackage(customizedPackage);
-        pkg.setSort(1);
-        pkg.setTempPackageName(customizedPackage.getId().toString());
-        return pkg;
-    }
 
     /**
      * 将RUserSubscribeGroup对象转换为BPackage对象
@@ -114,12 +89,4 @@ public class BPackage implements Serializable {
         pkg.setSort(2);
         return pkg;
     }
-
-    public String getPackageCode() {
-        if (null == customizedPackage) {
-            return pkgCode;
-        }
-        return customizedPackage.getId().toString();
-    }
-
 }

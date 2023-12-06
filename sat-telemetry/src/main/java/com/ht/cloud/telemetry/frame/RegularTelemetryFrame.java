@@ -91,14 +91,6 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         /* 缓存当前帧到本地内存，作为下一帧遥测帧的上一帧遥测帧信息 */
         CacheManager.cacheRegularTelemetryFrame(this);
 
-        /* 生产自定义包数据（全为实时遥测） */
-        // if (this.parseConfig.getParseCustomizedParam()) {
-        // TimerUtil.begin("自定义参数解析计时");
-        // frameUnpackResult.getPackageDataList()
-        //         .addAll(this.produceCustomizedParamDatas(this.satelliteTime, this.insertTime, this.taskId));
-        // TimerUtil.finish("自定义参数解析计时");
-        // }
-
         /* 日志输出 */
         TimerUtil.finish("遥测解析计时");
         return frameUnpackResult;

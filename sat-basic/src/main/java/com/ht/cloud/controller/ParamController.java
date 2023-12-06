@@ -52,22 +52,10 @@ public class ParamController {
     private IBSatelliteService satelliteService;
 
     @Autowired
-    private IDEnumerateService enumerateService;
-
-    @Autowired
-    private ISRoleTemplateService roleTemplateService;
-
-    @Autowired
     private IRRoleParamService roleParamService;
 
     @Autowired
     private IRUserPermissionService userPermissionService;
-
-    @Autowired
-    private IBCustomizedPackageService customizedPackageService;
-
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
 
     @Autowired
     private SatOrekitFeignService satOrekitFeignService;
@@ -90,11 +78,7 @@ public class ParamController {
 
     /**
      * 获取用户参数分配信息
-     *
-     * @param userId
-     * @return
      */
-
     @SaCheckPermission(value = {"userManagement:display", "roleManagement:display"}, mode = SaMode.OR)
     @PostMapping(value = "/getParamAssignInfo")
     public CommonResponse<?> getParamAssignInfo(@RequestParam(name = "userId", required = false) Long userId,
@@ -142,19 +126,12 @@ public class ParamController {
                 .in(ArrayUtil.isNotEmpty(satelliteIds), BParam::getSatelliteId, satelliteIds)
                 .orderByAsc(BParam::getParaCode).list();
         List<BSatellite> satList = satelliteService.lambdaQuery().in(ArrayUtil.isNotEmpty(satelliteIds), BSatellite::getId, satelliteIds).eq(BSatellite::getStatus, true).orderByAsc(BSatellite::getId).list();
-        Map<Long, BSatellite> idBSatelliteMap = satList.stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
         List<Long> satIdList = satList.stream().map(BSatellite::getId).collect(Collectors.toList());
-
-        final List<BPackage> allPackages = packageService.lambdaQuery().in(BPackage::getSatelliteId, satIdList).list();
-        customizedPackageService.lambdaQuery().isNull(BCustomizedPackage::getUserId).in(BCustomizedPackage::getSatelliteId, satIdList).list().forEach(item -> {
-            allPackages.add(BPackage.convertBCustomizedPackage(item));
-        });
-        Map<Long, List<BPackage>> satIdPkgsMap = allPackages.stream().collect(Collectors.groupingBy(BPackage::getSatelliteId));
-        List<BCustomizedParam> customizedParamList = customizedParamService.lambdaQuery().isNull(BCustomizedParam::getUserId).in(BCustomizedParam::getSatelliteId, satIdList).list();
-
-        for (BCustomizedParam item : customizedParamList) {
-            allParamList.add(BParam.convertBCustomizedParam(item));
-        }
+        Map<Long, List<BPackage>> satIdPkgsMap = packageService.lambdaQuery()
+                .in(BPackage::getSatelliteId, satIdList)
+                .list()
+                .stream()
+                .collect(Collectors.groupingBy(BPackage::getSatelliteId));
         /* 根据卫星ID对param进行分组 */
         Map<Long, List<BParam>> satelliteIdBParamsMap = allParamList.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         satList.forEach(satEty -> {
@@ -175,35 +152,36 @@ public class ParamController {
             Map<String, String> packNameMaps = new HashMap<>();
             pckList.forEach(pckEty -> {
                 String changeId = String.format("%03d", pckSelectMap.size());
-                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "_" : "";
-                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()) ? "1_" : "0_";
+                String mark = pckEty.getCustomFlag() ? "_" : "";
+                String sort = pckEty.getCustomFlag() ? "1_" : "0_";
                 String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
                 VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
-                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomizedPackage()));
-                pckSelectMap.put(pckEty.getPackageCode(), packVo);
-                packNameMaps.put(sort + pckName, pckEty.getPackageCode());
+                packVo.setCustomized(pckEty.getCustomFlag());
+                pckSelectMap.put(pckEty.getPkgCode(), packVo);
+                packNameMaps.put(sort + pckName, pckEty.getPkgCode());
             });
             List<BParam> paramList = satelliteIdBParamsMap.get(satEty.getId());
             if (CollectionUtil.isEmpty(paramList)) {
                 return;
             }
-            Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
-                // 自定义包
-                if (ObjectUtil.isNotEmpty(e.getCustomizedParam())) {
-                    return e.getCustomizedParam().getCustomizedPackageId().toString();
-                } else {
-                    String pkgCode = e.getParaCode().substring(0, 2);
-                    VxeTableVO bPackage = pckSelectMap.get(pkgCode);
-                    if (bPackage == null) {
-                        String label = pkgCode + "_未知包";
-                        String changeId = String.format("%03d", pckSelectMap.size());
-                        VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
-                        pckSelectMap.put(pkgCode, unPackVo);
-                        packNameMaps.put("0_" + label, pkgCode);
-                    }
-                    return pkgCode;
-                }
-            }));
+            Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream()
+                    .collect(Collectors.groupingBy(e -> {
+                        // 自定义包
+                        if (e.getCustomFlag()) {
+                            return e.getPkgId().toString();
+                        } else {
+                            String pkgCode = e.getParaCode().substring(0, 2);
+                            VxeTableVO bPackage = pckSelectMap.get(pkgCode);
+                            if (bPackage == null) {
+                                String label = pkgCode + "_未知包";
+                                String changeId = String.format("%03d", pckSelectMap.size());
+                                VxeTableVO unPackVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), label);
+                                pckSelectMap.put(pkgCode, unPackVo);
+                                packNameMaps.put("0_" + label, pkgCode);
+                            }
+                            return pkgCode;
+                        }
+                    }));
             packNameMaps.keySet().stream().sorted((a, b) -> {
                 String aSort = a.substring(0, 1), bSort = b.substring(0, 1);
                 if (aSort.equals(bSort)) {
@@ -356,7 +334,10 @@ public class ParamController {
     @PostMapping("/showConditionDetail")
     @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<ReportQueryBO> showConditionDetail(@RequestParam Long conditionId, @RequestParam Long satelliteId) {
-        BParamCondition paramCondition = paramConditionService.lambdaQuery().select(BParamCondition::getConditionContent, BParamCondition::getConditionType, BParamCondition::getSatelliteId).eq(BParamCondition::getId, conditionId).last(SystemGlobalConstant.LAST_ONE).one();
+        BParamCondition paramCondition = paramConditionService.lambdaQuery()
+                .select(BParamCondition::getConditionContent, BParamCondition::getConditionType, BParamCondition::getSatelliteId).eq(BParamCondition::getId, conditionId)
+                .last(SystemGlobalConstant.LAST_ONE)
+                .one();
         if (ObjectUtil.isNull(paramCondition)) {
             return CommonResponse.error("报表不存在");
         }
@@ -378,32 +359,22 @@ public class ParamController {
                 }
             });
             if (CollectionUtil.isNotEmpty(paramIdSet)) {
-                List<BParam> srcParamList = paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode).in(BParam::getId, paramIdSet).list();
-                Map<String, Long> tarParamMap = new HashMap<>();
-                Map<Long, Long> transParamMap = new HashMap<>();
-                if (CollectionUtil.isEmpty(srcParamList)) {
-                    // 可能是自定义的
-                    List<BCustomizedParam> cusParamList = customizedParamService.lambdaQuery().select(BCustomizedParam::getId, BCustomizedParam::getParaCode).in(BCustomizedParam::getId, paramIdSet).list();
-                    if (CollectionUtil.isEmpty(cusParamList)) {
-                        return CommonResponse.error("保存的参数有误，请检查！！！" + JacksonUtil.toJsonString(paramIdSet));
-                    }
-                    List<BCustomizedParam> tarParamList = customizedParamService.lambdaQuery().select(BCustomizedParam::getId, BCustomizedParam::getParaCode)
-                            .eq(BCustomizedParam::getSatelliteId, satellite.getId())
-                            .in(BCustomizedParam::getParaCode, cusParamList.stream().map(BCustomizedParam::getParaCode).collect(Collectors.toSet())).list();
-                    if (cusParamList.size() != tarParamList.size()) {
-                        return CommonResponse.error("当前星座存在(自定义)参数代号不一致的情况，请检查参数！！！");
-                    }
-                    tarParamMap.putAll(tarParamList.stream().collect(Collectors.toMap(BCustomizedParam::getParaCode, BCustomizedParam::getId)));
-                    transParamMap.putAll(cusParamList.stream().collect(Collectors.toMap(BCustomizedParam::getId, e -> tarParamMap.get(e.getParaCode()))));
-                } else {
-                    List<BParam> tarParamList = paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode).eq(BParam::getSatelliteId, satellite.getId())
-                            .in(BParam::getParaCode, srcParamList.stream().map(BParam::getParaCode).collect(Collectors.toSet())).list();
-                    if (srcParamList.size() != tarParamList.size()) {
-                        return CommonResponse.error("当前星座存在参数代号不一致的情况，请检查参数！！！");
-                    }
-                    tarParamMap.putAll(tarParamList.stream().collect(Collectors.toMap(BParam::getParaCode, BParam::getId)));
-                    transParamMap.putAll(srcParamList.stream().collect(Collectors.toMap(BParam::getId, e -> tarParamMap.get(e.getParaCode()))));
+                List<BParam> srcParamList = paramService.lambdaQuery()
+                        .select(BParam::getId, BParam::getParaCode)
+                        .in(BParam::getId, paramIdSet)
+                        .list();
+
+                List<BParam> tarParamList = paramService.lambdaQuery()
+                        .select(BParam::getId, BParam::getParaCode)
+                        .eq(BParam::getSatelliteId, satellite.getId())
+                        .in(BParam::getParaCode, srcParamList.stream().map(BParam::getParaCode)
+                                .collect(Collectors.toSet()))
+                        .list();
+                if (srcParamList.size() != tarParamList.size()) {
+                    return CommonResponse.error("当前星座存在参数代号不一致的情况，请检查参数！！！");
                 }
+                Map<String, Long> tarParamMap = new HashMap<>(tarParamList.stream().collect(Collectors.toMap(BParam::getParaCode, BParam::getId)));
+                Map<Long, Long> transParamMap = new HashMap<>(srcParamList.stream().collect(Collectors.toMap(BParam::getId, e -> tarParamMap.get(e.getParaCode()))));
 
                 /*   ID 映射 */
                 queryBO.getParamList().forEach(param -> {
@@ -437,9 +408,6 @@ public class ParamController {
 
     /**
      * 更新报表内容
-     *
-     * @param totalBO
-     * @return
      */
     @PostMapping("/updateReport")
     @SaCheckPermission(value = "healthMonitor:display")
