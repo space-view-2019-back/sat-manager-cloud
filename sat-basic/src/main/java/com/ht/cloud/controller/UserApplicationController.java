@@ -403,22 +403,22 @@ public class UserApplicationController {
                 satVo.setAliasId(String.format(SystemGlobalConstant.SELECT_RESOURCE_ID_FMT, 0, satDtal.getId()));
             }
             Map<String, Boolean> packTableMap = new HashMap<>();
-            List<VxeTableVO> pckTableList = new ArrayList<>();
             Map<String, VxeTableVO> pckSelectMap = new HashMap<>();
 
             pckList.forEach(pckEty -> {
+                boolean customized = TelemetryCategoryTypeEnum.CUSTOM == pckEty.getCategoryType();
                 String changeId = String.format("%03d", pckSelectMap.size());
-                String mark = ObjectUtil.isNotEmpty(pckEty.getCustomFlag()) ? "_" : "";
-                String sort = ObjectUtil.isNotEmpty(pckEty.getCustomFlag()) ? "1_" : "0_";
+                String mark = customized ? "_" : "";
+                String sort = customized ? "1_" : "0_";
                 String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
                 VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
-                packVo.setCustomized(ObjectUtil.isNotEmpty(pckEty.getCustomFlag()));
+                packVo.setCustomized(ObjectUtil.isNotEmpty(customized));
                 pckSelectMap.put(pckEty.getPkgCode(), packVo);
                 packNameMaps.put(sort + pckName, pckEty.getPkgCode());
             });
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream().collect(Collectors.groupingBy(e -> {
                 // 自定义包
-                if (ObjectUtil.isNotEmpty(e.getCustomFlag())) {
+                if (TelemetryCategoryTypeEnum.CUSTOM == e.getCategoryType()) {
                     return e.getPkgId().toString();
                 } else {
                     String pkgCode = e.getParaCode().substring(0, 2);
@@ -450,16 +450,17 @@ public class UserApplicationController {
                         if (userApplyParamMap.containsKey(param.getId())) {
                             return true;
                         }
-                        String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), ObjectUtil.isNotEmpty(param.getCustomFlag()));
+                        String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), TelemetryCategoryTypeEnum.CUSTOM == param.getCategoryType());
                         return userRoleParamSet.contains(paramKey);
                     }).map(
                             param -> {
-                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), param.getCustomFlag()), aliasId = null;
+                                boolean customized = TelemetryCategoryTypeEnum.CUSTOM == param.getCategoryType();
+                                String paramKey = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, satId, param.getId(), customized), aliasId = null;
                                 Integer status = 0;
                                 if (userApplyParamMap.containsKey(param.getId())) {
                                     RPermissionApplicationDetail detail = userApplyParamMap.get(param.getId());
                                     status = getAppPerDetailStatus(detail);
-                                    aliasId = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, 0, detail.getId(), ObjectUtil.isNotEmpty(param.getCustomFlag()));
+                                    aliasId = String.format(SystemGlobalConstant.SELECT_PARAM_ID_FMT, 0, detail.getId(), customized);
                                     pckTable.setStatus(status);
                                     satVo.setStatus(status);
                                 }
@@ -471,7 +472,6 @@ public class UserApplicationController {
                             }).toList());
                 }
             });
-            allTableList.addAll(pckTableList.stream().filter(item -> packTableMap.get(item.getId()) != null).toList());
             allTableList.addAll(paramTableList);
         });
         retMap.put("assignParams", new ArrayList<>(userRoleParamSet));

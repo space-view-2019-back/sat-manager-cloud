@@ -151,12 +151,13 @@ public class ParamController {
             selectList.add(satVo);
             Map<String, String> packNameMaps = new HashMap<>();
             pckList.forEach(pckEty -> {
+                boolean customized = TelemetryCategoryTypeEnum.CUSTOM == pckEty.getCategoryType();
                 String changeId = String.format("%03d", pckSelectMap.size());
-                String mark = pckEty.getCustomFlag() ? "_" : "";
-                String sort = pckEty.getCustomFlag() ? "1_" : "0_";
+                String mark = customized ? "_" : "";
+                String sort = customized ? "1_" : "0_";
                 String pckName = pckEty.getPkgCode() + mark + pckEty.getPkgDesc();
                 VxeTableVO packVo = new VxeTableVO(satVo.getId() + changeId, satVo.getId(), pckName);
-                packVo.setCustomized(pckEty.getCustomFlag());
+                packVo.setCustomized(customized);
                 pckSelectMap.put(pckEty.getPkgCode(), packVo);
                 packNameMaps.put(sort + pckName, pckEty.getPkgCode());
             });
@@ -167,7 +168,7 @@ public class ParamController {
             Map<String, List<BParam>> pkgNameBParamsMap = paramList.stream()
                     .collect(Collectors.groupingBy(e -> {
                         // 自定义包
-                        if (e.getCustomFlag()) {
+                        if (TelemetryCategoryTypeEnum.CUSTOM == e.getCategoryType()) {
                             return e.getPkgId().toString();
                         } else {
                             String pkgCode = e.getParaCode().substring(0, 2);

@@ -1,11 +1,11 @@
 package com.ht.cloud.model.bo.user;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -70,7 +70,7 @@ public class UserCacheParam implements Serializable, Cloneable {
      */
     private Integer type;
 
-    public static UserCacheParam newCacheParam(BParam param){
+    public static UserCacheParam newCacheParam(BParam param) {
         UserCacheParam userCacheParam = new UserCacheParam();
         userCacheParam.setId(param.getId());
         userCacheParam.setParaCode(param.getParaCode());
@@ -79,13 +79,13 @@ public class UserCacheParam implements Serializable, Cloneable {
         userCacheParam.setParaName(param.getParaName());
         userCacheParam.setProcDesc(param.getProcDesc());
         userCacheParam.setSatelliteId(param.getSatelliteId());
-        userCacheParam.setCustomized(ObjectUtil.isNotNull(param.getCustomizedParam()));
+        userCacheParam.setCustomized(TelemetryCategoryTypeEnum.CUSTOM == param.getCategoryType());
         userCacheParam.setType(1);
-        return  userCacheParam;
+        return userCacheParam;
     }
 
-    public String getParaInfo(){
-        return getParaCode()+"_"+getProcDesc();
+    public String getParaInfo() {
+        return getParaCode() + "_" + getProcDesc();
     }
 
 

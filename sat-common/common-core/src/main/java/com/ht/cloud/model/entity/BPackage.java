@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -61,9 +62,9 @@ public class BPackage implements Serializable {
     private Long satelliteId;
 
     /**
-     * 自定义标识（true：自定义；false：常规）
+     * 归类类型（1：遥测；2：数传；3：自定义；）
      */
-    private Boolean customFlag;
+    private TelemetryCategoryTypeEnum categoryType;
 
     /**
      * 自定义参数用户id，对应s_user表

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -108,9 +109,9 @@ public class BParam implements Serializable, Cloneable {
     private Long pkgId;
 
     /**
-     * 自定义标识（true：自定义；false：常规）
+     * 归类类型（1：遥测；2：数传；3：自定义；）
      */
-    private Boolean customFlag;
+    private TelemetryCategoryTypeEnum categoryType;
 
     /**
      * 自定义参数用户id，对应s_user表

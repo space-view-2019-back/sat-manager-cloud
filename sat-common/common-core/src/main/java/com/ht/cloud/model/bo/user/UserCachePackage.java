@@ -1,10 +1,10 @@
 package com.ht.cloud.model.bo.user;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BPackage;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -58,7 +58,7 @@ public class UserCachePackage implements Serializable, Cloneable {
         userCache.setId(bPackage.getId());
         userCache.setSatelliteId(bPackage.getSatelliteId());
         userCache.setPkgDesc(bPackage.getPkgDesc());
-        userCache.setCustomized(ObjectUtil.isNotNull(bPackage.getCustomFlag()));
+        userCache.setCustomized(TelemetryCategoryTypeEnum.CUSTOM == bPackage.getCategoryType());
         return userCache;
     }
 
