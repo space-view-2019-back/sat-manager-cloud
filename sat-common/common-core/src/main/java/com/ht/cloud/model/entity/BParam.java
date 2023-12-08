@@ -11,6 +11,7 @@ import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigInteger;
 import java.util.Map;
 
 /**
@@ -238,9 +239,10 @@ public class BParam implements Serializable, Cloneable {
         String maskBin = HexUtil.hex2Bin(paraMask);
         this.setBitStart(maskBin.indexOf("1"));
         this.setBitEnd(maskBin.lastIndexOf("1") + 1);
-        this.paraMaskLong = Long.parseLong(paraMask, 16);
+        this.paraMaskLong = new BigInteger(paraMask, 16).longValue();
         if (StrUtil.isAllCharsEqual(paraMask, 'F')) {
             this.setNeedMask(false);
         }
     }
+
 }
