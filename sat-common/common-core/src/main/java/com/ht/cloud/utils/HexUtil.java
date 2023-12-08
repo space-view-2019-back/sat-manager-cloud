@@ -96,6 +96,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         return intArray;
     }
 
+    public static long parseLong(String hex) {
+        return Long.parseLong(hex, 16);
+    }
+
     /**
      * 16进制字符串转2进制字符串（已优化）
      */

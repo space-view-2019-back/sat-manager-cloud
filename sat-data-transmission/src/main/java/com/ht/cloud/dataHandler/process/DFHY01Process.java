@@ -1,15 +1,18 @@
 package com.ht.cloud.dataHandler.process;
 
 import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.util.SatelliteTimeUtil;
+import com.ht.cloud.utils.*;
 import lombok.Builder;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
+import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 
 /**
@@ -18,17 +21,17 @@ import java.util.regex.Matcher;
  * @author: JiachengLai
  * @create: 2023-12-07
  **/
+@Slf4j
 public class DFHY01Process {
 
     public static void main(String[] args) {
-        byte[] bytes = FileUtil.readBytes(new File("E:\\output\\RS485数据.dat"));
+        byte[] bytes = FileUtil.readBytes(new File("E:\\test_data\\frame\\地面站\\sam-458-excel\\485_6Fo.dat"));
         String hex = ByteUtil.toHex(bytes);
-        extractGnssMeasurementPackages(hex);
-        extractGyroMeasurementFrames(hex);
-        extractStarSensorRawMeasurementFrames(hex);
-        extractStarAttitudeDataFrames(hex);
+        DFHY01Process.extractGyroMeasurementFrames(hex);
+        DFHY01Process.extractGnssMeasurementPackages(hex);
+        DFHY01Process.extractStarSensorRawMeasurementFrames(hex);
+        DFHY01Process.extractStarAttitudeDataFrames(hex);
     }
-
 
     /**
      * 从原始数传数据中提取测量数据包
@@ -37,26 +40,40 @@ public class DFHY01Process {
      * @return 提取出的测量数据包
      */
     public static List<BPackageData> extractGnssMeasurementPackages(String rawData) {
+        log.info("从原始数传数据中提取测量数据包");
         // 测量数据帧匹配
         String frameRegex = "(AA)(55)(11)(BB)(0000)(01)(.{4})(.*?)(66)(44)(12)";
         List<String> frames = RegexUtil.getAll(frameRegex, rawData);
-
         if (frames.isEmpty()) {
             return new ArrayList<>();
         }
-
         /* 测量数据包匹配 */
         List<BPackageData> packageDataList = new ArrayList<>();
-        String pkgRegex = "(10)(E1|E2|F1|F3)(.{2})(0C)(.{8})(.{16})(.*?)(10)(03)";
+        String pkgRegex = "(10)(E1|E2|F1|F3)(.{2})(0C)(.{8})(.{16})(.{684})(10)(03)";
         frames.forEach(frame -> {
             Matcher pkgMatcher = RegexUtil.getMatcher(pkgRegex, frame);
             if (!pkgMatcher.find()) {
                 return;
             }
             // 包分类逻辑
+            String pkgCOde  = pkgMatcher.group(2);
+            switch (pkgCOde){
+                case "E1","E2" ->{
+                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgMatcher.group(7))
+                            ,SatelliteTimeUtil.calculateGpsTime(Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
+                            pkgCOde )) ;
+                }
+                case "F1","F3" ->{
+                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgMatcher.group(6))
+                            ,  SatelliteTimeUtil.calculateBDTTime( Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
+                            pkgCOde )) ;
+                }
+            }
         });
+        log.info("从原始数传数据中提取测量数据包--结束,提取数量 {} ",packageDataList.size());
         return packageDataList;
     }
+
 
 
     /**
@@ -66,14 +83,15 @@ public class DFHY01Process {
      * @return 提取出的测量数据包
      */
     public static List<BPackageData> extractGyroMeasurementFrames(String rawData) {
+        log.info("从原始数传数据中提取三轴光纤陀螺原始测量数据包");
+        List<BPackageData> packageDataList = new ArrayList<>();
         // 数据帧匹配
         String frameRegex = "(0802C0)(11|12)(.{4})(.{4})(.*?)(FAFAFAFA)(1111|1212)";
         List<String> frames = RegexUtil.getAll(frameRegex, rawData);
 
         if (frames.isEmpty()) {
-            return new ArrayList<>();
+            return packageDataList;
         }
-
         /* 筛选包并拼接包数据域 */
         // 校验 & 归类
         List<GyroMeasurementFrame> packageAList = new ArrayList<>();
@@ -116,15 +134,29 @@ public class DFHY01Process {
 
         /* 匹配数传包 */
         final String pkgRegex = "(14)(01|02)(.{52})(.{2})";
-        RegexUtil.getAll(pkgRegex, packageABuffer.toString()).stream().map(e -> {
-            // 陀螺A原始测量数据包
-            return null;
+        RegexUtil.getAll(pkgRegex, packageABuffer.toString()).stream().forEach(data -> {
+
+            try{
+                // 陀螺A原始测量数据包
+                packageDataList.add(new BPackageData(HexUtil.hexToBytes(data)
+                        ,SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16*2,20*2),16), Integer.parseInt(data.substring(20*2,24 *2),16)),
+                        "01" )) ;
+            }catch (Exception e){
+                log.error("【陀螺A原始测量数据包】 数据提取错误 {}",data);
+            }
         });
-        RegexUtil.getAll(pkgRegex, packageBBuffer.toString()).stream().map(e -> {
-            // 陀螺B原始测量数据包
-            return null;
+        RegexUtil.getAll(pkgRegex, packageBBuffer.toString()).stream().forEach(data -> {
+            try{
+                // 陀螺B原始测量数据包
+                packageDataList.add(new BPackageData(HexUtil.hexToBytes(data)
+                        ,SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16*2,20*2),16), Integer.parseInt(data.substring(20*2,24 *2),16)),
+                        "02" )) ;
+            }catch (Exception e){
+                log.error("【陀螺B原始测量数据包】 数据提取错误 {}",data);
+            }
         });
-        return null;
+        log.info("从原始数传数据中提取三轴光纤陀螺原始测量数据包--结束,提取数量 {} ",packageDataList.size());
+        return packageDataList;
     }
 
     /**
@@ -134,11 +166,10 @@ public class DFHY01Process {
      * @return 提取出的测量数据包
      */
     public static List<BPackageData> extractStarSensorRawMeasurementFrames(String rawData) {
-        final String frameRegex = "(0802C0)(13)(053E)(.{4})(.{848})(.{848})(.{848})(.{848})(FAFAFAFA)(1313)";
-        List<BPackageData> startSensorAPackages = new ArrayList<>();
-        List<BPackageData> startSensorBPackages = new ArrayList<>();
-        List<BPackageData> startSensorCPackages = new ArrayList<>();
-        List<BPackageData> startSensorDPackages = new ArrayList<>();
+        log.info("从原始数传数据中提取星敏原始测量数据包 ");
+        final String frameRegex = "(0802C0)(13)(053E)(.{4})(.{848})(.{848})(.{976})(FAFAFAFA)(1313)";
+        List<BPackageData> packageDataList = new ArrayList<>();
+        AtomicLong count = new AtomicLong();
         RegexUtil.getAll(frameRegex, rawData)
                 .forEach(frame -> {
                     Matcher matcher = RegexUtil.getMatcher(frameRegex, frame);
@@ -146,36 +177,66 @@ public class DFHY01Process {
                         return;
                     }
                     // 星敏A原始测量数据包
-                    String startSensorAPkg = matcher.group(5);
+                    String startSensorAPkg = matcher.group(5);//EA
+                    extractStarSensorPackage(packageDataList,startSensorAPkg,424/4,"EA");
                     // 星敏B原始测量数据包
-                    String startSensorBPkg = matcher.group(6);
+                    String startSensorBPkg = matcher.group(6);//EB
+                    extractStarSensorPackage(packageDataList,startSensorBPkg,424/4,"EB");
                     // 星敏C原始测量数据包
-                    String startSensorCPkg = matcher.group(7);
-                    // 星敏D原始测量数据包
-                    String startSensorDPkg = matcher.group(8);
+                    String startSensorCPkg = matcher.group(7); //EC
+                    extractStarSensorPackage(packageDataList,startSensorCPkg,488/4,"EC");
+                    count.addAndGet(24);
                 });
-        return null;
+
+        log.info("从原始数传数据中提取星敏原始测量数据包--结束,提取数量 {},错误数据 {} ",packageDataList.size(),count.get() - packageDataList.size());
+        return packageDataList;
+    }
+
+    public static void  extractStarSensorPackage(List<BPackageData> packageDataList,String calcData,int length,String packageCode){
+        Arrays.stream(StrUtil.split(calcData,length)).forEach(pkgData->{
+            switch (packageCode){
+                case "EA","EB"->{
+                    if("EB50".equals(pkgData.substring(0,4))){
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19*2,23*2),16), Integer.parseInt(pkgData.substring(23*2,26*2),16)),
+                                packageCode ));
+                    }
+                }
+                default -> {
+                    if("F190".equals(pkgData.substring(0,4))){
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9*2,13*2),16), Integer.parseInt(pkgData.substring(13*2,16*2),16)),
+                                packageCode ));
+                    }
+                }
+            }
+        });
     }
 
 
     /**
-     * 从原始数传数据中提取星上姿态数据包
+     * 从原始数传数据中提取星上姿态数据包(182)3+1+2+2  (*) + 6
      *
      * @param rawData 原始数传数据
      * @return 提取出的星上姿态数据包
      */
     public static List<BPackageData> extractStarAttitudeDataFrames(String rawData) {
+        log.info("从原始数传数据中提取星上姿态数据包");
+        List<BPackageData> packageDataList = new ArrayList<>();
         final String frameRegex = "(0802C0)(14)(00AE)(.{4})(.{336})(FAFAFAFA)(1414)";
-        List<BPackageData> packageData = new ArrayList<>();
         RegexUtil.getAll(frameRegex, rawData)
                 .forEach(frame -> {
                     Matcher matcher = RegexUtil.getMatcher(frameRegex, frame);
                     if (!matcher.find()) {
                         return;
                     }
-                    String pkg = matcher.group(5);
+                    String pkgData = matcher.group(5);
+                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                            , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0*2,4*2),16), Integer.parseInt(pkgData.substring(4*2,7*2),16)),
+                            "14" ));
                 });
-        return null;
+        log.info("从原始数传数据中提取星上姿态数据包--结束,提取数量 {} ",packageDataList.size());
+        return packageDataList;
     }
 
     @Data

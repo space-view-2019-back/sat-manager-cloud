@@ -1,5 +1,6 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -8,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.utils.Base64Util;
+import com.ht.cloud.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -102,6 +104,9 @@ public class BPackageData implements Serializable {
     @TableField(exist = false)
     private BPackage bPackage;
 
+    @TableField(exist = false)
+    private String packageCode;
+
     /**
      * 包下面解析出来的数据
      */
@@ -118,6 +123,23 @@ public class BPackageData implements Serializable {
         this.packageId = packageId;
         this.typeEnum = typeEnum;
         this.type = typeEnum.getType();
+    }
+
+    /**
+     * 485 用
+     *
+     * @param data
+     * @param satelliteTime
+     * @param packageCode
+     */
+    public BPackageData(byte[] data, Timestamp satelliteTime, String packageCode) {
+        this.satelliteTime = satelliteTime;
+        this.data = data;
+        this.packageCode = packageCode;
+        this.valid = true;
+        this.typeEnum = TelemetryTypeEnum.MIXED;
+        this.type = typeEnum.getType();
+        this.id = IdUtil.getSnowflakeNextId();
     }
 
     public void setBase64Data(byte[] base64Data) {
@@ -148,4 +170,5 @@ public class BPackageData implements Serializable {
             default -> null;
         };
     }
+
 }
