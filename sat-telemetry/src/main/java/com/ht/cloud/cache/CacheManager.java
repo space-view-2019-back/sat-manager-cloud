@@ -501,7 +501,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
-    private static final String CURVE_REGEX = "^Q\\d{3}$";
+    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
     private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
 
     private static void buildPkgBParamsCache() {
