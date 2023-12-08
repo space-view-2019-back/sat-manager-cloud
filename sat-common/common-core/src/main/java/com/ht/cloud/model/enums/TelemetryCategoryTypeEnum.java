@@ -12,18 +12,18 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum TelemetryCategoryTypeEnum {
-    TELEMETRY((byte) 1, "遥测"),
-    DATA_TRANSMISSION((byte) 2, "数传"),
-    CUSTOM((byte) 3, "自定义");
+    TELEMETRY(1, "遥测"),
+    DATA_TRANSMISSION(2, "数传"),
+    CUSTOM( 3, "自定义");
 
     @JsonValue
     @EnumValue
-    private final byte type;
+    private final int type;
 
     private final String desc;
 
     @JsonCreator
-    public static TelemetryCategoryTypeEnum getEnumByType(byte type) {
+    public static TelemetryCategoryTypeEnum getEnumByType(int type) {
         return switch (type) {
             case 1 -> TELEMETRY;
             case 2 -> DATA_TRANSMISSION;
