@@ -409,6 +409,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         pkgFlagBytesPkgsMap = new HashMap<>();
         satIdPkgsMap.forEach((satelliteId, packages) -> packages.forEach(pkg -> {
             String pkgFlag = pkg.getPkgFlag();
+            if (StrUtil.isEmpty(pkgFlag)) {
+                return;
+            }
             pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), pkg);
             pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
         }));
