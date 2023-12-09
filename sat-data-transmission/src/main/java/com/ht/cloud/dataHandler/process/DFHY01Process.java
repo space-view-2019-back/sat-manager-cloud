@@ -8,7 +8,6 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -56,34 +55,32 @@ public class DFHY01Process {
                 return;
             }
             // 包分类逻辑
-            String pkgCOde  = pkgMatcher.group(2),packageData = pkgMatcher.group(7);
-            switch (pkgCOde){
-                case "E1","E2" ->{
-                    try{
+            String pkgCode = pkgMatcher.group(2), packageData = pkgMatcher.group();
+            switch (pkgCode) {
+                case "E1", "E2" -> {
+                    try {
                         packageDataList.add(new BPackageData(HexUtil.hexToBytes(packageData)
-                                ,SatelliteTimeUtil.calculateGpsTime(Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
-                                pkgCOde )) ;
-                    }catch (Exception e){
-                        log.error("【{} 测量数据包】 数据提取错误 {}",pkgCOde,packageData);
+                                , SatelliteTimeUtil.calculateGpsTime(Integer.parseInt(pkgMatcher.group(5), 16), HexUtil.parseLong(pkgMatcher.group(6))),
+                                pkgCode));
+                    } catch (Exception e) {
+                        log.error("【{} 测量数据包】 数据提取错误 {}", pkgCode, packageData);
                     }
                 }
-                case "F1","F3" ->{
-                    try{
+                case "F1", "F3" -> {
+                    try {
                         packageDataList.add(new BPackageData(HexUtil.hexToBytes(packageData)
-                                ,  SatelliteTimeUtil.calculateBDTTime( Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
-                                pkgCOde )) ;
-                    }catch (Exception e){
-                        log.error("【{} 测量数据包】 数据提取错误 {}",pkgCOde,packageData);
+                                , SatelliteTimeUtil.calculateBDTTime(Integer.parseInt(pkgMatcher.group(5), 16), HexUtil.parseLong(pkgMatcher.group(6))),
+                                pkgCode));
+                    } catch (Exception e) {
+                        log.error("【{} 测量数据包】 数据提取错误 {}", pkgCode, packageData);
                     }
 
                 }
             }
         });
-        log.info("从原始数传数据中提取测量数据包--结束,提取数量 {} ",packageDataList.size());
+        log.info("从原始数传数据中提取测量数据包--结束,提取数量 {} ", packageDataList.size());
         return packageDataList;
     }
-
-
 
     /**
      * 从原始数传数据中提取三轴光纤陀螺原始测量数据包
@@ -144,26 +141,26 @@ public class DFHY01Process {
         /* 匹配数传包 */
         final String pkgRegex = "(14)(01|02)(.{52})(.{2})";
         RegexUtil.getAll(pkgRegex, packageABuffer.toString()).stream().forEach(data -> {
-            try{
+            try {
                 // 陀螺A原始测量数据包
                 packageDataList.add(new BPackageData(HexUtil.hexToBytes(data)
-                        ,SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16*2,20*2),16), Integer.parseInt(data.substring(20*2,24 *2),16)),
-                        "01" )) ;
-            }catch (Exception e){
-                log.error("【陀螺A原始测量数据包】 数据提取错误 {}",data);
+                        , SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16 * 2, 20 * 2), 16), Integer.parseInt(data.substring(20 * 2, 24 * 2), 16)),
+                        "01"));
+            } catch (Exception e) {
+                log.error("【陀螺A原始测量数据包】 数据提取错误 {}", data);
             }
         });
         RegexUtil.getAll(pkgRegex, packageBBuffer.toString()).stream().forEach(data -> {
-            try{
+            try {
                 // 陀螺B原始测量数据包
                 packageDataList.add(new BPackageData(HexUtil.hexToBytes(data)
-                        ,SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16*2,20*2),16), Integer.parseInt(data.substring(20*2,24 *2),16)),
-                        "02" )) ;
-            }catch (Exception e){
-                log.error("【陀螺B原始测量数据包】 数据提取错误 {}",data);
+                        , SatelliteTimeUtil.calcStarGyroDataTime(Integer.parseInt(data.substring(16 * 2, 20 * 2), 16), Integer.parseInt(data.substring(20 * 2, 24 * 2), 16)),
+                        "02"));
+            } catch (Exception e) {
+                log.error("【陀螺B原始测量数据包】 数据提取错误 {}", data);
             }
         });
-        log.info("从原始数传数据中提取三轴光纤陀螺原始测量数据包--结束,提取数量 {} ",packageDataList.size());
+        log.info("从原始数传数据中提取三轴光纤陀螺原始测量数据包--结束,提取数量 {} ", packageDataList.size());
         return packageDataList;
     }
 
@@ -185,43 +182,43 @@ public class DFHY01Process {
                         return;
                     }
                     // 星敏A原始测量数据包
-                    String startSensorAPkg = matcher.group(5);//EA
-                    extractStarSensorPackage(packageDataList,startSensorAPkg,424/4,"EA");
+                    String startSensorAPkg = matcher.group(5);// EA
+                    extractStarSensorPackage(packageDataList, startSensorAPkg, 424 / 4, "EA");
                     // 星敏B原始测量数据包
-                    String startSensorBPkg = matcher.group(6);//EB
-                    extractStarSensorPackage(packageDataList,startSensorBPkg,424/4,"EB");
+                    String startSensorBPkg = matcher.group(6);// EB
+                    extractStarSensorPackage(packageDataList, startSensorBPkg, 424 / 4, "EB");
                     // 星敏C原始测量数据包
-                    String startSensorCPkg = matcher.group(7); //EC
-                    extractStarSensorPackage(packageDataList,startSensorCPkg,488/4,"EC");
+                    String startSensorCPkg = matcher.group(7); // EC
+                    extractStarSensorPackage(packageDataList, startSensorCPkg, 488 / 4, "EC");
                     count.addAndGet(24);
                 });
 
-        log.info("从原始数传数据中提取星敏原始测量数据包--结束,提取数量 {},错误数据 {} ",packageDataList.size(),count.get() - packageDataList.size());
+        log.info("从原始数传数据中提取星敏原始测量数据包--结束,提取数量 {},错误数据 {} ", packageDataList.size(), count.get() - packageDataList.size());
         return packageDataList;
     }
 
-    public static void  extractStarSensorPackage(List<BPackageData> packageDataList,String calcData,int length,String packageCode){
-        Arrays.stream(StrUtil.split(calcData,length)).forEach(pkgData->{
-            switch (packageCode){
-                case "EA","EB"->{
-                    if("EB50".equals(pkgData.substring(0,4))){
-                        try{
+    public static void extractStarSensorPackage(List<BPackageData> packageDataList, String calcData, int length, String packageCode) {
+        Arrays.stream(StrUtil.split(calcData, length)).forEach(pkgData -> {
+            switch (packageCode) {
+                case "EA", "EB" -> {
+                    if ("EB50".equals(pkgData.substring(0, 4))) {
+                        try {
                             packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19*2,23*2),16), Integer.parseInt(pkgData.substring(23*2,26*2),16)),
-                                    packageCode ));
-                        }catch (Exception e){
-                            log.error( "【陀螺 {} 原始测量数据包】 数据提取错误 {}",packageCode,pkgData);
+                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19 * 2, 23 * 2), 16), Integer.parseInt(pkgData.substring(23 * 2, 26 * 2), 16)),
+                                    packageCode));
+                        } catch (Exception e) {
+                            log.error("【陀螺 {} 原始测量数据包】 数据提取错误 {}", packageCode, pkgData);
                         }
                     }
                 }
                 default -> {
-                    if("F190".equals(pkgData.substring(0,4))){
-                        try{
+                    if ("F190".equals(pkgData.substring(0, 4))) {
+                        try {
                             packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9*2,13*2),16), Integer.parseInt(pkgData.substring(13*2,16*2),16)),
-                                    packageCode ));
-                        }catch (Exception e){
-                            log.error("【星敏C原始测量数据包】 数据提取错误 {}",pkgData);
+                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9 * 2, 13 * 2), 16), Integer.parseInt(pkgData.substring(13 * 2, 16 * 2), 16)),
+                                    packageCode));
+                        } catch (Exception e) {
+                            log.error("【星敏C原始测量数据包】 数据提取错误 {}", pkgData);
                         }
 
                     }
@@ -248,16 +245,16 @@ public class DFHY01Process {
                         return;
                     }
                     String pkgData = matcher.group(5);
-                    try{
+                    try {
                         packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0*2,4*2),16), Integer.parseInt(pkgData.substring(4*2,7*2),16)),
-                                "14" ));
-                    }catch (Exception e){
-                        log.error("【原始数传数据中提取星上姿态数据包】 数据提取错误 {}",pkgData);
+                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0 * 2, 4 * 2), 16), Integer.parseInt(pkgData.substring(4 * 2, 7 * 2), 16)),
+                                "14"));
+                    } catch (Exception e) {
+                        log.error("【原始数传数据中提取星上姿态数据包】 数据提取错误 {}", pkgData);
                     }
 
                 });
-        log.info("从原始数传数据中提取星上姿态数据包--结束,提取数量 {} ",packageDataList.size());
+        log.info("从原始数传数据中提取星上姿态数据包--结束,提取数量 {} ", packageDataList.size());
         return packageDataList;
     }
 

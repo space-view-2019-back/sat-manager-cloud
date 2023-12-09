@@ -1,6 +1,7 @@
 package com.ht.cloud.utils;
 
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
@@ -277,4 +278,50 @@ public class ByteUtil {
         return StrUtil.padPre(new BigInteger(1, byteArray).toString(2), byteArray.length << 3, "0");
     }
 
+    /**
+     * 将byte数组中的每个元素向右移位指定的位数。支持任意正数移位。
+     *
+     * @param byteArray 要移位的byte数组
+     * @param shift     向右移位的位数
+     * @return 移位后的byte数组
+     */
+    public static byte[] shiftRight(byte[] byteArray, int shift) {
+        // 无需右移直接返回
+        if (shift == 0) {
+            return byteArray;
+        }
+
+        // 将字节数组转换为一个大整数
+        BigInteger bigInt = new BigInteger(1, byteArray);
+
+        // 应用位移
+        bigInt = bigInt.shiftRight(shift);
+
+        // 将结果转换回字节数组
+        byte[] shifted = bigInt.toByteArray();
+
+        // 确保数组大小始终一致
+        if (shifted.length > byteArray.length) {
+            // 处理可能的前导零字节
+            return Arrays.copyOfRange(shifted, 1, shifted.length);
+        } else if (shifted.length < byteArray.length) {
+            byte[] result = new byte[byteArray.length];
+            System.arraycopy(shifted, 0, result, byteArray.length - shifted.length, shifted.length);
+            return result;
+        }
+
+        return shifted;
+    }
+
+    /**
+     * 将long转换为byte数组。
+     *
+     * @param value 要转换的long值
+     * @return 包含long值的byte数组
+     */
+    public static byte[] toBytes(long value) {
+        ByteBuffer buffer = ByteBuffer.allocate(Long.BYTES);
+        buffer.putLong(value);
+        return buffer.array();
+    }
 }

@@ -11,7 +11,6 @@ import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.math.BigInteger;
 import java.util.Map;
 
 /**
@@ -62,7 +61,7 @@ public class BParam implements Serializable, Cloneable {
      * 掩码
      */
     @TableField(exist = false)
-    private Long paraMaskLong;
+    private byte[] paraMaskBytes;
 
     /**
      * 处理描述
@@ -180,6 +179,12 @@ public class BParam implements Serializable, Cloneable {
     private Integer bitEnd;
 
     /**
+     * 掩码后字节右移位数，适用于掩码为0xFF0000类型
+     */
+    @TableField(exist = false)
+    private Integer maskedRightShiftNum;
+
+    /**
      * 描述类型键值对存储（用于描述类型遥测解析，在CacheService中被初始化）
      */
     @TableField(exist = false)
@@ -231,18 +236,28 @@ public class BParam implements Serializable, Cloneable {
     }
 
     public void setParaMask(String paraMask) {
-        this.paraMask = paraMask;
+        this.paraMask = paraMask = paraMask.toUpperCase();
         if (StrUtil.isBlank(paraMask)) {
             return;
         }
-        paraMask = paraMask.replace("0x", "");
+        this.paraMask = paraMask = paraMask.replace("0X", "");
+
+        // 设置bitStart与bitEnd
         String maskBin = HexUtil.hex2Bin(paraMask);
         this.setBitStart(maskBin.indexOf("1"));
         this.setBitEnd(maskBin.lastIndexOf("1") + 1);
-        this.paraMaskLong = new BigInteger(paraMask, 16).longValue();
+
+        // 计算maskedRightShiftNum
+        this.maskedRightShiftNum = (this.getParaLen() << 3) - this.getBitEnd();
+
+        // 判断是否需要进行掩码操作
         if (StrUtil.isAllCharsEqual(paraMask, 'F')) {
             this.setNeedMask(false);
+            return;
         }
+
+        // 生成paraMaskBytes，已在CacheManager的fixParamMask确保掩码值字节数与参数源码截取字节数一致
+        this.paraMaskBytes = HexUtil.hexToBytes(paraMask);
     }
 
 }

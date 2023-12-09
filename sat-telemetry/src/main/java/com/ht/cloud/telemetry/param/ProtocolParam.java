@@ -74,20 +74,19 @@ public class ProtocolParam {
             // 无需掩码直接返回
             return rawValueBytes;
         }
-        // 先将rawValue转为long便于处理
-        long rawValueLong = ByteUtil.toLong(rawValueBytes);
-        // shift right num
-        final int bytesNum = param.getParaLen();
-        int shiftRightNum = (bytesNum << 3) - param.getBitEnd();
-        // 将源码值与掩码值相与，并右移指定位数
-        rawValueLong = (rawValueLong & param.getParaMaskLong()) >> shiftRightNum;
-        // rawValueLong转Byte[]
-        byte[] maskedRawValue = new byte[bytesNum];
-        for (int i = bytesNum - 1; i >= 0; i--) {
-            maskedRawValue[i] = (byte) (rawValueLong & 0xFF); // 取低8位
-            rawValueLong >>= 8;
+
+        /* 进行掩码操作 */
+        final byte[] maskBytes = param.getParaMaskBytes();
+        // 为结果创建一个新的字节数组
+        byte[] maskedBytes = new byte[rawValueBytes.length];
+
+        // 应用掩码，直接按字节进行掩码处理
+        for (int i = 0; i < rawValueBytes.length; i++) {
+            maskedBytes[i] = (byte) (rawValueBytes[i] & maskBytes[i]);
         }
-        return maskedRawValue;
+
+        // 右移操作
+        return ByteUtil.shiftRight(maskedBytes, param.getMaskedRightShiftNum());
     }
 
     /**
