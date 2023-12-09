@@ -57,6 +57,7 @@ public enum DelayFlagEnum {
         switch (telemetryTypeEnum) {
             case REALTIME:
             case CAN_REALTIME:
+            case DATA_TRANSMISSION:
                 return REALTIME;
             case DELAYED:
             case CAN_DELAYED:

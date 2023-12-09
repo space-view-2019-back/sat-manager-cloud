@@ -413,10 +413,20 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         }
         UserCacheInfo userCacheInfo = new UserCacheInfo();
         if (CollectionUtil.isNotEmpty(normalParamList)) {
-            Set<Long> packageIdSet = normalParamList.stream().map(item -> item.getPkgId()).collect(Collectors.toSet());
-            Map<Long, List<UserCachePackage>> cachePackageMap = packageService.lambdaQuery().in(BPackage::getId, packageIdSet).list().stream().map(item -> UserCachePackage.newCachePackage(item))
+            // 获取参数所属包id
+            Set<Long> packageIdSet = normalParamList.stream()
+                    .map(UserCacheParam::getPkgId)
+                    .collect(Collectors.toSet());
+            // 查询包并转换成UserCachePackage再根据satelliteId归类
+            Map<Long, List<UserCachePackage>> cachePackageMap = packageService.lambdaQuery()
+                    .in(BPackage::getId, packageIdSet)
+                    .list()
+                    .stream()
+                    .map(UserCachePackage::newCachePackage)
                     .collect(Collectors.groupingBy(UserCachePackage::getSatelliteId));
-            Map<Long, List<UserCacheParam>> cacheParamMap = normalParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getPkgId));
+            // 将参数根据包id分组
+            Map<Long, List<UserCacheParam>> cacheParamMap = normalParamList.stream()
+                    .collect(Collectors.groupingBy(UserCacheParam::getPkgId));
             cachePackageMap.forEach((satId, pkgList) -> {
                 Collections.sort(pkgList, Comparator.comparing(UserCachePackage::getPkgCode));
                 UserCacheSatellite cacheSatellite = new UserCacheSatellite(satId);

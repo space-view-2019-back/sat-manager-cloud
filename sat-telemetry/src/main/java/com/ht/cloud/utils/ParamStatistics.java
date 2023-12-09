@@ -72,22 +72,18 @@ public class ParamStatistics {
         this.analyzeType = paramAnalyzeVO.getAnalyzeType();
 
         switch (analyzeType) {
-            case VALUE: {
+            case VALUE -> {
                 this.valueStatistics = new ValueStatistics();
-                break;
             }
-            case CHANGE: {
+            case CHANGE -> {
                 BParam mainParam = CacheManager.getBParam(this.mainParam.getParamId());
                 int modulus = (2 << (mainParam.getBitEnd() - mainParam.getBitStart() - 1));
                 this.countChangeStatistics = new CountChangeStatistics(modulus);
-                break;
             }
-            case PROPORTION: {
+            case PROPORTION -> {
                 this.proportionStatistics = new ProportionStatistics();
-                break;
             }
-            default:
-                throw new RuntimeException("暂不支持的统计方式！");
+            default -> throw new RuntimeException("暂不支持的统计方式！");
         }
     }
 

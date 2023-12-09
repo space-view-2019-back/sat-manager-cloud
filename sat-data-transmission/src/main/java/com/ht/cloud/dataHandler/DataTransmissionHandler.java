@@ -15,6 +15,7 @@ import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.service.IBPackageDataService;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.util.ServiceUtil;
@@ -319,7 +320,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
         }
     }
 
-    public  void extractRS485Frames() {
+    public void extractRS485Frames() {
         log.info("RS485总线数据提取");
         byte[] bytes = FileUtil.readBytes(new File(outputPath + "RS485总线数据.dat"));
         if (bytes.length > 1) {
@@ -344,18 +345,19 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
                 Timestamp timestamp = new Timestamp(System.currentTimeMillis());
                 Map<String, Long> pkgFlagMap = SpringUtil.getBean(IBPackageService.class).lambdaQuery().select(BPackage::getPkgFlag, BPackage::getId).eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgFlag, BPackage::getId));
                 packageDataList.forEach(item -> {
+                    item.setTypeEnum(TelemetryTypeEnum.DATA_TRANSMISSION);
                     item.setInsertTime(timestamp);
                     item.setPackageId(pkgFlagMap.get(item.getPackageCode()));
                     if (ObjectUtil.isNull(item.getPackageId())) {
-                        //这里避免漏了配置，直接丢出去
+                        // 这里避免漏了配置，直接丢出去
                         throw new RuntimeException("未配置包： " + item.getPackageCode());
                     }
                 });
-                log.info("数据推数至PG {}",packageDataList.size());
+                log.info("数据推数至PG {}", packageDataList.size());
                 TimeInterval timeInterval = DateUtil.timer();
                 /* 将BPackageData置入数据同步队列 */
                 SpringUtil.getBean(IBPackageDataService.class).batchInsert(packageDataList);
-                log.info("数据保存完成,耗时 {} s",timeInterval.intervalSecond());
+                log.info("数据保存完成,耗时 {} s", timeInterval.intervalSecond());
             }
         }
     }

@@ -9,7 +9,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.utils.Base64Util;
-import com.ht.cloud.utils.DateUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -165,7 +164,7 @@ public class BPackageData implements Serializable {
         }
 
         return switch (this.typeEnum) {
-            case REALTIME, CAN_REALTIME -> DelayFlagEnum.REALTIME;
+            case REALTIME, CAN_REALTIME, DATA_TRANSMISSION -> DelayFlagEnum.REALTIME;
             case DELAYED, CAN_DELAYED -> DelayFlagEnum.DELAYED;
             default -> null;
         };

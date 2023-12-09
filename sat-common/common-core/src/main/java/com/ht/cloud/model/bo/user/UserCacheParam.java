@@ -47,7 +47,9 @@ public class UserCacheParam implements Serializable, Cloneable {
     @JsonIgnore
     private Long satelliteId;
 
-    @JsonIgnore
+    /**
+     * 参数所属遥测包
+     */
     private Long pkgId;
 
     /**
