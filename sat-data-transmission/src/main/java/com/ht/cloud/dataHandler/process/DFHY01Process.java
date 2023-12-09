@@ -56,17 +56,26 @@ public class DFHY01Process {
                 return;
             }
             // 包分类逻辑
-            String pkgCOde  = pkgMatcher.group(2);
+            String pkgCOde  = pkgMatcher.group(2),packageData = pkgMatcher.group(7);
             switch (pkgCOde){
                 case "E1","E2" ->{
-                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgMatcher.group(7))
-                            ,SatelliteTimeUtil.calculateGpsTime(Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
-                            pkgCOde )) ;
+                    try{
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(packageData)
+                                ,SatelliteTimeUtil.calculateGpsTime(Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
+                                pkgCOde )) ;
+                    }catch (Exception e){
+                        log.error("【{} 测量数据包】 数据提取错误 {}",pkgCOde,packageData);
+                    }
                 }
                 case "F1","F3" ->{
-                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgMatcher.group(6))
-                            ,  SatelliteTimeUtil.calculateBDTTime( Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
-                            pkgCOde )) ;
+                    try{
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(packageData)
+                                ,  SatelliteTimeUtil.calculateBDTTime( Integer.parseInt(pkgMatcher.group(5),16), HexUtil.parseLong(pkgMatcher.group(6))),
+                                pkgCOde )) ;
+                    }catch (Exception e){
+                        log.error("【{} 测量数据包】 数据提取错误 {}",pkgCOde,packageData);
+                    }
+
                 }
             }
         });
@@ -135,7 +144,6 @@ public class DFHY01Process {
         /* 匹配数传包 */
         final String pkgRegex = "(14)(01|02)(.{52})(.{2})";
         RegexUtil.getAll(pkgRegex, packageABuffer.toString()).stream().forEach(data -> {
-
             try{
                 // 陀螺A原始测量数据包
                 packageDataList.add(new BPackageData(HexUtil.hexToBytes(data)
@@ -197,16 +205,25 @@ public class DFHY01Process {
             switch (packageCode){
                 case "EA","EB"->{
                     if("EB50".equals(pkgData.substring(0,4))){
-                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19*2,23*2),16), Integer.parseInt(pkgData.substring(23*2,26*2),16)),
-                                packageCode ));
+                        try{
+                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(19*2,23*2),16), Integer.parseInt(pkgData.substring(23*2,26*2),16)),
+                                    packageCode ));
+                        }catch (Exception e){
+                            log.error( "【陀螺 {} 原始测量数据包】 数据提取错误 {}",packageCode,pkgData);
+                        }
                     }
                 }
                 default -> {
                     if("F190".equals(pkgData.substring(0,4))){
-                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9*2,13*2),16), Integer.parseInt(pkgData.substring(13*2,16*2),16)),
-                                packageCode ));
+                        try{
+                            packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                                    , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(9*2,13*2),16), Integer.parseInt(pkgData.substring(13*2,16*2),16)),
+                                    packageCode ));
+                        }catch (Exception e){
+                            log.error("【星敏C原始测量数据包】 数据提取错误 {}",pkgData);
+                        }
+
                     }
                 }
             }
@@ -231,9 +248,14 @@ public class DFHY01Process {
                         return;
                     }
                     String pkgData = matcher.group(5);
-                    packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                            , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0*2,4*2),16), Integer.parseInt(pkgData.substring(4*2,7*2),16)),
-                            "14" ));
+                    try{
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
+                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0*2,4*2),16), Integer.parseInt(pkgData.substring(4*2,7*2),16)),
+                                "14" ));
+                    }catch (Exception e){
+                        log.error("【原始数传数据中提取星上姿态数据包】 数据提取错误 {}",pkgData);
+                    }
+
                 });
         log.info("从原始数传数据中提取星上姿态数据包--结束,提取数量 {} ",packageDataList.size());
         return packageDataList;
