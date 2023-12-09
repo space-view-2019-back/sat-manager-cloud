@@ -246,8 +246,8 @@ public class DFHY01Process {
                     }
                     String pkgData = matcher.group(5);
                     try {
-                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(pkgData)
-                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0 * 2, 4 * 2), 16), Integer.parseInt(pkgData.substring(4 * 2, 7 * 2), 16)),
+                        packageDataList.add(new BPackageData(HexUtil.hexToBytes(matcher.group(0))
+                                , SatelliteTimeUtil.calcStarAttitudeDataTime(Integer.parseInt(pkgData.substring(0, 4 * 2), 16), Integer.parseInt(pkgData.substring(4 * 2, 7 * 2), 16)),
                                 "14"));
                     } catch (Exception e) {
                         log.error("【原始数传数据中提取星上姿态数据包】 数据提取错误 {}", pkgData);

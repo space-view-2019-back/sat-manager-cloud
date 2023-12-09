@@ -125,7 +125,7 @@ public class BPackageData implements Serializable {
     }
 
     /**
-     * 485 用
+     * DFHY01 RS485数据专用
      *
      * @param data
      * @param satelliteTime
@@ -136,7 +136,7 @@ public class BPackageData implements Serializable {
         this.data = data;
         this.packageCode = packageCode;
         this.valid = true;
-        this.typeEnum = TelemetryTypeEnum.MIXED;
+        this.typeEnum = TelemetryTypeEnum.DATA_TRANSMISSION;
         this.type = typeEnum.getType();
         this.id = IdUtil.getSnowflakeNextId();
     }
