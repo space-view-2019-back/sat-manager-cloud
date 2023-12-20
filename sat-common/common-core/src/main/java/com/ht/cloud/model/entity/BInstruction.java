@@ -8,9 +8,9 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.enums.InstructionApplyStatus;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.*;
@@ -118,7 +118,7 @@ public class BInstruction implements Serializable {
     /**
      * 指令当前状态
      */
-    private InstructionApplyStatus status;
+    private ApplyStatus status;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
@@ -126,7 +126,7 @@ public class BInstruction implements Serializable {
     /**
      * 操作类型（会记录最后一个类型）
      */
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
     @TableField(exist = false)
     private String groupInfo;

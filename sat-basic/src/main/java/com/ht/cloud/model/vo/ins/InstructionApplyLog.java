@@ -5,8 +5,8 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.enums.InstructionApplyStatus;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
+import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
@@ -28,12 +28,12 @@ public class InstructionApplyLog {
     /**
      * 指令状态
      */
-    private InstructionApplyStatus insStatus;
+    private ApplyStatus insStatus;
 
     /**
      * 操作状态
      */
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
     /**
      * 之前值

@@ -188,6 +188,7 @@ public class MenuController {
         menuService.saveOrUpdate(addMenu);
         if (isAdd) {
             SMenuResource addRes = SMenuResource.builder().menuId(addMenu.getId()).code("display").name("页面访问").sort(-1).build();
+            addRes.setResourceCode(String.format("%s:%s", addMenu.getUrl().substring(1), addRes.getCode()));
             menuResourceService.save(addRes);
         }
         return CommonResponse.success();
@@ -203,9 +204,14 @@ public class MenuController {
     @PostMapping("/saveOrUpdateResource")
     @SaCheckPermission(value = "menuManagement:display")
     public CommonResponse<List<SMenu>> saveOrUpdateResource(@Valid @RequestBody MenuResourceDTO menu) {
-        SMenuResource addMenu = new SMenuResource();
-        BeanUtil.copyProperties(menu, addMenu);
-        menuResourceService.saveOrUpdate(addMenu);
+        SMenu dbMenu = menuService.getById(menu.getMenuId());
+        if (ObjectUtil.isNull(dbMenu)) {
+            return CommonResponse.error("菜单不存在");
+        }
+        SMenuResource resource = new SMenuResource();
+        BeanUtil.copyProperties(menu, resource);
+        resource.setResourceCode(String.format("%s:%s", dbMenu.getUrl().substring(1), resource.getCode()));
+        menuResourceService.saveOrUpdate(resource);
         return CommonResponse.success();
     }
 

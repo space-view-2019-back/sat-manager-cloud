@@ -73,6 +73,21 @@ public class FramePlaybackConfig {
     }
 
     /**
+     * 部件数据回放
+     *
+     * @param satelliteId
+     * @param parseConfig
+     * @return
+     */
+    public static FramePlaybackConfig makeStringConfig(Long satelliteId,
+                                                       TelemetryParseConfig parseConfig) {
+        return FramePlaybackConfig.builder()
+                .satelliteId(satelliteId)
+                .parseConfig(parseConfig)
+                .build();
+    }
+
+    /**
      * 构建根据Dat回放的配置
      */
     public static FramePlaybackConfig makeDatConfig(Long satelliteId,

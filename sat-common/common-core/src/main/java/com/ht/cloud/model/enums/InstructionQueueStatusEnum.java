@@ -5,7 +5,7 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
-public enum QueueStatusEnum {
+public enum InstructionQueueStatusEnum {
     STOP(0, "中止"),
     SUSPEND(1, "暂停"),
     NORMAL(2, "正常"),
@@ -17,9 +17,9 @@ public enum QueueStatusEnum {
 
     private String desc;
 
-    public static QueueStatusEnum getEnum(Integer status) {
-        QueueStatusEnum[] enums = QueueStatusEnum.values();
-        for (QueueStatusEnum temp : enums) {
+    public static InstructionQueueStatusEnum getEnum(Integer status) {
+        InstructionQueueStatusEnum[] enums = InstructionQueueStatusEnum.values();
+        for (InstructionQueueStatusEnum temp : enums) {
             if (temp.getStatus().equals(status)) {
                 return temp;
             }

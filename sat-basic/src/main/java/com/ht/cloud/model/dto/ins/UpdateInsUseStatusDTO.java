@@ -13,7 +13,7 @@ public class UpdateInsUseStatusDTO {
      * 指令内容
      */
     @NotNull(message = "指令Id不能为空")
-    private Long dataId;
+    private Long versionId;
 
     private boolean enable;
 

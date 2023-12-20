@@ -30,4 +30,9 @@ public class TelemetryFrameDataMessage {
      * 遥测帧解析配置
      */
     private TelemetryParseConfig parseConfig;
+
+    public TelemetryFrameDataMessage(Long satelliteId, TelemetryParseConfig parseConfig) {
+        this.satelliteId = satelliteId;
+        this.parseConfig = parseConfig;
+    }
 }

@@ -3,9 +3,9 @@ package com.ht.cloud.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.SInstructionUpdateLogMapper;
-import com.ht.cloud.model.dto.ins.QueryMyApplyInsDTO;
+import com.ht.cloud.model.dto.ins.QueryApplyCenterInsDTO;
 import com.ht.cloud.model.entity.SInstructionUpdateLog;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.model.vo.ins.InstructionApplyLog;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +34,7 @@ public class SInstructionUpdateLogServiceImpl extends ServiceImpl<SInstructionUp
     }
 
     @Override
-    public List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList, OperateTypeEnum operateType) {
+    public List<SInstructionUpdateLog> getLastLogList(List<Long> updateIdList, OperateType operateType) {
         return instructionUpdateLogMapper.getLastLogList(updateIdList, operateType.getType());
     }
 
@@ -45,7 +45,7 @@ public class SInstructionUpdateLogServiceImpl extends ServiceImpl<SInstructionUp
     }
 
     @Override
-    public Page<InstructionApplyLog> myApplyList(QueryMyApplyInsDTO query) {
+    public Page<InstructionApplyLog> myApplyList(QueryApplyCenterInsDTO query) {
         return instructionUpdateLogMapper.myApplyList(query);
     }
 

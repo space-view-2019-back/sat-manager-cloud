@@ -21,20 +21,32 @@ public class SelectVO {
 
     private List<SelectVO> children = new ArrayList<>();
 
-    public SelectVO(String label, String value) {
+    public SelectVO(String label, Object value) {
         super();
         this.label = label;
+        this.value = value.toString();
+    }
+
+    public SelectVO(String value) {
+        super();
+        this.label = value;
         this.value = value;
     }
 
-    public SelectVO(String label, String value,String subId) {
+    public SelectVO(String label, String value, String subId) {
         super();
         this.label = label;
         this.value = value;
         this.subId = subId;
     }
 
-    public String getId(){
+    public static SelectVO lastVo(String value) {
+        SelectVO vo = new SelectVO(value);
+        vo.setChildren(null);
+        return vo;
+    }
+
+    public String getId() {
         return getValue();
     }
 

@@ -31,6 +31,8 @@ public class SystemGlobalConstant {
 
     public static final String SAT = "SAT";
 
+    public static final String SQL_LIKE_ONE = "\"%s\"";
+
     public static final String LIVE = "LIVE";
 
     public static final String LAST_ONE = "limit 1 offset 0";

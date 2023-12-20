@@ -8,7 +8,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.model.bo.*;
@@ -651,39 +650,7 @@ public class UserSubscribeController {
     @RequestMapping("/subscribableParam")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse<List<BParam>> subscribableParam(HttpServletRequest request) {
-        Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
-        Map<Object, Object> objMap = redisService.hGetAll(RedisGlobalConstant.HASH_SMC_USER_USERPARAM);
-        Object obj = objMap.get(userId.toString());
-        List<RUserSubscribe> userSubscribes = JacksonUtil.parseObject(obj.toString(), new TypeReference<List<RUserSubscribe>>() {
-        });
-        List<BParam> params = new ArrayList<>();
-        userSubscribes.forEach(userSubscribe -> {
-            BParam param = new BParam();
-            Object paramObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, String.valueOf(userSubscribe.getParamId()));
-            if (null != paramObj) {
-                param = JacksonUtil.parseObject(paramObj.toString(), BParam.class);
-            }
-            if (null != param) {
-                param.setIsParamErrorAlarm(userSubscribe.getIsParamErrorAlarm());
-                param.setIsParamRuleReminder(userSubscribe.getIsParamRuleReminder());
-                BSatellite satellite = CacheService.getSatellite(param.getSatelliteId());
-                if (null != satellite) {
-                    param.setSatelliteName(satellite.getCnName());
-                }
-                List<BParamRule> paramRules = CacheService.getParamRules(param.getId());
-                if (paramRules.size() > 0) {
-                    List<String> paramRuleDescs = new ArrayList<>();
-                    for (BParamRule paramRule : paramRules) {
-                        paramRuleDescs.add(paramRule.getRuleDesc());
-                    }
-                    param.setParamRuleDesc(paramRuleDescs.toString());
-                }
-                params.add(param);
-            } else {
-//                userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getId,userSubscribe.getId()).remove();
-            }
-        });
-        return CommonResponse.success(params);
+        return CommonResponse.success();
     }
 
     // 用户有权限订阅的卫星list

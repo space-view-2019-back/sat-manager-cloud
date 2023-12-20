@@ -11,18 +11,17 @@ import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.bo.HealthCheckMessageBO;
 import com.ht.cloud.model.bo.WebSocketMessage;
+import com.ht.cloud.model.bo.watch.DingHandleConfigDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.enums.WebSocketPushEnum;
-import com.ht.cloud.model.vo.HealthCheckDetail;
-import com.ht.cloud.model.vo.HealthCheckResult;
+import com.ht.cloud.model.vo.ParamHealthCheckResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.messaging.support.MessageBuilder;
 
 import java.sql.Timestamp;
@@ -218,55 +217,46 @@ public class HealthCheckConsumer {
         Long satelliteId = satellite.getId();
         paramDataList.forEach(paramData -> {
             try {
-                /* 获取参数信息 */
-                Long paramId = paramData.getParamId();
-                BParam param = CacheManager.getBParam(paramId);
-                String paramIdStr = paramId.toString();
-
-                /* 触发判读订阅 */
-                // Set<Object> subscribeIdSet = ServiceUtil.getRedisService().sMembers(String.format(RedisGlobalConstant.SET_SMC_HEALTHMONITOR_CHECKPARAM_SUBSCRIBEID, paramId));
-                // if (CollectionUtil.isNotEmpty(subscribeIdSet)) {
-                //     triggerCheckSubscribe(param, subscribeIdSet);
-                // }
-
                 /* 不需要判读直接推WebSocket */
-                List<BParamRule> paramRules = CacheManager.getParamRules(paramId);
-                HealthCheckResult checkResult = null;
-                if (healthCheckFlag && paramRules != null) {
+                ParamHealthCheckResult paramHealthCheckResult = ParamHealthCheckResult.empty();
+                if (healthCheckFlag) {
                     /* 健康状态判读 */
-                    checkResult = SpringUtil.getBean(IBParamRuleService.class).healthCheck(false, satelliteId, param, paramData, paramRules);
-                    paramData = checkResult.getParamData();
+                    paramHealthCheckResult = SpringUtil.getBean(IBWatchRuleService.class).healthCheck(satelliteId, paramData);
                 }
-
                 /* 记录推送到websocket的信息 */
                 if (parseConfig.getPushByWebsocket()) {
-                    paramDataWebSocketMessages.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramIdStr, JacksonUtil.toJsonString(paramData)));
+                    paramDataWebSocketMessages.add(new WebSocketMessage(WebSocketPushEnum.PARAM, paramData.getParamId().toString(), JacksonUtil.toJsonString(paramData)));
                 }
-
                 /* 参数无异常直接返回 */
-                if (checkResult == null) {
+                if (!paramHealthCheckResult.hasError()) {
                     return;
                 }
-                List<HealthCheckDetail> checkDetails = checkResult.getCheckDtlList();
-                if (checkDetails.isEmpty()) {
-                    return;
-                }
-
                 /* 需要推送钉钉和用户消息,则生成对应的消息 */
-                checkDetails.stream()
-                        .filter(checkDtl -> ObjectUtil.isNotEmpty(checkDtl.getParamRule()))
-                        .forEach(checkDtl -> {
-                            Long paramRuleId = checkDtl.getParamRule().getId();
-                            Object historyValue = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString());
-                            String currentRawValue = checkDtl.getParamData().getRawValue();
-                            if (historyValue == null || !currentRawValue.equals(historyValue.toString())) {
+                paramHealthCheckResult.getErrorRuleList().stream()
+                        .forEach(handleWatchRule -> {
+                            //按表达式进行消息去重（用关联的错误参数源码值拼接）
+                            handleWatchRule.tranJoinParamData();
+                            String messageKey = handleWatchRule.getFormula(), checkRawData = handleWatchRule.getJoinParamRawData();
+                            if (!CacheManager.containsParamErrorMessage(messageKey, checkRawData)) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
-                                String errorFmt = "判断[%s]错误";
-                                userMessageList.add(new RUserMessage(2, String.format(errorFmt, checkDtl.getErrorEnum().getDescription()), checkDtl.getMessage(), paramId, satellite, null));
-                                SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMRULE_HISTORY_ERROR, paramRuleId.toString(), currentRawValue, PARAM_ERROR_HISTORY_EXPIRE_SECOND);
-                                log.error(checkDtl.getMessage());
-                            } else {
-                                // log.info("相同报错，已经忽略，---》" + checkDtl.getMessage());
+                                StringBuilder msgBuilder = new StringBuilder(MarkdownUtil.boldContent(handleWatchRule.getRuleTitle())).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append(String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime()))).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append(String.format("判读次数：%s", handleWatchRule.getValidCount())).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append(String.format("判读公式：%s", handleWatchRule.getCodeFormula())).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append(String.format("预期结果：%s", handleWatchRule.getFormulaResult().toString())).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append("参数详情：").append(MarkdownUtil.LINE_BREAK);
+                                handleWatchRule.getJoinParamDataList().stream().map(item -> item.dingErrorMsg()).forEach(errorMsg -> {
+                                    msgBuilder.append(errorMsg);
+                                });
+                                String errorMsg = msgBuilder.toString();
+                                RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, paramData.getParamId(), satellite, null);
+                                userMessageList.add(userMessage);
+                                DingHandleConfigDTO dingHandleConfigDTO = handleWatchRule.getHandleConfig().getDingHandleConfig();
+                                if (dingHandleConfigDTO.isOpen()) {
+                                    userMessage.setPushDingList(dingHandleConfigDTO.getPersonList());
+                                    log.error("{} ==========>>>>>>> {}", paramData.getParaCode(), errorMsg);
+                                }
+                                CacheManager.putParamErrorMessage(messageKey, checkRawData);
                             }
                         });
             } catch (Exception e) {
@@ -278,16 +268,17 @@ public class HealthCheckConsumer {
 
         // 参数数据推送至MQ转发至前端
         pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
-
-        HealthCheckMessageThreadPoolSingleton.getInstance().execute(() -> {
-            // 处理用户消息（推送到钉钉、推送给系统用户）
-            try {
-                handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());
-            } catch (Exception e) {
-                log.error("报警消息推送到钉钉系统用户异常！");
-                e.printStackTrace();
-            }
-        });
+        if (CollectionUtil.isNotEmpty(userMessageList)) {
+            HealthCheckMessageThreadPoolSingleton.getInstance().execute(() -> {
+                // 处理用户消息（推送到钉钉、推送给系统用户）
+                try {
+                    handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());
+                } catch (Exception e) {
+                    log.error("报警消息推送到钉钉系统用户异常！");
+                    e.printStackTrace();
+                }
+            });
+        }
     }
 
     /**
@@ -384,10 +375,8 @@ public class HealthCheckConsumer {
     /**
      * 处理用户消息（推送到钉钉、推送给系统用户）
      */
-    private static void handleUserMessageList(List<RUserMessage> userMessageListToSave, Long telemetryPlanIdId) throws Exception {
-        if (CollectionUtil.isEmpty(userMessageListToSave)) {
-            return;
-        }
+    private static void handleUserMessageList(List<RUserMessage> userMessageListToSave, Long telemetryPlanIdId) {
+
         BSatellite satellite = userMessageListToSave.get(0).getSatellite();
         userMessageListToSave.forEach(item -> item.setTitle(satellite.getCnName() + "_" + item.getTitle()));
         /* 用户消息入库 */
@@ -399,11 +388,18 @@ public class HealthCheckConsumer {
         List<RUserSubscribeMessage> addUserSubscribeList = new ArrayList<>(); // 需要保存的用户订阅消息
 
         List<SUser> pushUserList = SpringUtil.getBean(SatBasicFeignService.class).getUserIdsByCode(satellite.getId(), Collections.singletonList("screen")).getInfo();
+        Map<Long, String> mobileMap = SpringUtil.getBean(ISUserService.class).lambdaQuery().select(SUser::getId, SUser::getMobile)
+                .isNotNull(SUser::getMobile).list().stream()
+                .collect(Collectors.toMap(SUser::getId, SUser::getMobile, (e1, e2) -> e2));
+
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();
-            /* 生成钉钉消息对象 */
-            DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message, null);
-            dingMessageList.add(dingMsg);
+            if (CollectionUtil.isNotEmpty(currMsg.getPushDingList())) {
+                /* 生成钉钉消息对象 */
+                DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message
+                        , currMsg.getPushDingList().stream().map(item -> mobileMap.get(item)).collect(Collectors.toList()));
+                dingMessageList.add(dingMsg);
+            }
             /* 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户 */
             if (CollectionUtil.isEmpty(pushUserList)) {
                 continue;
@@ -437,19 +433,15 @@ public class HealthCheckConsumer {
     /**
      * 根据卫星对象，消息内容，手机号生成钉钉对象
      *
-     * @param satellite 卫星对象
-     * @param message   消息内容
-     * @param mobile    手机号
+     * @param satellite  卫星对象
+     * @param message    消息内容
+     * @param mobileList 手机号列表
      * @return 钉钉对象
      */
-    private static DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, String mobile) {
+    private static DingTalkMessage transToDingTalkMessage(BSatellite satellite, String message, List<String> mobileList) {
         DingTalkMessage msg = new DingTalkMessage(satellite.getId(), satellite.getCnName(), message,
                 DingTalkLogEnum.PARAM_ERROR.getValue());
-        if (StringUtils.isNotEmpty(mobile)) {
-            List<String> mobileList = new ArrayList<>();
-            mobileList.add(mobile);
-            msg.setMobileList(mobileList);
-        }
+        msg.setMobileList(mobileList);
         return msg;
     }
 }

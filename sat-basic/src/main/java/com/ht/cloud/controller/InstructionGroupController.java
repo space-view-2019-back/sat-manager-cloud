@@ -11,8 +11,8 @@ import com.ht.cloud.model.dto.ins.SaveInsGroupDTO;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.entity.BInstructionGroup;
 import com.ht.cloud.model.entity.SInstructionUpdateLog;
-import com.ht.cloud.model.enums.InstructionApplyStatus;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
+import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.service.IBInstructionGroupService;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.ISInstructionUpdateLogService;
@@ -115,7 +115,7 @@ public class InstructionGroupController {
         if (CollectionUtil.isEmpty(instructionList)) {
             instructionGroupService.removeById(groupId);
         } else {
-            long handleCount = instructionList.stream().filter(item -> InstructionApplyStatus.VERIFY.equals(item.getStatus()) || InstructionApplyStatus.APPLY.equals(item.getStatus())).count();
+            long handleCount = instructionList.stream().filter(item -> ApplyStatus.VERIFY.equals(item.getStatus()) || ApplyStatus.APPLY.equals(item.getStatus())).count();
             if (handleCount > 0) {
                 return CommonResponse.error("存在未审批的指令，禁止删除");
             }
@@ -126,16 +126,16 @@ public class InstructionGroupController {
             instructionList.forEach(bInstruction -> {
                 SInstructionUpdateLog log = new SInstructionUpdateLog();
                 log.setInsId(bInstruction.getId());
-                log.setInsStatus(InstructionApplyStatus.VERIFY);
-                log.setOperateType(OperateTypeEnum.DELETE);
+                log.setInsStatus(ApplyStatus.VERIFY);
+                log.setOperateType(OperateType.DELETE);
                 log.setCreateUserId(curUserId);
                 log.setCreateTime(now);
                 log.setDescription("批量指令删除申请");
                 updateLogList.add(log);
             });
             instructionService.lambdaUpdate()
-                    .set(BInstruction::getOperateType, OperateTypeEnum.DELETE)
-                    .set(BInstruction::getStatus, InstructionApplyStatus.VERIFY)
+                    .set(BInstruction::getOperateType, OperateType.DELETE)
+                    .set(BInstruction::getStatus, ApplyStatus.VERIFY)
                     .in(BInstruction::getId, instructionList.stream().map(item -> item.getId()).collect(Collectors.toList())).update();
             instructionUpdateLogService.saveBatch(updateLogList);
         }

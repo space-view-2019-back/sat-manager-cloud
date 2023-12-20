@@ -37,6 +37,12 @@ public class BParam implements Serializable, Cloneable {
      */
     private String paraCode;
 
+
+    /**
+     * 系统代号
+     */
+    private String sysCode;
+
     /**
      * 参数名
      */
@@ -82,6 +88,11 @@ public class BParam implements Serializable, Cloneable {
      * 单位
      */
     private String paraUnit;
+
+    /**
+     * 归类类型（1：遥测；2：数传；3：自定义；）
+     */
+    private Integer categoryType;
 
     /**
      * 最小值
@@ -185,6 +196,16 @@ public class BParam implements Serializable, Cloneable {
      */
     @TableField(exist = false)
     private Boolean needMask = true;
+
+    /**
+     * 处理类型excel映射
+     */
+    @TableField(exist = false)
+    private Integer procType;
+
+    public void setProcType(Integer procType) {
+        this.procId = ProcIdTypeEnum.getEnumByType(procType);
+    }
 
     public void setParaCode(String paraCode) {
         this.paraCode = paraCode;

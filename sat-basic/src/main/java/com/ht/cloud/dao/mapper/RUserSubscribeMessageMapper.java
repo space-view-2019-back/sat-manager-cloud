@@ -25,7 +25,7 @@ public interface RUserSubscribeMessageMapper extends BaseMapper<RUserSubscribeMe
     @Select("SELECT " +
             "r_user_subscribe_message.*, " +
             "r_user_message.* " +
-            "FROM r_user_message INNER JOIN r_user_subscribe_message ON r_user_message.ID = r_user_subscribe_message.message_id \n" +
+            "FROM r_user_message INNER JOIN r_user_subscribe_message ON r_user_message.ID = r_user_subscribe_message.message_id" +
             "AND r_user_subscribe_message.user_id = #{userId}" +
             "AND r_user_subscribe_message.read_time IS NULL " +
             "ORDER BY r_user_subscribe_message.user_id DESC")

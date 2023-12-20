@@ -33,4 +33,31 @@
         ORDER BY
         satellite_time
     </select>
+
+    <select id="queryByCost" resultType="com.ht.cloud.model.entity.BFrameData">
+
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_id = #{satelliteId}
+        AND type =#{type.type}
+        AND satellite_time BETWEEN #{startTime} AND #{endTime}
+        <if test="taskIds != null">
+            AND task_id in
+            <foreach collection="taskIds" item="taskId" separator="," open="(" close=")">
+                #{taskId}
+            </foreach>
+        </if>
+        and valid = true
+        ORDER BY satellite_time asc
+    </select>
 </mapper>

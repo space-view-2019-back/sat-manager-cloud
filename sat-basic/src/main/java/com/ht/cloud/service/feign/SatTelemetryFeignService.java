@@ -1,6 +1,9 @@
 package com.ht.cloud.service.feign;
 
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.watch.QueryWatchParamTotal;
+import com.ht.cloud.model.bo.watch.ResetWatchRule;
+import com.ht.cloud.model.bo.watch.ShowWatchRuleTotal;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -21,5 +24,18 @@ public interface SatTelemetryFeignService {
 
     @PostMapping("/paramData/analyze")
     CommonResponse<Map<Long, Map<String, List<ParamReportVO>>>> analyze(@RequestBody BatchParamAnalyzeDTO batchParamAnalyzeDTO);
+
+
+    /**
+     * 规则缓存重置
+     *
+     * @param resetWatchRule
+     * @return
+     */
+    @PostMapping("/watchRule/resetCache")
+    CommonResponse<?> resetCache(@RequestBody ResetWatchRule resetWatchRule);
+
+    @PostMapping("/watchRule/analyze")
+    CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal);
 
 }

@@ -43,6 +43,7 @@ public abstract class BaseProvider {
     protected Map<String, BSatellite> satelliteMap;
 
     /* 供应商数据解析基本配置 */
+    protected BProviderFrameConfig versionConfig;       // 版本号配置
     protected BProviderFrameConfig satelliteConfig;     // 卫星标识配置
     protected BProviderFrameConfig infoTypeConfig;      // 信息类别配置
     protected BProviderFrameConfig sendSrcConfig;       // 发送方标识
@@ -89,6 +90,9 @@ public abstract class BaseProvider {
         timeConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.TIME_LENGTH.getType()).get(0);
         dateConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.DATE_LENGTH.getType()).get(0);
         packageSeqConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.PACKAGE_SEQ.getType()).get(0);
+        if (null != handleTypeProviderFrameConfigMap.get(HandleTypeEnum.VERSION.getType())) {
+            versionConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.VERSION.getType()).get(0);
+        }
         if (null != handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType())) {
             reserveConfig = handleTypeProviderFrameConfigMap.get(HandleTypeEnum.RESERVE.getType()).get(0);
         }

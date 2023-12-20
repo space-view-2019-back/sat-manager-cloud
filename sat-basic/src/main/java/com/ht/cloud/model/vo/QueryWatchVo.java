@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.entity.BError;
+import com.ht.cloud.model.entity.BWatchApplyCache;
 import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.enums.WatchTargetEnum;
 import lombok.AllArgsConstructor;
@@ -17,6 +18,11 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class QueryWatchVo {
+
+    /**
+     * 数据ID
+     */
+    private Long dataId;
 
     /**
      * 描述
@@ -42,6 +48,14 @@ public class QueryWatchVo {
      * 操作人员
      */
     private String updateUser;
+
+    /**
+     * 审批信息
+     */
+    private BWatchApplyCache applyCache;
+
+
+    private boolean disable;
 
     /**
      * 更新时间

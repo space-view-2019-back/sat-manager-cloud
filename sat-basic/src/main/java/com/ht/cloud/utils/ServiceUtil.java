@@ -79,7 +79,6 @@ public class ServiceUtil {
         util = this;
         initTempPath();
         initCountDownLatch.countDown();
-        CacheService.checkReady();
     }
 
     private static void checkReady() {

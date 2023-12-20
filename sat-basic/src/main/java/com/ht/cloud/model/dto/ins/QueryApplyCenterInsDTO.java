@@ -8,7 +8,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
-public class QueryMyApplyInsDTO extends Page<InstructionApplyLog> {
+public class QueryApplyCenterInsDTO extends Page<InstructionApplyLog> {
 
 
     @JsonIgnore

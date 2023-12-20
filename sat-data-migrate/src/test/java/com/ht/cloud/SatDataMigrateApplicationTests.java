@@ -5,13 +5,22 @@ import cn.hutool.core.text.csv.CsvReadConfig;
 import cn.hutool.core.text.csv.CsvReader;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.RandomUtil;
+import cn.hutool.poi.excel.ExcelReader;
+import cn.hutool.poi.excel.ExcelUtil;
+import cn.hutool.poi.excel.ExcelWriter;
 import com.baomidou.dynamic.datasource.DynamicRoutingDataSource;
 import com.baomidou.dynamic.datasource.creator.DataSourceProperty;
 import com.baomidou.dynamic.datasource.creator.DefaultDataSourceCreator;
+import com.ht.cloud.model.bo.IntgCurve;
+import com.ht.cloud.model.bo.IntgCurvePoint;
+import com.ht.cloud.model.bo.IntgPackage;
+import com.ht.cloud.model.bo.IntgParam;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -23,9 +32,13 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import javax.sql.DataSource;
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.FileReader;
+import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -126,18 +139,18 @@ public class SatDataMigrateApplicationTests {
 //        databaseUrl.put(17L, "YT_1_B_T");
 //        databaseUrl.put(20L, "YT_1_E_T");
 
-        databaseUrl.put(1719909060907421696L, "YT04_" + "040" + "1" + "D_T");
-        databaseUrl.put(1719909060907421697L, "YT04_" + "040" + "2" + "D_T");
-        databaseUrl.put(1719909060907421698L, "YT04_" + "040" + "3" + "D_T");
-        databaseUrl.put(1719909060907421699L, "YT04_" + "040" + "4" + "D_T");
-        databaseUrl.put(1719910148746375168L, "YT05_" + "050" + "1" + "D_T");
-        databaseUrl.put(1719910148746375169L, "YT05_" + "050" + "2" + "D_T");
-        databaseUrl.put(1719910148746375170L, "YT05_" + "050" + "3" + "D_T");
-        databaseUrl.put(1719910148746375171L, "YT05_" + "050" + "4" + "D_T");
-        databaseUrl.put(1719910407815847936L, "YT06_" + "060" + "1" + "D_T");
-        databaseUrl.put(1719910407815847937L, "YT06_" + "060" + "2" + "D_T");
-        databaseUrl.put(1719910407815847938L, "YT06_" + "060" + "3" + "D_T");
-        databaseUrl.put(1719910407820042240L, "YT06_" + "060" + "4" + "D_T");
+//        databaseUrl.put(1719909060907421696L, "YT04_" + "040" + "1" + "D_T");
+//        databaseUrl.put(1719909060907421697L, "YT04_" + "040" + "2" + "D_T");
+//        databaseUrl.put(1719909060907421698L, "YT04_" + "040" + "3" + "D_T");
+//        databaseUrl.put(1719909060907421699L, "YT04_" + "040" + "4" + "D_T");
+//        databaseUrl.put(1719910148746375168L, "YT05_" + "050" + "1" + "D_T");
+//        databaseUrl.put(1719910148746375169L, "YT05_" + "050" + "2" + "D_T");
+//        databaseUrl.put(1719910148746375170L, "YT05_" + "050" + "3" + "D_T");
+//        databaseUrl.put(1719910148746375171L, "YT05_" + "050" + "4" + "D_T");
+//        databaseUrl.put(1719910407815847936L, "YT06_" + "060" + "1" + "D_T");
+//        databaseUrl.put(1719910407815847937L, "YT06_" + "060" + "2" + "D_T");
+//        databaseUrl.put(1719910407815847938L, "YT06_" + "060" + "3" + "D_T");
+//        databaseUrl.put(1719910407820042240L, "YT06_" + "060" + "4" + "D_T");
 
         String dataBasesLock = "sqlserver", dataBasesUrl = "jdbc:sqlserver://127.0.0.1;databaseName=";
         DataSourceProperty dataSourceProperty = new DataSourceProperty();
@@ -147,7 +160,7 @@ public class SatDataMigrateApplicationTests {
 
         databaseUrl.forEach((satelliteId, databases) -> {
             BSatellite satellite = this.pgSatelliteService.getById(satelliteId);
-            clearSatelliteData(satelliteId);
+//            clearSatelliteData(satelliteId);
             log.info("开始迁移AIT {}数据至PG@@ {}", databases, satelliteId);
             dataSourceProperty.setUrl(dataBasesUrl + databases);
             DataSource dataSource = dataSourceCreator.createDataSource(dataSourceProperty);
@@ -372,7 +385,7 @@ public class SatDataMigrateApplicationTests {
     public void migrateBCommand(Long satelliteId) {
         final String indirectInstructionSign = "20060001"; // 间接指令的标志
         /* 移除pg中原数据 */
-        pgBInstructionService.lambdaUpdate().eq(BInstruction::getSatelliteId, satelliteId).remove();
+//        pgBInstructionService.lambdaUpdate().eq(BInstruction::getSatelliteId, satelliteId).remove();
         /* 读取MS中的BCommand */
         List<MSBCommand> msBCommandList = msBCommandService.list();
         List<BInstruction> pgBInstructionList = new ArrayList<>();
@@ -514,12 +527,198 @@ public class SatDataMigrateApplicationTests {
         CsvReadConfig csvReadConfig = new CsvReadConfig();
         csvReadConfig.setSkipEmptyRows(true);
         csvReadConfig.setContainsHeader(true);
-
         CsvReader reader = new CsvReader(csvReadConfig);
         List<BFrameData> frameDataList = reader.read(new FileReader(new File("C:\\data\\backupData13.csv")), BFrameData.class);
-
         frameDataList.forEach(item -> {
             System.out.println(item.getId());
         });
     }
+
+
+    public static String PARAM_LIST = "参数表";
+    public static String PACKAGE_LIST = "包配置表";
+    public static String CURVE_LIST = "曲线表";
+    public static String CURVE_POINT_LIST = "曲线点表";
+
+    @Test
+    public void excelParamAnalysis() {
+        String filePath = "E:\\test_data\\frame\\地面站\\sam-excel\\";
+        for (File excelFile : FileUtil.ls(filePath)) {
+            excelParamAnalysis(excelFile);
+        }
+    }
+
+
+    private void excelParamAnalysis(File excelFile) {
+        String sateName = excelFile.getName().split(cn.hutool.core.util.StrUtil.UNDERLINE)[0];
+        BSatellite satellite = pgSatelliteService.lambdaQuery().eq(BSatellite::getCnName, sateName).one();
+        if (ObjectUtil.isNull(satellite)) {
+            log.error("卫星标识不存在 {}", sateName);
+            return;
+        }
+
+        // 创建ExcelReader对象
+        ExcelReader reader = ExcelUtil.getReader(excelFile);
+        log.info("开始解析一体化 Excel {}", sateName);
+        List<BCurve> curveInfos = readerSheetData(reader, CURVE_LIST, BCurve.class);
+        List<BCurvePoint> curvePointInfoList = readerSheetData(reader, CURVE_POINT_LIST, BCurvePoint.class);
+        List<BParam> paramInfoList = readerSheetData(reader, PARAM_LIST, BParam.class);
+        List<BPackage> packageInfoList = readerSheetData(reader, PACKAGE_LIST, BPackage.class);
+
+        //由于没有存参数，所以可以清除掉重新
+        Long satelliteId = satellite.getId();
+        ;
+//        pgBParamService.lambdaUpdate().eq(BParam::getSatelliteId, satelliteId).remove();
+//        log.info("{} 参数重置",sateName);
+
+//        pgBCurveService.lambdaUpdate().eq(BCurve::getSatelliteId, satelliteId).remove();
+//        log.info("{} 曲线表 重置",sateName);
+//
+//        pgBCurvePointService.lambdaUpdate().eq(BCurvePoint::getSatelliteId, satelliteId).remove();
+//        log.info("{} 曲线点 重置",sateName);
+
+        Map<String, BPackage> packageMap = pgBPackageService.lambdaQuery().eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+        Map<String, BPackage> srcPackageMap = packageInfoList.stream().collect(Collectors.toMap(BPackage::getPkgCode, e -> e));
+
+        List<BPackage> updatePackage = new ArrayList<>();
+        List<Long> removePkgList = new ArrayList<>();
+        Map<Long, Long> pkgIdMap = new HashMap<>();
+        //一体化会保存对应的代号，存了包，只能按原ID不动，然后再做处理
+        packageMap.forEach((pkgCode, pkgInfo) -> {
+            BPackage srcPkg = srcPackageMap.get(pkgCode);
+            if (ObjectUtil.isNotNull(srcPkg)) {
+                //修改,保障ID一致
+                pkgIdMap.put(srcPkg.getId(), pkgInfo.getId());
+                srcPkg.setId(pkgInfo.getId());
+                updatePackage.add(srcPkg);
+            } else {
+                //删除
+                removePkgList.add(pkgInfo.getId());
+            }
+        });
+
+        srcPackageMap.forEach((pkgCode, pkgInfo) -> {
+            pkgInfo.setSatelliteId(satelliteId);
+            BPackage srcPkg = packageMap.get(pkgCode);
+            if (ObjectUtil.isNull(srcPkg)) {
+                //新增
+                updatePackage.add(pkgInfo);
+                pkgIdMap.put(pkgInfo.getId(), pkgInfo.getId());
+            }
+        });
+
+        paramInfoList.forEach(item -> {
+            item.setSatelliteId(satelliteId);
+            item.setIsCompareWithPrevious(Boolean.TRUE);
+            item.setPkgId(pkgIdMap.get(item.getPkgId()));
+            item.setCategoryType(1);
+        });
+
+        curveInfos.forEach(item -> {
+            item.setSatelliteId(satelliteId);
+        });
+
+        curvePointInfoList.forEach(item -> {
+            item.setSatelliteId(satelliteId);
+        });
+
+        pgBPackageService.saveOrUpdateBatch(packageInfoList);
+        if (CollectionUtil.isNotEmpty(removePkgList)) {
+            pgBPackageService.lambdaUpdate().in(BPackage::getId, packageInfoList).remove();
+        }
+        log.info("{} 参数保存 {} 条", sateName, packageInfoList.size());
+
+        pgBParamService.saveBatch(paramInfoList);
+        log.info("{} 参数保存 {} 条", sateName, paramInfoList.size());
+
+        pgBCurveService.saveBatch(curveInfos);
+        log.info("{} 曲线表 {} 条", sateName, curveInfos.size());
+
+        pgBCurvePointService.saveBatch(curvePointInfoList);
+        log.info("{} 曲线点 {} 条", sateName, curvePointInfoList.size());
+
+    }
+
+    private static <T> List<T> readerSheetData(ExcelReader reader, String sheetName, Class<T> cls) {
+        reader.setSheet(sheetName);
+        return reader.readAll(cls);
+    }
+
+    @Test
+    public void exportParamAnalysis() {
+        /* 双方卫星中文名称必须一致  */
+        String outPath = "E:\\test_data\\paramExcel\\";
+        Map<Long, String> databaseUrl = new HashMap<>();
+        databaseUrl.put(1719910407820042261L, "YT04_" + "040" + "1" + "D_T");
+//        databaseUrl.put(1719909060907421697L, "YT04_" + "040" + "2" + "D_T");
+//        databaseUrl.put(1719909060907421698L, "YT04_" + "040" + "3" + "D_T");
+//        databaseUrl.put(1719909060907421699L, "YT04_" + "040" + "4" + "D_T");
+//        databaseUrl.put(1719910148746375168L, "YT05_" + "050" + "1" + "D_T");
+//        databaseUrl.put(1719910148746375169L, "YT05_" + "050" + "2" + "D_T");
+//        databaseUrl.put(1719910148746375170L, "YT05_" + "050" + "3" + "D_T");
+//        databaseUrl.put(1719910148746375171L, "YT05_" + "050" + "4" + "D_T");
+//        databaseUrl.put(1719910407815847936L, "YT06_" + "060" + "1" + "D_T");
+//        databaseUrl.put(1719910407815847937L, "YT06_" + "060" + "2" + "D_T");
+//        databaseUrl.put(1719910407815847938L, "YT06_" + "060" + "3" + "D_T");
+//        databaseUrl.put(1719910407820042240L, "YT06_" + "060" + "4" + "D_T");
+
+        Set<Long> satelliteIds = databaseUrl.keySet();
+
+        FileUtil.clean(outPath);
+        this.pgSatelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds)
+                .list().forEach(bSatellite -> {
+                    log.info("开始导出 {} ", bSatellite.getCnName());
+                    Long satelliteId = bSatellite.getId();
+
+                    List<IntgPackage> packageList = pgBPackageService.lambdaQuery().eq(BPackage::getSatelliteId, satelliteId).list().stream().map(item -> IntgPackage.transEntity(item)).collect(Collectors.toList());
+                    List<IntgParam> paramList = pgBParamService.lambdaQuery().eq(BParam::getSatelliteId, satelliteId).list().stream().map(item -> IntgParam.transEntity(item)).collect(Collectors.toList());
+                    List<IntgCurve> curveList = pgBCurveService.lambdaQuery().eq(BCurve::getSatelliteId, satelliteId).list().stream().map(item -> IntgCurve.transEntity(item)).collect(Collectors.toList());
+                    List<IntgCurvePoint> curvePointList = pgBCurvePointService.lambdaQuery().eq(BCurvePoint::getSatelliteId, satelliteId).list().stream().map(item -> IntgCurvePoint.transEntity(item)).collect(Collectors.toList());
+                    ;
+
+                    File excelFile = new File(outPath + String.format("%s_参数导出_%s.xlsx", bSatellite.getCnName(), RandomUtil.randomNumbers(4)));
+
+                    ExcelWriter writer = ExcelUtil.getWriter(false);
+
+                    writer.renameSheet(0, PACKAGE_LIST);
+
+                    writer.setSheet(PACKAGE_LIST);
+                    setHeaderAlias(writer, IntgPackage.class);
+                    writer.write(packageList);
+
+                    writer.setSheet(PARAM_LIST);
+                    setHeaderAlias(writer, IntgParam.class);
+                    writer.write(paramList);
+
+                    writer.setSheet(CURVE_LIST);
+                    setHeaderAlias(writer, IntgCurve.class);
+                    writer.write(curveList);
+
+                    writer.setSheet(CURVE_POINT_LIST);
+                    setHeaderAlias(writer, IntgCurvePoint.class);
+                    writer.write(curvePointList);
+
+                    try {
+                        writer.flush(new FileOutputStream(excelFile));
+                    } catch (FileNotFoundException e) {
+                        throw new RuntimeException(e);
+                    } finally {
+                        writer.close();
+                    }
+                });
+
+    }
+
+    public static void setHeaderAlias(ExcelWriter writer, Class cls) {
+        List<Field> fields = Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList());
+        List<String> rows = new ArrayList<>();
+        AtomicInteger count = new AtomicInteger(0);
+        for (Field filed : fields) {
+            rows.add(filed.getName());
+            writer.getSheet().setColumnWidth(count.getAndIncrement(), 255 * 5 * filed.getName().length());
+        }
+        writer.writeHeadRow(rows);
+    }
+
 }

@@ -1,6 +1,6 @@
 package com.ht.cloud.model.dto.ins;
 
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.OperateType;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -13,6 +13,6 @@ public class GetOperateUser {
     private Long satelliteId;
 
     @NotNull(message = "操作类型")
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
 }

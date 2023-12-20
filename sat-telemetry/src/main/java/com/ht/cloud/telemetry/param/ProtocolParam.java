@@ -333,6 +333,7 @@ public class ProtocolParam {
      * 处理温度
      */
     public static Double handleTemperature(Long taskId, BParam param, Double val, DelayFlagEnum delayFlag) throws Exception {
+        //!!!温度
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
 

@@ -1341,7 +1341,7 @@ public class UserController {
     @PostMapping(value = "/getUserMessage")
     @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getUserMessage(@Valid @RequestBody QueryUserMessageDTO query) {
-        LocalDateTime endTime = LocalDateTime.now(), startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
+        LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(1);
         query.setStartTime(startTime);
         query.setEndTime(endTime);
         query.setUserId(StpUtil.getLoginIdAsLong());

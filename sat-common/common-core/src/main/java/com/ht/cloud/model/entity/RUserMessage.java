@@ -9,6 +9,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * <p>
@@ -65,7 +66,10 @@ public class RUserMessage implements Serializable {
 
     @TableField(exist = false)
     private BParamData paramData;
-    
+
+    @TableField(exist = false)
+    private List<Long> pushDingList;
+
     /**
      * 数据参数
      */

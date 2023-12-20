@@ -1,6 +1,6 @@
 package com.ht.cloud.model.dto.ins;
 
-import com.ht.cloud.model.enums.InstructionApplyStatus;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import lombok.Data;
 
@@ -17,7 +17,7 @@ public class QueryInsDTO {
     /**
      * 状态
      */
-    private InstructionApplyStatus status;
+    private ApplyStatus status;
 
     /**
      * 类型

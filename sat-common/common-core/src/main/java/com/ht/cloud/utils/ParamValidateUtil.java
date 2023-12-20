@@ -59,7 +59,7 @@ public class ParamValidateUtil {
     }
 
     /**
-     * 判断正常值
+     * 判断是否包含正常值
      *
      * @param value        判读值
      * @param normalValues 正常值Arr
@@ -83,7 +83,7 @@ public class ParamValidateUtil {
     }
 
     /**
-     * 判断异常值
+     * 判断不包含异常值
      *
      * @param value          判读值
      * @param abnormalStatus 异常值Arr

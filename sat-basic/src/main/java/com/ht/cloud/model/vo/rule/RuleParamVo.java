@@ -10,17 +10,19 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+
+/**
+ * 	具体参数的配置
+ */
 public class RuleParamVo {
-	
-	private String paramCode;
 
-	private Long paramId;
+    private String paramCode;
 
-	private Integer resendCount = 1;
+    private Long paramId;
 
-	private ParamJudgeTypeEnum ruleType;
+    private ParamJudgeTypeEnum ruleType;
 
-	@Builder.Default
-	private String values[] = new String[]{};
-	
+    @Builder.Default
+    private String values[] = new String[]{};
+
 }

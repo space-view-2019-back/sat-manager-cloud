@@ -249,7 +249,7 @@ public class InstructionSendThread extends Thread {
         }
 
         this.autoStart = autoStart;
-        messageHeader.setQueueStatus(!autoStart ? QueueStatusEnum.UN_START.getStatus() : QueueStatusEnum.NORMAL.getStatus());
+        messageHeader.setQueueStatus(!autoStart ? InstructionQueueStatusEnum.UN_START.getStatus() : InstructionQueueStatusEnum.NORMAL.getStatus());
 
         /**
          * 根据圈次响应类型,设置不同的指令发送间隔,及其响应方式
@@ -288,7 +288,7 @@ public class InstructionSendThread extends Thread {
         if (!autoStart && State.NEW.equals(this.getState())) {
             this.instructionData = instructionData;
             // 推送信息，告诉前台，可以正常操作
-            notifyInstructionTopic(QueueStatusEnum.NORMAL, "接收到遥测，指令队列开始处理");
+            notifyInstructionTopic(InstructionQueueStatusEnum.NORMAL, "接收到遥测，指令队列开始处理");
             log.info("存在盲发指令...开始启动线程运行...");
             super.start();
         }
@@ -302,7 +302,7 @@ public class InstructionSendThread extends Thread {
         log.info(" suspendThread :{}}", desc);
         this.isSuspend = true;
         // 推送信息，告诉前台，当前队列已经暂停
-        notifyInstructionTopic(QueueStatusEnum.SUSPEND, desc);
+        notifyInstructionTopic(InstructionQueueStatusEnum.SUSPEND, desc);
     }
 
     /**
@@ -353,7 +353,7 @@ public class InstructionSendThread extends Thread {
      * 线程继续
      */
     public void resumeThread(String desc) {
-        notifyInstructionTopic(QueueStatusEnum.NORMAL, desc);
+        notifyInstructionTopic(InstructionQueueStatusEnum.NORMAL, desc);
         this.isSuspend = false;
     }
 
@@ -363,10 +363,10 @@ public class InstructionSendThread extends Thread {
     public void resumeThreadForMq(String desc) {
         Object suspendMark = ServiceUtil.util.redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_TELEMETRY_PLAN_SUSPEND, instructionData.getTelemetryPlanId().toString());
         if (ObjectUtils.isEmpty(suspendMark)) {
-            notifyInstructionTopic(QueueStatusEnum.NORMAL, desc);
+            notifyInstructionTopic(InstructionQueueStatusEnum.NORMAL, desc);
             this.isSuspend = false;
         } else {
-            notifyInstructionTopic(QueueStatusEnum.SUSPEND, "接收到遥测，未过境#指定队列暂停,需手动继续");
+            notifyInstructionTopic(InstructionQueueStatusEnum.SUSPEND, "接收到遥测，未过境#指定队列暂停,需手动继续");
         }
     }
 
@@ -410,7 +410,7 @@ public class InstructionSendThread extends Thread {
      */
     public void stopThread(String desc) {
         // 推送信息，告诉前台，当前队列已经中止
-        notifyInstructionTopic(QueueStatusEnum.STOP, desc);
+        notifyInstructionTopic(InstructionQueueStatusEnum.STOP, desc);
         setStop();
     }
 
@@ -420,7 +420,7 @@ public class InstructionSendThread extends Thread {
      * @param statusEnum 队列状态 {@link InstructionMessageDetailVo}
      * @param statusDesc 状态描述
      */
-    private void notifyInstructionTopic(QueueStatusEnum statusEnum, String statusDesc) {
+    private void notifyInstructionTopic(InstructionQueueStatusEnum statusEnum, String statusDesc) {
         log.info("队列出现【{}】{}，等待通过websocket mq 推送至客户端", statusEnum.getDesc(), statusDesc);
         // 推送信息，告诉前台，当前队列的状态
         messageHeader.setQueueStatus(statusEnum.getStatus());
@@ -1409,7 +1409,7 @@ public class InstructionSendThread extends Thread {
     }
 
     public boolean isCanBlindSend() {
-        return QueueStatusEnum.UN_START.getStatus().equals(this.messageHeader.getQueueStatus());
+        return InstructionQueueStatusEnum.UN_START.getStatus().equals(this.messageHeader.getQueueStatus());
     }
 
     public void setProId(Long proId) {

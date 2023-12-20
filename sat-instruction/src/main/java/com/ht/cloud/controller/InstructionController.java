@@ -619,7 +619,7 @@ public class InstructionController {
                         BInstruction::getGroupId,
                         BInstruction::getContent)
                 .eq(BInstruction::getSatelliteId, satelliteId)
-                .eq(BInstruction::getStatus, InstructionApplyStatus.APPLY_SUCCESS)
+                .eq(BInstruction::getStatus, ApplyStatus.APPLY_SUCCESS)
                 .eq(BInstruction::getIsDisable, Boolean.FALSE)
                 .orderByAsc(BInstruction::getCode).
                 list();

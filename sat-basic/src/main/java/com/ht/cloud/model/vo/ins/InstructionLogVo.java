@@ -4,8 +4,8 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.entity.SUser;
-import com.ht.cloud.model.enums.InstructionApplyStatus;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
+import com.ht.cloud.model.enums.OperateType;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -17,10 +17,10 @@ import java.util.List;
 @NoArgsConstructor
 public class InstructionLogVo {
 
-    private InstructionApplyStatus insStatus;
+    private ApplyStatus insStatus;
 
 
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
     /**
      * 之前值
@@ -51,7 +51,7 @@ public class InstructionLogVo {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     private LocalDateTime createTime;
 
-    public InstructionLogVo(InstructionApplyStatus insStatus, OperateTypeEnum operateType, String beforeInsInfo, String afterInsInfo, String description, LocalDateTime createTime) {
+    public InstructionLogVo(ApplyStatus insStatus, OperateType operateType, String beforeInsInfo, String afterInsInfo, String description, LocalDateTime createTime) {
         this.insStatus = insStatus;
         this.operateType = operateType;
         this.beforeInsInfo = beforeInsInfo;

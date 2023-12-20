@@ -54,11 +54,10 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        if (!"sat-telemetry-consumer".equals(applicationName)) {
+        if (CacheManager.isParamQuery(applicationName)) {
             log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
             return;
         }
-
         log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {

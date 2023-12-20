@@ -5,6 +5,7 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -22,5 +23,7 @@ public interface ITDBFrameDataService {
     List<BFrameData> query(Long satelliteId, Long taskId,
                            TimeTypeEnum timeType, Boolean includeCanData,
                            LocalDateTime startTime, LocalDateTime endTime);
+
+    List<BFrameData> queryByCost(Long satelliteId, Set<Long> taskIds, LocalDateTime startTime, LocalDateTime endTime);
 
 }

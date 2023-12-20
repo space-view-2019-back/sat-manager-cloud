@@ -57,6 +57,11 @@ public class BPackage implements Serializable {
     private String pkgCode;
 
     /**
+     * 系统代号
+     */
+    private String sysCode;
+
+    /**
      * b_satellite表id
      */
     private Long satelliteId;

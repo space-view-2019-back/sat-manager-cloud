@@ -39,7 +39,7 @@
         from s_instruction_update_log
         where commit_user_id = #{query.loginId}
           and create_time between #{query.startTime} and #{query.endTime}
-
+        order by create_time desc
     </select>
 
     <select id="lastApplyList" resultType="com.ht.cloud.model.vo.ins.InstructionApplyLog">

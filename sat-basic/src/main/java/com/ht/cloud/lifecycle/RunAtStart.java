@@ -98,12 +98,12 @@ public class RunAtStart implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-//        this.runQuartzTask();
-//        initStationProvider();
+        this.runQuartzTask();
+        initStationProvider();
 //        /*对应缓存写入内存*/
-//        initReportParamIdMap();
-//        initParamCodeMap();
-//        refreshWeather();
+        initReportParamIdMap();
+        initParamCodeMap();
+        refreshWeather();
 //        fixResourceCode();
 //
 //        fixInsGroup();
@@ -166,22 +166,8 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void initParamCodeMap() {
-        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        satelliteList.forEach(satellite -> {
-            Map<String, String> writeMap = new HashMap<>();
-            String redisKey = RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM;
-            paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId, BParam::getProcDesc).eq(BParam::getSatelliteId, satellite.getId()).list()
-                    .forEach(item -> {
-                        writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
-                        writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
-                    });
-            customizedParamService.lambdaQuery().select(BCustomizedParam::getId, BCustomizedParam::getParaCode, BCustomizedParam::getParaName, BCustomizedParam::getSatelliteId).eq(BCustomizedParam::getSatelliteId, satellite.getId()).list()
-                    .forEach(item -> {
-                        writeMap.put(item.getId().toString(), JacksonUtil.toJsonString(item));
-                        writeMap.put(item.getParaCode() + "_" + satellite.getId(), JacksonUtil.toJsonString(item));
-                    });
-            redisService.hSetAll(redisKey, writeMap);
-            log.info("初始化参数到Reids =={}", satellite.getCnName());
+        paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId, BParam::getProcDesc).list().forEach(item -> {
+            CacheService.putParamCache(item);
         });
     }
 

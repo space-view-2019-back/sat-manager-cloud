@@ -1,0 +1,226 @@
+package com.ht.cloud.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.unitTotal.*;
+import com.ht.cloud.model.bo.watch.*;
+import com.ht.cloud.model.entity.*;
+import com.ht.cloud.service.*;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.utils.CollectionUtil;
+import com.ht.cloud.utils.StrUtil;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Slf4j
+@RestController
+@Tag(name = "部件统计")
+@RequestMapping("/satelliteUnitTotal")
+public class SatelliteUnitTotalController {
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private IBWatchRuleService watchRuleService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBSatelliteUnitService satelliteUnitService;
+
+    @Autowired
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
+
+    @Autowired
+    private SatTelemetryFeignService satTelemetryFeignService;
+
+    @Autowired
+    private IBStationService stationService;
+    @Autowired
+    private ISUserService userService;
+
+    @Operation(summary = "统计列表")
+    @SaCheckPermission(value = "satelliteUnitTotal:display")
+    @PostMapping(value = "/totalInfo")
+    public CommonResponse<ShowSatelliteUnitTotal> totalInfo(@Valid @RequestBody QuerySatelliteUnitTotal query) {
+        /* 先看是否配置 */
+        String[] queryParams = new String[]{StrUtil.EMPTY, StrUtil.EMPTY};
+        Long sateId = null;
+        if (!query.isGroupByUnit()) {
+            queryParams = query.getQueryInfo().split("@");
+            if (queryParams.length != 2) {
+                return CommonResponse.error("参数错误:" + query.getQueryInfo());
+            }
+        } else {
+            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCnName, query.getQueryInfo()).one();
+            if (ObjectUtil.isNull(satellite)) {
+                return CommonResponse.error("卫星ID错误:" + query.getQueryInfo());
+            }
+            sateId = satellite.getId();
+        }
+        List<BSatelliteUnit> satelliteUnitList = satelliteUnitService.lambdaQuery()
+                .eq(!query.isGroupByUnit(), BSatelliteUnit::getUnitStyle, queryParams[0])
+                .eq(!query.isGroupByUnit(), BSatelliteUnit::getProviderName, queryParams[1])
+                .like(query.isGroupByUnit(), BSatelliteUnit::getUnitPersonInfo, String.format(SystemGlobalConstant.SQL_LIKE_ONE, sateId))
+                .list();
+        if (CollectionUtil.isEmpty(satelliteUnitList)) {
+            return CommonResponse.success();
+        }
+        /* 再看是否关联 */
+        List<BWatchRule> watchRuleList = watchRuleService.lambdaQuery().select(BWatchRule::getRuleTitle, BWatchRule::getSatelliteId, BWatchRule::getId, BWatchRule::getUnitId)
+                .in(CollectionUtil.isNotEmpty(satelliteUnitList), BWatchRule::getUnitId, satelliteUnitList.stream().map(item -> item.getId()).collect(Collectors.toList()))
+                .list().stream().collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(watchRuleList)) {
+            return CommonResponse.success();
+        }
+        Map<Long, String> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
+
+        Map<Long, BWatchRule> watchRuleMap = watchRuleList.stream().collect(Collectors.toMap(BWatchRule::getId, e -> e));
+        Map<Long, BSatelliteUnit> satelliteUnitMap = satelliteUnitList.stream().collect(Collectors.toMap(BSatelliteUnit::getId, e -> e));
+
+        ShowSatelliteUnitTotal showSatelliteUnitTotal = new ShowSatelliteUnitTotal();
+        List<String> titleList = showSatelliteUnitTotal.getTitleList();
+
+        if (query.isGroupByUnit()) {
+            titleList.addAll(Arrays.asList("部件统称,部件型号,卫星星座,所属设备,判断规则".split(",")));
+        } else {
+            titleList.addAll(Arrays.asList("卫星星座,部件统称,部件型号,所属设备,判断规则".split(",")));
+        }
+
+        List<String> dyaList = new ArrayList<>();
+        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.FALSE);
+        Map<Long, List<BWatchRule>> watchRuleGroup = watchRuleList.stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId));
+        String timeFmt = query.getCycleType().getTimeFmt();
+        List<QueryWatchTime> queryWatchTimeList = query.splitQueryTime();
+        queryWatchTimeList.forEach(queryWatchTime -> {
+            watchRuleGroup.forEach((satelliteId, curWatchRuleList) -> {
+                queryWatchTime.getWatchParamMap().put(satelliteId, curWatchRuleList.stream().map(item -> QueryWatchParam.makeQueryTotal(item.getId())).collect(Collectors.toList()));
+            });
+            queryWatchParamTotal.getQueryWatchTimeList().add(queryWatchTime);
+            dyaList.add(LocalDateTimeUtil.format(queryWatchTime.getStartTime(), timeFmt));
+        });
+        titleList.addAll(dyaList);
+        List<List<Object>> totalDataList = showSatelliteUnitTotal.getDataList();
+        try {
+            CommonResponse<ShowWatchRuleTotal> response = satTelemetryConsumerFeignService.analyze(queryWatchParamTotal);
+            log.info("微服务返回结果 {} ", response.isStatus());
+            if (response.isStatus()) {
+                ShowWatchRuleTotal showWatchRuleTotal = response.getInfo();
+                List<Object> dataList = new ArrayList<>();
+                showWatchRuleTotal.getPlanRuleMap().forEach((ruleId, watchRulePlanData) -> {
+                    BWatchRule watchRule = watchRuleMap.get(ruleId);
+                    BSatelliteUnit unit = satelliteUnitMap.get(watchRule.getUnitId());
+                    if (query.isGroupByUnit()) {
+                        dataList.addAll(Arrays.asList(unit.getUnitGroup(), unit.getUnitStyle(), satelliteMap.get(watchRule.getSatelliteId()), unit.getDevice(), watchRule.totalDesc()));
+                    } else {
+                        dataList.addAll(Arrays.asList(satelliteMap.get(watchRule.getSatelliteId()), unit.getUnitGroup(), unit.getUnitStyle(), unit.getDevice(), watchRule.totalDesc()));
+                    }
+                    watchRulePlanData.keySet().stream().sorted().forEach(time -> {
+                        dataList.add(watchRulePlanData.get(time));
+                    });
+                });
+                totalDataList.add(dataList);
+            }
+        } catch (Exception e) {
+            log.error("analyze Total  服务调用失败", e);
+            return CommonResponse.error("analyze Total  服务调用失败");
+        }
+        return CommonResponse.success(showSatelliteUnitTotal);
+    }
+
+
+    @Operation(summary = "统计详情")
+    @SaCheckPermission(value = "satelliteUnitTotal:display")
+    @PostMapping(value = "/totalDetail")
+    public CommonResponse<ShowSatUnitTotalDetail> totalDetail(@RequestBody QuerySatUnitTotalDetail totalDetail) {
+        //确定时间选取范围
+        LocalDate startTime = LocalDateTimeUtil.parse(totalDetail.getCurTime(), DatePattern.NORM_DATE_PATTERN).toLocalDate();
+
+        DayOfWeek dayOfWeek = startTime.getDayOfWeek();
+        LocalDate endTime = startTime.plusDays(DayOfWeek.SUNDAY.getValue() - dayOfWeek.getValue() + 1);
+        if (endTime.isAfter(totalDetail.getEndTime())) {
+            totalDetail.setEndTime(totalDetail.getEndTime());
+        }
+        ShowSatUnitTotalDetail satUnitTotalDetail = new ShowSatUnitTotalDetail(startTime, endTime);
+
+        satUnitTotalDetail.setStartTime(totalDetail.getStartTime());
+        satUnitTotalDetail.setEndTime(totalDetail.getEndTime());
+
+        BWatchRule watchRule = watchRuleService.getById(totalDetail.getRuleId());
+        if (ObjectUtil.isNull(watchRule)) {
+            return CommonResponse.error("规则ID不存在");
+        }
+
+        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.TRUE);
+        QueryWatchTime queryWatchTime = totalDetail.queryEty(watchRule.getSatelliteId());
+        queryWatchParamTotal.getQueryWatchTimeList().add(queryWatchTime);
+        BSatellite satellite = satelliteService.getById(watchRule.getSatelliteId());
+
+        Map<Long, String> stationMap = stationService.lambdaQuery().select(BStation::getId, BStation::getName).list().stream().collect(Collectors.toMap(BStation::getId, BStation::getName));
+        Map<Long, String> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
+        String caretakerUser = userMap.get(satellite.getId());
+        try {
+            CommonResponse<ShowWatchRuleTotal> response = satTelemetryConsumerFeignService.analyze(queryWatchParamTotal);
+            log.info("微服务返回结果 {} ", response.isStatus());
+            if (response.isStatus()) {
+                ShowWatchRuleTotal showWatchRuleTotal = response.getInfo();
+                List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, totalDetail.getPlanIds())
+                        .orderByDesc(BTelemetryPlan::getActualStartTime).list();
+                List<UnitPlanDetailVo> planDetailVoList = planList.stream().map(plan -> {
+                    UnitPlanDetailVo detailVo = UnitPlanDetailVo.newEty(plan, stationMap.get(plan.getReceiveStationId()), ObjectUtil.isNull(plan.getCaretakerUserId()) ? caretakerUser : userMap.get(plan.getCaretakerUserId()));
+                    UnitPlanRangeDetailVo rangeDetailVo = new UnitPlanRangeDetailVo();
+                    List<List<Object>> dataList = new ArrayList<>();
+                    List<UnitPlanRangeDetailVo> rangeDetailVoList = new ArrayList<>();
+                    List<PlanParamData> planParamDataList = showWatchRuleTotal.getPlanParamDataMap().get(plan.getId());
+                    for (int timeIdx = 0; timeIdx < planParamDataList.size(); timeIdx++) {
+                        PlanParamData planParamData = planParamDataList.get(timeIdx);
+                        dataList.add(planParamData.transCurveData());
+                        if (planParamData.getF() == 0) {
+                            rangeDetailVo.setGt(timeIdx);
+                        } else if ((planParamData.getF() == 1 && rangeDetailVo.getGt() > 0)
+                        ) {
+                            rangeDetailVo.setLt(timeIdx);
+                            rangeDetailVoList.add(rangeDetailVo);
+                            rangeDetailVo = new UnitPlanRangeDetailVo();
+                        }
+                    }
+                    UnitPlanRangeDetailVo lastRangeVo = rangeDetailVoList.get(rangeDetailVoList.size() - 1);
+                    if (lastRangeVo.getGt() > 0) {
+                        lastRangeVo.setLt(planParamDataList.size() - 1);
+                    }
+                    detailVo.setDataList(dataList);
+                    detailVo.setRangeDetailVoList(rangeDetailVoList);
+                    return detailVo;
+                }).collect(Collectors.toList());
+                satUnitTotalDetail.setPlanDetailVoList(planDetailVoList);
+            }
+        } catch (Exception e) {
+            log.error("analyze totalDetail  服务调用失败", e);
+            return CommonResponse.error("analyze totalDetail 服务调用失败");
+        }
+        return CommonResponse.success(satUnitTotalDetail);
+    }
+
+}
