@@ -330,6 +330,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .target(firstRule.getTarget())
                     .disable(firstRule.isDisable())
                     .desc(firstRule.getRuleDesc())
+                    .unitId(firstRule.getUnitId())
                     .updateUser(userMap.getOrDefault(watchApplyCache.getCommitUserId(), "无"))
                     .build();
             addVo.setApplyCache(watchApplyCache);

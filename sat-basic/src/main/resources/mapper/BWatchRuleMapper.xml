@@ -68,14 +68,8 @@
     </select>
 
     <select id="assignRuleList" resultType="com.ht.cloud.model.entity.BWatchRule">
-        select bwr.id,
-               bwr.satellite_id,
-               bwr.version_id,
-               bwr.unit_id,
-               bwr.rule_desc,
+        select bwr.*,
                bwac.title_info,
-               bwr.type,
-               bwr.disable,
                bwac.commit_user_id,
                bwac.update_time
         from b_watch_rule bwr

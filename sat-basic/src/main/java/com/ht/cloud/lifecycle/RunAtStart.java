@@ -79,9 +79,6 @@ public class RunAtStart implements ApplicationRunner {
     private IBParamService paramService;
 
     @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
     private WeatherController weatherController;
 
     @Autowired

@@ -57,6 +57,8 @@ public class QueryWatchVo {
 
     private boolean disable;
 
+    private Long unitId;
+
     /**
      * 更新时间
      */
