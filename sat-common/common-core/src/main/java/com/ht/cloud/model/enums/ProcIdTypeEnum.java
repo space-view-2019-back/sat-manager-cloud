@@ -5,11 +5,11 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.Setter;
 
 /**
  * 遥测参数解析协议类型枚举类
  */
+@Getter
 @AllArgsConstructor
 public enum ProcIdTypeEnum {
     UNKNOWN(0, "未知"),
@@ -21,15 +21,15 @@ public enum ProcIdTypeEnum {
     UNSIGNED_INT(82, "无符号整型"), // 直读就是无符号整型
     TEMPERATURE(84, "温度"),
     ASCII(87, "外挂处理"),
-    COMPLEMENT_CURVE(88, "补码曲线");
+    COMPLEMENT_CURVE(88, "补码曲线"),
+    FUNCTION(90, "函数"),
+    FORMULA(91, "公式");
 
-    @Setter
     @EnumValue
-    private Integer type;
+    @JsonValue
+    private final Integer type;
 
-    @Getter
-    @Setter
-    private String desc;
+    private final String desc;
 
     @JsonCreator
     public static ProcIdTypeEnum getEnumByType(Integer type) {
@@ -40,10 +40,5 @@ public enum ProcIdTypeEnum {
             }
         }
         return null;
-    }
-
-    @JsonValue
-    public Integer getType() {
-        return type;
     }
 }

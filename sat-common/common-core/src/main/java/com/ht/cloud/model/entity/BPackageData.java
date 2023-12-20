@@ -1,5 +1,6 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -102,6 +103,9 @@ public class BPackageData implements Serializable {
     @TableField(exist = false)
     private BPackage bPackage;
 
+    @TableField(exist = false)
+    private String packageCode;
+
     /**
      * 包下面解析出来的数据
      */
@@ -118,6 +122,23 @@ public class BPackageData implements Serializable {
         this.packageId = packageId;
         this.typeEnum = typeEnum;
         this.type = typeEnum.getType();
+    }
+
+    /**
+     * DFHY01 RS485数据专用
+     *
+     * @param data
+     * @param satelliteTime
+     * @param packageCode
+     */
+    public BPackageData(byte[] data, Timestamp satelliteTime, String packageCode) {
+        this.satelliteTime = satelliteTime;
+        this.data = data;
+        this.packageCode = packageCode;
+        this.valid = true;
+        this.typeEnum = TelemetryTypeEnum.DATA_TRANSMISSION;
+        this.type = typeEnum.getType();
+        this.id = IdUtil.getSnowflakeNextId();
     }
 
     public void setBase64Data(byte[] base64Data) {
@@ -143,7 +164,7 @@ public class BPackageData implements Serializable {
         }
 
         return switch (this.typeEnum) {
-            case REALTIME, CAN_REALTIME -> DelayFlagEnum.REALTIME;
+            case REALTIME, CAN_REALTIME, DATA_TRANSMISSION -> DelayFlagEnum.REALTIME;
             case DELAYED, CAN_DELAYED -> DelayFlagEnum.DELAYED;
             default -> null;
         };

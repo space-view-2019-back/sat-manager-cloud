@@ -99,9 +99,9 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void test() {
-        String source = "D:\\MV04_02300301_SC_20220720_002302_00000_0001.dat";
-        String output = "E:\\Download\\output\\";
-        dataTransmissionController.handleDataTransmissionFile(13L, null, source, output);
+        String source = "E:\\陀螺485_CA_80.0Mbps_1200.00MHz_202311050949571721331964549578754_28.dec";
+        String output = "E:\\output\\";
+        dataTransmissionController.handleDataTransmissionFile(1719910407820042261L, 1467747670138425344L, source, output);
     }
 
     @Test

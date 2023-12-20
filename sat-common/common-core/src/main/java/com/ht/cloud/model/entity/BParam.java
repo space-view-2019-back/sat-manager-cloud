@@ -3,8 +3,8 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.ht.cloud.model.enums.CustomizedParamHandleTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -37,12 +37,6 @@ public class BParam implements Serializable, Cloneable {
      */
     private String paraCode;
 
-
-    /**
-     * 系统代号
-     */
-    private String sysCode;
-
     /**
      * 参数名
      */
@@ -67,7 +61,7 @@ public class BParam implements Serializable, Cloneable {
      * 掩码
      */
     @TableField(exist = false)
-    private Long paraMaskLong;
+    private byte[] paraMaskBytes;
 
     /**
      * 处理描述
@@ -88,11 +82,6 @@ public class BParam implements Serializable, Cloneable {
      * 单位
      */
     private String paraUnit;
-
-    /**
-     * 归类类型（1：遥测；2：数传；3：自定义；）
-     */
-    private Integer categoryType;
 
     /**
      * 最小值
@@ -118,6 +107,16 @@ public class BParam implements Serializable, Cloneable {
      * 遥测包id，对应b_package表id
      */
     private Long pkgId;
+
+    /**
+     * 归类类型（1：遥测；2：数传；3：自定义；）
+     */
+    private TelemetryCategoryTypeEnum categoryType;
+
+    /**
+     * 自定义参数用户id，对应s_user表
+     */
+    private Long userId;
 
     /**
      * 参数所属卫星
@@ -156,12 +155,6 @@ public class BParam implements Serializable, Cloneable {
     private Long groupId;
 
     /**
-     * 用户自定义参数
-     */
-    @TableField(exist = false)
-    private BCustomizedParam customizedParam;
-
-    /**
      * 参数类型  1：系统  2：自定义转换 3：参数订阅
      */
     @TableField(exist = false)
@@ -186,6 +179,12 @@ public class BParam implements Serializable, Cloneable {
     private Integer bitEnd;
 
     /**
+     * 掩码后字节右移位数，适用于掩码为0xFF0000类型
+     */
+    @TableField(exist = false)
+    private Integer maskedRightShiftNum;
+
+    /**
      * 描述类型键值对存储（用于描述类型遥测解析，在CacheService中被初始化）
      */
     @TableField(exist = false)
@@ -198,13 +197,37 @@ public class BParam implements Serializable, Cloneable {
     private Boolean needMask = true;
 
     /**
-     * 处理类型excel映射
+     * 函数类型参数解析方式
      */
     @TableField(exist = false)
-    private Integer procType;
+    private FunctionConfig functionConfig;
 
-    public void setProcType(Integer procType) {
-        this.procId = ProcIdTypeEnum.getEnumByType(procType);
+    /**
+     * 函数类型参数解析方式
+     */
+    @Data
+    public static class FunctionConfig {
+        /**
+         * 参数处理类名称
+         */
+        private String functionClass;
+
+        /**
+         * 参数处理方法名
+         */
+        private String functionName;
+
+        /**
+         * 通过反射进行函数调用
+         */
+        public Class createHandlerClass() {
+
+            return null;
+        }
+
+        public Double invoke() {
+            return null;
+        }
     }
 
     public void setParaCode(String paraCode) {
@@ -213,49 +236,28 @@ public class BParam implements Serializable, Cloneable {
     }
 
     public void setParaMask(String paraMask) {
-        this.paraMask = paraMask;
+        this.paraMask = paraMask = paraMask.toUpperCase();
         if (StrUtil.isBlank(paraMask)) {
             return;
         }
-        paraMask = paraMask.replace("0x", "");
+        this.paraMask = paraMask = paraMask.replace("0X", "");
+
+        // 设置bitStart与bitEnd
         String maskBin = HexUtil.hex2Bin(paraMask);
         this.setBitStart(maskBin.indexOf("1"));
         this.setBitEnd(maskBin.lastIndexOf("1") + 1);
-        this.paraMaskLong = Long.parseLong(paraMask, 16);
+
+        // 计算maskedRightShiftNum
+        this.maskedRightShiftNum = (this.getParaLen() << 3) - this.getBitEnd();
+
+        // 判断是否需要进行掩码操作
         if (StrUtil.isAllCharsEqual(paraMask, 'F')) {
             this.setNeedMask(false);
+            return;
         }
-    }
 
-    /**
-     * 将BCustomizedParam对象转换为BParam对象
-     */
-    public static BParam convertBCustomizedParam(BCustomizedParam customizedParam) {
-        Long satelliteId = customizedParam.getSatelliteId();
-        String paraCode = customizedParam.getParaCode();
-        BParam param = new BParam();
-        try {
-            /* 如果是协议类型参数校验handleDesc字段数据正确性 */
-            if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(customizedParam.getHandleType())) {
-                param = BCustomizedParam.validateProtocolHandleDesc(customizedParam);
-            }
-        } catch (Exception e) {
-            // 补全报错讯息
-            throw new RuntimeException(String.format("卫星[%s]参数[%s]：%s", satelliteId, paraCode, e.getMessage()));
-        }
-        /* 补全缺失字段 */
-        param.setId(customizedParam.getId());
-        param.setParaCode(paraCode);
-        param.setIsSubscribed(false);
-        param.setParaName(customizedParam.getParaName());
-        param.setParaUnit(customizedParam.getParaUnit());
-        param.setSatelliteId(satelliteId);
-        param.setIsCompareWithPrevious(customizedParam.getIsCompareWithPrevious());
-        param.setCustomizedParam(customizedParam);
-        param.setFromPackage(customizedParam.getCustomizedPackageId().toString());
-        param.setType(2);
-        param.setPkgId(customizedParam.getCustomizedPackageId());
-        return param;
+        // 生成paraMaskBytes，已在CacheManager的fixParamMask确保掩码值字节数与参数源码截取字节数一致
+        this.paraMaskBytes = HexUtil.hexToBytes(paraMask);
     }
 
 }

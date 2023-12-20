@@ -60,7 +60,12 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
         int splitSize = timeSplitList.size();
 
         /* 开始分页查询 */
-        Set<BPackageData> result = new ConcurrentSkipListSet<>(Comparator.comparing(BPackageData::getSatelliteTime));
+        // 创建一个比较器，首先根据packageId排序，然后根据satelliteTime排序
+        Comparator<BPackageData> comparator = Comparator
+                .comparing(BPackageData::getPackageId)
+                .thenComparing(BPackageData::getSatelliteTime);
+        // 使用ConcurrentSkipListSet并传入比较器
+        Set<BPackageData> result = new ConcurrentSkipListSet<>(comparator);
         CountDownLatch countDownLatch = new CountDownLatch(splitSize);
         for (LocalDateTime[] timeCondition : timeSplitList) {
             TDQueryThreadPoolSingleton

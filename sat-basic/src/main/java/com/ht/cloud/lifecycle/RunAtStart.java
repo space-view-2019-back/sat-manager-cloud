@@ -100,13 +100,11 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
         initStationProvider();
-//        /*对应缓存写入内存*/
+        /*对应缓存写入内存*/
         initReportParamIdMap();
         initParamCodeMap();
         refreshWeather();
 //        fixResourceCode();
-//
-//        fixInsGroup();
     }
 
     private void fixResourceCode() {
@@ -203,7 +201,7 @@ public class RunAtStart implements ApplicationRunner {
         int interval = 30;
         if (null != enumConfig) {
             try {
-                Map<String, String> configInfo = JacksonUtil.parseObject(enumConfig.getValue(), new TypeReference<Map<String, String>>() {
+                Map<String, String> configInfo = JacksonUtil.parseObject(enumConfig.getValue(), new TypeReference<>() {
                 });
                 autoGetWorkPlan = Boolean.valueOf(configInfo.get("auto"));
                 interval = Integer.valueOf(configInfo.get("interval"));

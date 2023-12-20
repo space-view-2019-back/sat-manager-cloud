@@ -434,7 +434,7 @@ public class UserController {
         user.setMenuResources(menuResources);
 
         /*设置权限参数*/
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_BASIC_USER_RESOURCE_CODE, userId.toString(), menuResources.stream().map(item -> item.getResourceCode()).collect(Collectors.toSet()).stream().collect(Collectors.toList()));
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_BASIC_USER_RESOURCE_CODE, userId.toString(), menuResources.stream().map(SMenuResource::getResourceCode).collect(Collectors.toSet()).stream().collect(Collectors.toList()));
 
 
         log.info("获取用户资源 耗时 {} ms", timeInterval.intervalMs());
@@ -1183,7 +1183,7 @@ public class UserController {
         SUser user = getUserDetail(request).getInfo();
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         LinkedHashMap<Long, Map<String, Object>> result = new LinkedHashMap<>();
-        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
+        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(Long::parseLong).collect(Collectors.toList());
         if (CollectionUtil.isEmpty(userSatList)
                 || (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))) {
             return CommonResponse.error("用户不存在已授权参数！");
@@ -1199,7 +1199,7 @@ public class UserController {
                 return;
             }
             UserCacheSatellite userCacheSatellite = JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
-            LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap();
+            LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap<>();
             List<String> showPackageList = new ArrayList<>();
             Map<Long, String> paramIdMapping = new HashMap<>();
 

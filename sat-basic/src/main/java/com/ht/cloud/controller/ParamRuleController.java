@@ -41,8 +41,6 @@ public class ParamRuleController {
     @Autowired
     private IBParamService paramService;
     @Autowired
-    private IBCustomizedParamService customizedParamService;
-    @Autowired
     private IRedisService redisService;
     @Autowired
     private IRUserSubscribeService subscribeService;
@@ -80,11 +78,7 @@ public class ParamRuleController {
         }
         BParam cachParam = paramService.getById(bParamRule.getParamId());
         if (ObjectUtil.isEmpty(cachParam)) {
-            BCustomizedParam customizedParam = customizedParamService.getById(bParamRule.getParamId());
-            if (ObjectUtil.isEmpty(customizedParam)) {
-                return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
-            }
-            cachParam = BParam.convertBCustomizedParam(customizedParam);
+            return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
         }
         result = checkParamRule(bParamRule);
         if (!result.isStatus()) {
@@ -92,7 +86,7 @@ public class ParamRuleController {
         }
         if (bParamRule.getIsAssociated()) {
             if (CollectionUtil.isNotEmpty(bParamRule.getAssociateRules())) {
-                Map<String, List<BParamRule>> countMap = bParamRule.getAssociateRules().stream().collect(Collectors.groupingBy(item -> item.getParaCode()));
+                Map<String, List<BParamRule>> countMap = bParamRule.getAssociateRules().stream().collect(Collectors.groupingBy(BParamRule::getParaCode));
                 for (List<BParamRule> rules : countMap.values()) {
                     if (rules.size() > 1) {
                         return CommonResponse.error("管理规则存在重复配置");
@@ -102,10 +96,7 @@ public class ParamRuleController {
                 for (BParamRule associateRule : bParamRule.getAssociateRules()) {
                     BParam checkParam = paramService.getById(associateRule.getParamId());
                     if (ObjectUtil.isEmpty(checkParam)) {
-                        BCustomizedParam customizedParam = customizedParamService.getById(associateRule.getParamId());
-                        if (ObjectUtil.isEmpty(customizedParam)) {
-                            return CommonResponse.error(associateRule.getParaCode() + " 不存在，请检查....");
-                        }
+                        return CommonResponse.error(associateRule.getParaCode() + " 不存在，请检查....");
                     }
                     result = checkParamRule(associateRule);
                     if (!result.isStatus()) {
