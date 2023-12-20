@@ -19,6 +19,7 @@ import com.ht.cloud.model.bo.IntgParam;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.FileUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -612,7 +613,7 @@ public class SatDataMigrateApplicationTests {
             item.setSatelliteId(satelliteId);
             item.setIsCompareWithPrevious(Boolean.TRUE);
             item.setPkgId(pkgIdMap.get(item.getPkgId()));
-            item.setCategoryType(1);
+            item.setCategoryType(TelemetryCategoryTypeEnum.TELEMETRY);
         });
 
         curveInfos.forEach(item -> {
