@@ -38,6 +38,11 @@ public class BParam implements Serializable, Cloneable {
     private String paraCode;
 
     /**
+     * 系统参数代号
+     */
+    private String sysCode;
+
+    /**
      * 参数名
      */
     private String paraName;
