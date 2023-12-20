@@ -1086,7 +1086,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     public static boolean isParamQuery(String applicationName) {
-        return "sat-telemetry-consumer".equals(applicationName);
+        return "sat-telemetry".equals(applicationName);
     }
 
 

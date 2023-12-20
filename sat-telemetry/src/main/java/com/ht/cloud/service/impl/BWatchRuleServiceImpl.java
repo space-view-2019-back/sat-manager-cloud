@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -63,11 +62,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 .eq(BSatellite::getStatus, Boolean.TRUE).list()
                 .stream().collect(Collectors.toMap(BSatellite::getId, sat -> sat));
         log.info("开始初始化参数规则,目前先做 【遥测参数判读规则】");
-        AtomicInteger count = new AtomicInteger();
         List<BWatchRule> applyWatchRuleList = watchRuleMapper.loadWatchRule(dataIdList);
         applyWatchRuleList.stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId)).forEach((satId, watchRuleList) -> {
             BSatellite satellite = satelliteMap.get(satId);
-            log.info("加载{}参数规则", satellite.getCnName());
             watchRuleList.forEach(watchRule -> {
                 //表达式转换映射，并设置关联
                 HandleWatchRule handleWatchRule = HandleWatchRule.transHandle(watchRule);
@@ -81,9 +78,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 /*表达式缓存，用于刷新缓存*/
                 CacheManager.putWatchFormula(watchRule.getId(), watchRule.getFormula());
             });
-            count.incrementAndGet();
+            log.info("加载{}参数规则 {} 个", satellite.getCnName(), watchRuleList.size());
         });
-        log.info("参数规则初始化完成,共 {}", count.get());
     }
 
     @Override

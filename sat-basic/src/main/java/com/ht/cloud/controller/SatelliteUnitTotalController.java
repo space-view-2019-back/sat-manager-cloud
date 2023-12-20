@@ -124,7 +124,7 @@ public class SatelliteUnitTotalController {
         titleList.addAll(dyaList);
         List<List<Object>> totalDataList = showSatelliteUnitTotal.getDataList();
         try {
-            CommonResponse<ShowWatchRuleTotal> response = satTelemetryConsumerFeignService.analyze(queryWatchParamTotal);
+            CommonResponse<ShowWatchRuleTotal> response = satTelemetryFeignService.analyze(queryWatchParamTotal);
             log.info("微服务返回结果 {} ", response.isStatus());
             if (response.isStatus()) {
                 ShowWatchRuleTotal showWatchRuleTotal = response.getInfo();
@@ -182,7 +182,7 @@ public class SatelliteUnitTotalController {
         Map<Long, String> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         String caretakerUser = userMap.get(satellite.getId());
         try {
-            CommonResponse<ShowWatchRuleTotal> response = satTelemetryConsumerFeignService.analyze(queryWatchParamTotal);
+            CommonResponse<ShowWatchRuleTotal> response = satTelemetryFeignService.analyze(queryWatchParamTotal);
             log.info("微服务返回结果 {} ", response.isStatus());
             if (response.isStatus()) {
                 ShowWatchRuleTotal showWatchRuleTotal = response.getInfo();
