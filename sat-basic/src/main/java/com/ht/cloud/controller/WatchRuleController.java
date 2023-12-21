@@ -18,7 +18,7 @@ import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.OperateType;
 import com.ht.cloud.model.enums.ParamJudgeTypeEnum;
 import com.ht.cloud.model.enums.WatchDataType;
-import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import com.ht.cloud.model.vo.rule.RuleTypeVo;
 import com.ht.cloud.service.IBErrorService;
 import com.ht.cloud.service.IBWatchApplyCacheService;
@@ -72,9 +72,9 @@ public class WatchRuleController {
 
     @SaCheckPermission(value = "faultManagement:display")
     @PostMapping(value = "/translateExp")
-    public CommonResponse<String> translateExp(String exp) {
+    public CommonResponse<String> translateExp(@Valid @RequestBody TransExpDto expDto) {
         try {
-            return CommonResponse.success(watchRuleService.translateExp(exp));
+            return CommonResponse.success(watchRuleService.translateExp(expDto.getExp()));
         } catch (Exception e) {
             log.error("JSON解析错误", e);
         }
@@ -83,7 +83,7 @@ public class WatchRuleController {
 
     @SaCheckPermission(value = "faultManagement:display")
     @PostMapping(value = "/transToExp")
-    public CommonResponse<String> transToExp(@Valid @RequestBody RuleCaclExpVo expVo) {
+    public CommonResponse<String> transToExp(@Valid @RequestBody RuleCalcExpVo expVo) {
         try {
             return CommonResponse.success(watchRuleService.transToExp(expVo));
         } catch (Exception e) {
@@ -94,11 +94,11 @@ public class WatchRuleController {
 
     @SaCheckPermission(value = "faultManagement:display")
     @PostMapping(value = "/analysisExp")
-    public CommonResponse<RuleCaclExpVo> analysisExp(@RequestParam String exp, @RequestParam Long satelliteId) {
+    public CommonResponse<RuleCalcExpVo> analysisExp(@Valid @RequestBody TransExpDto expDto) {
         try {
-            return CommonResponse.success(watchRuleService.analysisExp(exp, satelliteId));
+            return CommonResponse.success(watchRuleService.analysisExp(expDto.getExp(), expDto.getSatelliteId()));
         } catch (Exception e) {
-            log.error(exp, e);
+            log.error("解析错误" + JacksonUtil.toJsonString(expDto), e);
         }
         return CommonResponse.error("解析错误");
     }

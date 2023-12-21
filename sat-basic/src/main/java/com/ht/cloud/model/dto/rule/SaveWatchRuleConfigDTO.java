@@ -4,7 +4,7 @@ import com.ht.cloud.model.bo.watch.WatchRuleHandleConfigDTO;
 import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.enums.WatchTypeEnum;
 import com.ht.cloud.model.vo.rule.ErrorInfoVo;
-import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -59,7 +59,7 @@ public class SaveWatchRuleConfigDTO {
     private Long unitId;
 
     @NotNull(message = "判断表达式必填")
-    private RuleCaclExpVo formulaInfo;
+    private RuleCalcExpVo formulaInfo;
 
     private ErrorInfoVo errorInfo;
 

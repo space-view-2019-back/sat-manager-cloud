@@ -54,6 +54,10 @@ public class InstructionGroupController {
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now = LocalDateTime.now();
         boolean isAdd = ObjectUtil.isEmpty(dataDto.getId());
+        CommonResponse<?> response = checkGroupCode(dataDto.getId(), dataDto.getSatelliteId(), dataDto.getCode());
+        if (!response.isStatus()) {
+            return response;
+        }
         BInstructionGroup instructionGroup;
         if (isAdd) {
             instructionGroup = new BInstructionGroup();
@@ -75,6 +79,16 @@ public class InstructionGroupController {
         instructionGroup.setUpdateUserId(curUserId);
         instructionGroup.setUpdateTime(now);
         instructionGroupService.saveOrUpdate(instructionGroup);
+        return CommonResponse.success();
+    }
+
+    public CommonResponse<?> checkGroupCode(Long insId, Long satelliteId, String insCode) {
+        if (instructionGroupService.lambdaQuery()
+                .eq(BInstructionGroup::getCode, insCode)
+                .eq(BInstructionGroup::getSatelliteId, satelliteId)
+                .ne(ObjectUtil.isNotNull(insId), BInstructionGroup::getId, insId).count() > 0) {
+            return CommonResponse.error("指令代号已存在 ： " + insCode);
+        }
         return CommonResponse.success();
     }
 

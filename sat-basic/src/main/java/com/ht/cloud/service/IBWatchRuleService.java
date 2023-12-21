@@ -9,7 +9,7 @@ import com.ht.cloud.model.dto.rule.SaveWatchRuleConfigDTO;
 import com.ht.cloud.model.entity.BWatchApplyCache;
 import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.vo.QueryWatchVo;
-import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -26,9 +26,9 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
 
     String translateExp(String exp);
 
-    String transToExp(RuleCaclExpVo expVo);
+    String transToExp(RuleCalcExpVo expVo);
 
-    RuleCaclExpVo analysisExp(String exp, Long satelliteId);
+    RuleCalcExpVo analysisExp(String exp, Long satelliteId);
 
     CommonResponse<?> saveOrUpdateConfig(List<SaveWatchRuleConfigDTO> configDTOList, Long insertUserId);
 

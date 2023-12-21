@@ -16,7 +16,7 @@ import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.QueryWatchVo;
 import com.ht.cloud.model.vo.rule.ErrorInfoVo;
 import com.ht.cloud.model.vo.rule.ErrorInsVo;
-import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import com.ht.cloud.model.vo.rule.RuleParamVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -138,11 +138,11 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
 
     @Override
-    public String transToExp(RuleCaclExpVo expVo) {
+    public String transToExp(RuleCalcExpVo expVo) {
         return transToExp(expVo, false);
     }
 
-    private String transToExp(RuleCaclExpVo expVo, boolean isSave) {
+    private String transToExp(RuleCalcExpVo expVo, boolean isSave) {
         StringBuffer buffer = new StringBuffer();
         transToExpIng(buffer, expVo, isSave);
         return buffer.toString();
@@ -199,8 +199,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 if (ApplyStatus.UN_COMMIT.equals(bWatchApplyCache.getApplyStatus())) {
                     ety.setVersionId(dbRule.getVersionId());
                 }
-                ety.setUnitInfo(satelliteUnitService.getById(ety.getUnitId()).getDevice());
-
+                if (ObjectUtil.isNotNull(ety.getUnitId())) {
+                    ety.setUnitInfo(satelliteUnitService.getById(ety.getUnitId()).getDevice());
+                }
                 BSatellite satellite = satelliteService.getById(dbRule.getSatelliteId());
                 if (ObjectUtil.isNull(satellite) || !satellite.getStatus()) {
                     return CommonResponse.error(" 卫星不可用，请检查");
@@ -392,9 +393,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return CommonResponse.success();
     }
 
-    private RuleCaclExpVo getEmptyExpVo() {
-        RuleCaclExpVo empty = RuleCaclExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
-        RuleCaclExpVo dtl = RuleCaclExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
+    private RuleCalcExpVo getEmptyExpVo() {
+        RuleCalcExpVo empty = RuleCalcExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
+        RuleCalcExpVo dtl = RuleCalcExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
         empty.getChildren().add(dtl);
         return empty;
     }
@@ -498,8 +499,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public RuleCaclExpVo analysisExp(String exp, Long satelliteId) {
-        RuleCaclExpVo expVo = RuleCaclExpVo.builder()
+    public RuleCalcExpVo analysisExp(String exp, Long satelliteId) {
+        RuleCalcExpVo expVo = RuleCalcExpVo.builder()
                 .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                 .isLast(true)
                 .type(RuleNoteTypeEnum.BRANCH.getCode()).build();
@@ -521,7 +522,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return exp;
     }
 
-    private void analysisExpIng(RuleCaclExpVo expVo, Long satelliteId, String exp) {
+    private void analysisExpIng(RuleCalcExpVo expVo, Long satelliteId, String exp) {
         if (LEFT_PAR == exp.charAt(0)) {
             int leftCount = 0, rightCount = 0, charCount = 0, startIndex = 1;
             boolean hasLogic = false;
@@ -546,7 +547,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     } else if (hasLogic) {
                         endIndex = charCount;
                     }
-                    RuleCaclExpVo addExpVo = RuleCaclExpVo.builder().form(null).fakeId(IdUtil.getSnowflake(0, 0).nextId())
+                    RuleCalcExpVo addExpVo = RuleCalcExpVo.builder().form(null).fakeId(IdUtil.getSnowflake(0, 0).nextId())
                             .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                             .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null).type(RuleNoteTypeEnum.BRANCH.getCode()).build();
                     analysisExpIng(addExpVo, satelliteId, exp.substring(startIndex, endIndex));
@@ -565,8 +566,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
      * @param exp
      * @return
      */
-    private List<RuleCaclExpVo> analysisDtlExp(String exp, Long satelliteId) {
-        List<RuleCaclExpVo> ret = new ArrayList<>();
+    private List<RuleCalcExpVo> analysisDtlExp(String exp, Long satelliteId) {
+        List<RuleCalcExpVo> ret = new ArrayList<>();
         List<Integer> posList = RegexUtil.getPosList("[&|]{2}", exp);
         int lastPost = 0, posSize = posList.size() + 1;
         for (int index = 0; index < posSize; index++) {
@@ -580,7 +581,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 pos = exp.length();
             }
             RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos), satelliteId, false);
-            ret.add(RuleCaclExpVo.builder().form(paramVo)
+            ret.add(RuleCalcExpVo.builder().form(paramVo)
                     .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                     .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                     .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null)
@@ -719,7 +720,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 .build();
     }
 
-    private static void transToExpIng(StringBuffer buffer, RuleCaclExpVo expVo, boolean isSave) {
+    private static void transToExpIng(StringBuffer buffer, RuleCalcExpVo expVo, boolean isSave) {
         boolean isBranch = RuleNoteTypeEnum.BRANCH.getCode().equals(expVo.getType());
         if (isBranch) {
             buffer.append(LEFT_PAR);

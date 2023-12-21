@@ -14,8 +14,8 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class RuleCaclExpVo {
-	
+public class RuleCalcExpVo {
+
 	private Long fakeId;
 
 	@NotEmpty(message = "表达式类型必填")
@@ -27,8 +27,8 @@ public class RuleCaclExpVo {
 
 	@JsonProperty("isLast")
 	private boolean isLast;
-	
+
 	@Builder.Default
-	private List<RuleCaclExpVo> children = new ArrayList<>();
-	
+	private List<RuleCalcExpVo> children = new ArrayList<>();
+
 }

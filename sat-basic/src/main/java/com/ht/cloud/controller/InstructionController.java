@@ -563,7 +563,7 @@ public class InstructionController {
             }
 
             Map<String, BInstructionGroup> insGroupMap =
-                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
+                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
                             .list().stream().collect(Collectors.toMap(BInstructionGroup::showCode, e -> e));
 
             Map<String, Long> insCodeMap =
