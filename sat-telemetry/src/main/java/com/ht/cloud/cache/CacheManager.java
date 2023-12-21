@@ -1044,7 +1044,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static boolean containsParamErrorMessage(String message, String data) {
         String cacheData = paramErrorMessageCache.getIfPresent(message);
-        if (StrUtil.isNotBlank(cacheData)) {
+        if (StrUtil.isBlank(cacheData)) {
             return false;
         }
         return StrUtil.equals(message, data);
@@ -1053,7 +1053,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public static void clearParamErrorMessage() {
         paramErrorMessageCache.invalidateAll();
     }
-
 
     public static Integer getFormulaValidCount(Long ruleId) {
         AtomicInteger count = paramFormulaValidCountCache.getIfPresent(ruleId);

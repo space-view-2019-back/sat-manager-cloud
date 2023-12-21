@@ -155,22 +155,22 @@ public class BParamRule implements Serializable {
         String formula = null;
         switch (ruleTypeEnum) {
             case THRESHOLD -> {
-                formula = String.format("(%s(%s,%s))", ParamJudgeTypeEnum.BETWEEN.getCode(), paramId, ruleDesc);
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.BETWEEN.getCode(), paramId, ruleDesc);
             }
             case DESC_NORMAL -> {
-                formula = String.format("(%s(%s,%s))", ParamJudgeTypeEnum.IN.getCode(), paramId, ruleDesc);
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.IN.getCode(), paramId, ruleDesc);
             }
             case DESC_ERROR -> {
-                formula = String.format("(%s(%s,%s))", ParamJudgeTypeEnum.NOT_IN.getCode(), paramId, ruleDesc);
+                formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.NOT_IN.getCode(), paramId, ruleDesc);
             }
             case NO_CHANGE_OVER_TIME -> {
-                formula = String.format("(%s(%s))", ParamJudgeTypeEnum.REMAIN.getCode(), paramId);
+                formula = String.format("%s(%s)", ParamJudgeTypeEnum.REMAIN.getCode(), paramId);
             }
             case INCREASE_WITH_TIME -> {
-                formula = String.format("(%s(%s))", ParamJudgeTypeEnum.DECR.getCode(), paramId);
+                formula = String.format("%s(%s)", ParamJudgeTypeEnum.INCR.getCode(), paramId);
             }
             case RANGE_CHANGE -> {
-                formula = String.format("(%s(%s,true,%s))", ParamJudgeTypeEnum.RANGE_CHANGE.getCode(), paramId, Integer.valueOf(ruleDesc.split(",")[1]) / 2);
+                formula = String.format("%s(%s,true,%s)", ParamJudgeTypeEnum.RANGE_CHANGE.getCode(), paramId, Integer.valueOf(ruleDesc.split(",")[1]) / 2);
             }
         }
         rule.setFormula(formula);

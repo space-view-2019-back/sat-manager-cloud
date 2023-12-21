@@ -9,7 +9,10 @@ import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.unit.QuerySatelliteUnitBo;
 import com.ht.cloud.model.bo.unit.SaveSatelliteUnitBo;
 import com.ht.cloud.model.bo.unit.ValidSatelliteUnitBo;
-import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BSatelliteUnit;
+import com.ht.cloud.model.entity.DEnumerate;
+import com.ht.cloud.model.vo.QueryWatchVo;
 import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.model.vo.unit.SatelliteUnitConfigVo;
 import com.ht.cloud.model.vo.unit.SatelliteUnitQueryVo;
@@ -214,6 +217,9 @@ public class SatelliteUnitController {
             satelliteUnitBo.setProviderName(groupInfo[1]);
             satelliteUnitBo.setUnitGroup(null);
         }
+        if (StrUtil.isNotBlank(satelliteUnitBo.getSatelliteId())) {
+            satelliteUnitBo.setSatelliteId(String.format(SystemGlobalConstant.SQL_LIKE_ONE, satelliteUnitBo.getSatelliteId()));
+        }
         return CommonResponse.success(satelliteUnitService.listPage(satelliteUnitBo));
     }
 
@@ -221,16 +227,12 @@ public class SatelliteUnitController {
     @Operation(summary = "查询部件授权信息")
     @SaCheckPermission(value = "satelliteUnit:display")
     @PostMapping(value = "/assignRuleList")
-    public CommonResponse<Map<String, List<BWatchRule>>> assignRuleList(@RequestParam Long unitId) {
-
+    public CommonResponse<Map<String, List<QueryWatchVo>>> assignRuleList(@RequestParam Long unitId) {
         Map<Long, String> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
-        Map<Long, String> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
-        Map<String, List<BWatchRule>> watchRuleMap = new HashMap<>();
-        List<BWatchRule> watchRules = watchRuleService.assignRuleList(unitId);
-        watchRules.stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId)).forEach((satId, ruleList) -> {
-            ruleList.forEach(item -> item.setCommitUser(userMap.get(item.getCommitUserId())));
+        Map<String, List<QueryWatchVo>> watchRuleMap = new HashMap<>();
+        List<QueryWatchVo> watchRules = watchRuleService.assignRuleList(unitId);
+        watchRules.stream().collect(Collectors.groupingBy(QueryWatchVo::getSatelliteId)).forEach((satId, ruleList) -> {
             watchRuleMap.put(satelliteMap.get(satId), ruleList);
-
         });
         return CommonResponse.success(watchRuleMap);
     }

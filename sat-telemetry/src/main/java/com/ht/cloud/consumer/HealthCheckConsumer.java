@@ -249,10 +249,7 @@ public class HealthCheckConsumer {
                                 RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, paramData.getParamId(), satellite, null);
                                 userMessageList.add(userMessage);
                                 DingHandleConfigDTO dingHandleConfigDTO = handleWatchRule.getHandleConfig().getDingHandleConfig();
-                                if (dingHandleConfigDTO.isOpen()) {
-                                    userMessage.setPushDingList(dingHandleConfigDTO.getPersonList());
-                                    log.error("{} ==========>>>>>>> {}", paramData.getParaCode(), errorMsg);
-                                }
+                                userMessage.setDingHandleConfig(dingHandleConfigDTO);
                                 CacheManager.putParamErrorMessage(messageKey, checkRawData);
                             }
                         });
@@ -391,10 +388,13 @@ public class HealthCheckConsumer {
 
         for (RUserMessage currMsg : userMessageListToSave) {
             String message = currMsg.getMessage();
-            if (CollectionUtil.isNotEmpty(currMsg.getPushDingList())) {
+
+            if (currMsg.getDingHandleConfig().isOpen()) {
                 /* 生成钉钉消息对象 */
-                DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message
-                        , currMsg.getPushDingList().stream().map(item -> mobileMap.get(item)).collect(Collectors.toList()));
+                List<Long> personList = currMsg.getDingHandleConfig().getPersonList();
+                DingTalkMessage dingMsg = transToDingTalkMessage(currMsg.getSatellite(), message,
+                        CollectionUtil.isEmpty(personList) ? new ArrayList<>() :
+                                personList.stream().map(item -> mobileMap.get(item)).collect(Collectors.toList()));
                 dingMessageList.add(dingMsg);
             }
             /* 查询参数订阅者,如果参数有用户订阅,通过webSocket将信息推送给用户 */

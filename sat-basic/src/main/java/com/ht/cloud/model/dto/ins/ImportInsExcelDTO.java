@@ -57,8 +57,8 @@ public class ImportInsExcelDTO {
     @ApiField("启用状态")
     private String enable;
 
-    @ApiField("校验人")
-    @NotBlank(message = "校验人不能为空")
+    @ApiField("校对人")
+    @NotBlank(message = "校对人不能为空")
     private String verifyUser;
 
     private String applyUser;

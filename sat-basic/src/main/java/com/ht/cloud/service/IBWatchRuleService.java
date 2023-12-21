@@ -1,5 +1,6 @@
 package com.ht.cloud.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.dto.rule.OperateRuleDTO;
@@ -31,7 +32,7 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
 
     CommonResponse<?> saveOrUpdateConfig(List<SaveWatchRuleConfigDTO> configDTOList, Long insertUserId);
 
-    List<QueryWatchVo> queryList(@Param("query") QueryJudeRuleDTO dto);
+    Page<QueryWatchVo> queryList(@Param("query") QueryJudeRuleDTO dto);
 
     CommonResponse<?> removeEty(List<Long> removeIds);
 
@@ -45,5 +46,5 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
 
     Long unHandleCount(String loginId);
 
-    List<BWatchRule> assignRuleList(Long unitId);
+    List<QueryWatchVo> assignRuleList(Long unitId);
 }

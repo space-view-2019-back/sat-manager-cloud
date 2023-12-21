@@ -1,6 +1,7 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.dto.rule.OperateRuleDTO;
 import com.ht.cloud.model.dto.rule.QueryJudeRuleDTO;
 import com.ht.cloud.model.entity.BWatchApplyCache;
@@ -19,7 +20,7 @@ import java.util.List;
  */
 public interface BWatchRuleMapper extends BaseMapper<BWatchRule> {
 
-    List<BWatchRule> queryList(@Param("query") QueryJudeRuleDTO dto);
+    Page<BWatchRule> queryList(@Param("query") QueryJudeRuleDTO dto);
 
     List<BWatchApplyCache> getOperateList(OperateRuleDTO dataDto);
 

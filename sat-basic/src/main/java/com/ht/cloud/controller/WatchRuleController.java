@@ -24,7 +24,7 @@ import com.ht.cloud.service.IBErrorService;
 import com.ht.cloud.service.IBWatchApplyCacheService;
 import com.ht.cloud.service.IBWatchRuleService;
 import com.ht.cloud.service.ISWatchRuleLogService;
-import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.JacksonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -58,7 +58,7 @@ public class WatchRuleController {
     private ISWatchRuleLogService watchRuleLogService;
 
     @Autowired
-    private SatTelemetryFeignService satTelemetryFeignService;
+    private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
     @SaCheckPermission(value = {"faultManagement:display", "healthMonitor:display"})
     @GetMapping(value = "/ruleTypeList")
@@ -214,9 +214,9 @@ public class WatchRuleController {
         }
         if (CollectionUtil.isNotEmpty(ruleId)) {
             try {
-                satTelemetryFeignService.resetCache(new ResetWatchRule(ruleId));
+                satTelemetryConsumerFeignService.resetCache(new ResetWatchRule(ruleId));
             } catch (Exception e) {
-                log.error("satTelemetryFeign 调用失败", e);
+                log.error("satTelemetryConsumer 调用失败", e);
             }
         }
     }
@@ -270,7 +270,7 @@ public class WatchRuleController {
     @SaCheckPermission(value = "faultManagement:display")
     public CommonResponse<?> changeStatus(@RequestBody UpdateInsUseStatusDTO useStatusDTO) {
         OperateType operateType = useStatusDTO.isEnable() ? OperateType.ENABLE : OperateType.DISABLE;
-        BWatchApplyCache data = watchApplyCacheService.getEditData(useStatusDTO.getVersionId());
+        BWatchApplyCache data = watchApplyCacheService.getEditData(useStatusDTO.getDataId());
         if (ObjectUtil.isNull(data)) {
             return CommonResponse.error("不可修改状态，请检查");
         }

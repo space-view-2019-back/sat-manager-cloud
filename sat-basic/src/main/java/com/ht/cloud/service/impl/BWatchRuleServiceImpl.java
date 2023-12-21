@@ -3,6 +3,7 @@ package com.ht.cloud.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BWatchRuleMapper;
 import com.ht.cloud.model.bo.CommonResponse;
@@ -55,6 +56,9 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
     @Autowired
     private IBSatelliteUnitService satelliteUnitService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
 
     private static char LEFT_PAR = '(', RIGHT_PAR = ')';
 
@@ -196,6 +200,11 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     ety.setVersionId(dbRule.getVersionId());
                 }
                 ety.setUnitInfo(satelliteUnitService.getById(ety.getUnitId()).getDevice());
+
+                BSatellite satellite = satelliteService.getById(dbRule.getSatelliteId());
+                if (ObjectUtil.isNull(satellite) || !satellite.getStatus()) {
+                    return CommonResponse.error(" 卫星不可用，请检查");
+                }
             }
             if (WatchTargetEnum.DIRECT_INS_COM.equals(ety.getTarget())
                     || WatchTargetEnum.INDIRECT_INS_COM.equals(ety.getTarget())
@@ -286,8 +295,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public List<QueryWatchVo> queryList(QueryJudeRuleDTO dto) {
-        return queryListGroup(watchRuleMapper.queryList(dto));
+    public Page<QueryWatchVo> queryList(QueryJudeRuleDTO dto) {
+        Page<BWatchRule> page = watchRuleMapper.queryList(dto);
+        if (CollectionUtil.isNotEmpty(page.getRecords())) {
+            Page<QueryWatchVo> retPage = new Page(page.getCurrent(), page.getSize(), page.getTotal());
+            retPage.setRecords(queryListGroup(page.getRecords()));
+            return retPage;
+        }
+        return new Page<>();
     }
 
     public List<QueryWatchVo> queryListGroup(List<BWatchRule> queryList) {
@@ -331,6 +346,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .disable(firstRule.isDisable())
                     .desc(firstRule.getRuleDesc())
                     .unitId(firstRule.getUnitId())
+                    .satelliteId(firstRule.getSatelliteId())
                     .updateUser(userMap.getOrDefault(watchApplyCache.getCommitUserId(), "无"))
                     .build();
             addVo.setApplyCache(watchApplyCache);
@@ -477,8 +493,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public List<BWatchRule> assignRuleList(Long unitId) {
-        return watchRuleMapper.assignRuleList(unitId);
+    public List<QueryWatchVo> assignRuleList(Long unitId) {
+        return queryListGroup(watchRuleMapper.assignRuleList(unitId));
     }
 
     @Override

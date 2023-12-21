@@ -712,7 +712,7 @@ public class UserController {
         List<SelectVO> ret = new ArrayList<>();
         List<String> srcList = userService.getUserSourceList();
         if (CollectionUtil.isNotEmpty(srcList)) {
-            srcList.forEach(item -> {
+            srcList.stream().filter(item -> StrUtil.isNotBlank(item)).forEach(item -> {
                 ret.add(new SelectVO(item, item));
             });
         }

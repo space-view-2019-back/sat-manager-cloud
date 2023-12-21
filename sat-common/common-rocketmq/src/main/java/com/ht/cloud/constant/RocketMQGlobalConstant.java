@@ -29,15 +29,9 @@ public class RocketMQGlobalConstant {
      * 常规遥测帧数据推送渠道号
      * 推送内容： 遥测帧数据
      */
-    public static final String TOPIC_TELEMETRY_FRAME_DATA_MSG = "topic_telemetry_frame_data_msg";
-    public static final String CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP = "consumer_telemetry_frame_data_msg_group";
+    public static final String TOPIC_TELEMETRY_FRAME_DATA_MSG = "topic_telemetry_frame_data_msg_";
+    public static final String CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP = "consumer_telemetry_frame_data_msg_group_";
 
-    /**
-     * 微厘遥测帧数据推送渠道号
-     * 推送内容： 遥测帧数据
-     */
-    public static final String TOPIC_ALNES_TELEMETRY_FRAME_DATA_MSG = "topic_alnes_telemetry_frame_data_msg";
-    public static final String CONSUMER_ALNES_TELEMETRY_FRAME_DATA_MSG_GROUP = "consumer_alnes_telemetry_frame_data_msg_group";
 
     /**
      * tcp数据推送渠道号

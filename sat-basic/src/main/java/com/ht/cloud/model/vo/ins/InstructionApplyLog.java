@@ -67,6 +67,10 @@ public class InstructionApplyLog {
 
     private List<InstructionApplyInfoDTO> verifyList;
 
+    private String satelliteName;
+
+    private String groupInfo;
+
     /**
      * 创建时间
      */

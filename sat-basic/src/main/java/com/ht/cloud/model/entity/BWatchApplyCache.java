@@ -22,6 +22,7 @@ import lombok.Setter;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -111,10 +112,10 @@ public class BWatchApplyCache implements Serializable {
 
     /*========================虚拟字段=======================*/
     @TableField(exist = false)
-    private List<InstructionApplyInfoDTO> verifyList;
+    private List<InstructionApplyInfoDTO> verifyList = new ArrayList<>();
 
     @TableField(exist = false)
-    private List<InstructionApplyInfoDTO> applyList;
+    private List<InstructionApplyInfoDTO> applyList = new ArrayList<>();
 
     public SWatchRuleLog newLog(LocalDateTime now, Long curUserId) {
         SWatchRuleLog addLog = new SWatchRuleLog();
