@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -12,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -50,6 +52,11 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
 
     @Override
     public IPage<BTle> listPaging(Page<BTle> page, QueryBtleConditionVO query) {
-        return tleMapper.listPaging(page, query);
+        BTle tle = tleMapper.queryTle(query);
+        if(ObjectUtil.isNotNull(tle)){
+            page.setRecords(Arrays.asList(tle));
+            page.setSize(1);
+        }
+        return page;
     }
 }

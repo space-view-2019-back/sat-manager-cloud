@@ -22,5 +22,5 @@ public interface BTleMapper extends BaseMapper<BTle> {
     List<BTle> getByTime(Long satelliteId, LocalDateTime time, Integer count);
 
 
-    IPage<BTle> listPaging(Page<BTle> page, @Param("query") QueryBtleConditionVO query);
+    BTle queryTle(@Param("query") QueryBtleConditionVO query);
 }

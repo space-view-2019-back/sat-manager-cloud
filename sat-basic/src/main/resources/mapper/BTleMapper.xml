@@ -8,7 +8,7 @@
         ORDER BY abs(EXTRACT(epoch FROM age(#{time}, tle_time))) limit #{count};
     </select>
 
-    <select id="listPaging" resultType="com.ht.cloud.model.entity.BTle">
+    <select id="queryTle" resultType="com.ht.cloud.model.entity.BTle">
         SELECT *
         FROM b_tle
         <where>
