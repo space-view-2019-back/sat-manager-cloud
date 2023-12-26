@@ -11,23 +11,23 @@
     <select id="listPaging" resultType="com.ht.cloud.model.entity.BTle">
         SELECT *
         FROM b_tle
-        WHERE
-        id IN ( SELECT MAX ( id ) FROM b_tle GROUP BY tle_time)
-        <if test="query.satelliteId != null">
-            AND satellite_id = #{query.satelliteId}
-        </if>
-        <if test="query.tleTimeStart!=null">
-            AND tle_time <![CDATA[>= ]]> #{query.tleTimeStart}
-        </if>
-        <if test="query.tleTimeEnd != null">
-            AND tle_time <![CDATA[<= ]]> #{query.tleTimeEnd}
-        </if>
-        <if test="query.insertTimeStart != null">
-            AND insert_time <![CDATA[>= ]]> #{query.insertTimeStart}
-        </if>
-        <if test="query.insertTimeEnd != null">
-            AND insert_time <![CDATA[<= ]]> #{query.insertTimeEnd}
-        </if>
-        ORDER BY tle_time DESC
+        <where>
+            <if test="query.satelliteId != null">
+                AND satellite_id = #{query.satelliteId}
+            </if>
+            <if test="query.tleTimeStart!=null">
+                AND tle_time <![CDATA[>= ]]> #{query.tleTimeStart}
+            </if>
+            <if test="query.tleTimeEnd != null">
+                AND tle_time <![CDATA[<= ]]> #{query.tleTimeEnd}
+            </if>
+            <if test="query.insertTimeStart != null">
+                AND insert_time <![CDATA[>= ]]> #{query.insertTimeStart}
+            </if>
+            <if test="query.insertTimeEnd != null">
+                AND insert_time <![CDATA[<= ]]> #{query.insertTimeEnd}
+            </if>
+        </where>
+        ORDER BY tle_time DESC limit 1
     </select>
 </mapper>
