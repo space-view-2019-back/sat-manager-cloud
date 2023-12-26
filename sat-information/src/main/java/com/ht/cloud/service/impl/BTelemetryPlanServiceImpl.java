@@ -11,6 +11,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dao.mapper.BTelemetryPlanMapper;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -251,7 +252,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
 
     @Override
     public void receiveEnd(TelemetryReceiveBO receiveInfo, BStation receiveStation) {
-        LocalDateTime endTime = LocalDateTime.now().minusMinutes(10);
+        LocalDateTime endTime = LocalDateTime.now().minusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
         BSatellite satellite = receiveInfo.getSatellite();
         BTelemetryPlan currentPlan = receiveInfo.getCurrentPlan();
         BProvider provider = receiveInfo.getProvider();
