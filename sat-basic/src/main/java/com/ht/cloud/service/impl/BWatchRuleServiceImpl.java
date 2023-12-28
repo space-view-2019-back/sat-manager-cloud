@@ -348,6 +348,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .desc(firstRule.getRuleDesc())
                     .unitId(firstRule.getUnitId())
                     .formulaResult(firstRule.getFormulaResult())
+                    .versionId(firstRule.getVersionId())
                     .satelliteId(firstRule.getSatelliteId())
                     .updateUser(userMap.getOrDefault(watchApplyCache.getCommitUserId(), "无"))
                     .build();
@@ -376,6 +377,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 //                addVo.setWatchMap(groupMap.get(key).stream().collect(Collectors.toMap(e -> e.getType().getType(), e -> e)));
 //            }
         });
+        Collections.sort(retList, Comparator.comparing(QueryWatchVo::getVersionId));
         return retList;
     }
 
