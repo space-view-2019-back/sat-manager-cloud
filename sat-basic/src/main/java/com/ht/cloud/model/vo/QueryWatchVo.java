@@ -68,6 +68,11 @@ public class QueryWatchVo {
     private String titleInfo;
 
     /**
+     * 版本号
+     */
+    private Long versionId;
+
+    /**
      * 更新时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
