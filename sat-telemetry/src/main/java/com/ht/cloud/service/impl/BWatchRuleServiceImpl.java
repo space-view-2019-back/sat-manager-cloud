@@ -132,11 +132,11 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                             log.error("暂不支持 {} ", rule.getType().getDesc());
                         }
                     }
-                    CacheManager.clearFormulaValidCount(SystemGlobalConstant.SYS_USER_ID, rule.getId());
+                    CacheManager.clearFormulaValidCount(userId, rule.getId());
                 }
             } else {
                 //不连续直接重置
-                CacheManager.clearFormulaValidCount(SystemGlobalConstant.SYS_USER_ID, rule.getId());
+                CacheManager.clearFormulaValidCount(userId, rule.getId());
             }
         });
         return result;
