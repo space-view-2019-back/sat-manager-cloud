@@ -4,9 +4,11 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.googlecode.aviator.AviatorEvaluator;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.dao.mapper.BWatchRuleMapper;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
+import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BWatchRule;
@@ -43,21 +45,22 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
     @Override
     public void initParamWatchRule() {
-        initParamWatchRule(null);
+        clearParamWatchRule(SystemGlobalConstant.SYS_USER_ID);
+        initParamWatchRule(SystemGlobalConstant.SYS_USER_ID, null);
     }
 
     @Override
-    public void clearParamWatchRule() {
-        CacheManager.clearWatchFormula();
-        CacheManager.clearParamFormula();
-        CacheManager.clearPreParamDataCache();
-        CacheManager.clearCurrentParamData();
-        CacheManager.clearParamErrorMessage();
-        CacheManager.clearFormulaValidCount();
+    public void clearParamWatchRule(Long userId) {
+        CacheManager.clearWatchFormula(userId);
+        CacheManager.clearParamFormula(userId);
+        CacheManager.clearPreParamDataCache(userId);
+        CacheManager.clearCurrentParamData(userId);
+        CacheManager.clearParamErrorMessage(userId);
+        CacheManager.clearFormulaValidCount(userId);
     }
 
     @Override
-    public void initParamWatchRule(List<Long> dataIdList) {
+    public void initParamWatchRule(Long userId, List<Long> dataIdList) {
         Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery()
                 .eq(BSatellite::getStatus, Boolean.TRUE).list()
                 .stream().collect(Collectors.toMap(BSatellite::getId, sat -> sat));
@@ -72,11 +75,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 handleWatchRule.setJoinParamIdList(paramIdList);
                 //与参数进行绑定
                 paramIdList.forEach(paramId -> {
-                    CacheManager.putParamFormula(paramId, handleWatchRule);
-                    handleWatchRule.setCodeFormula(handleWatchRule.getCodeFormula().replaceAll(paramId.toString(), CacheManager.getBParam(paramId).getParaCode()));
+                    CacheManager.putParamFormula(userId, paramId, handleWatchRule);
+                    handleWatchRule.setCodeFormula(watchRule.getChineseFormula());
+                    BParam param = CacheManager.getBParam(paramId);
+                    String tarParam = String.format("%s", param.getId());
+                    handleWatchRule.setFormula(handleWatchRule.getFormula().replaceAll(tarParam, tarParam + "," + userId));
                 });
                 /*表达式缓存，用于刷新缓存*/
-                CacheManager.putWatchFormula(watchRule.getId(), watchRule.getFormula());
+                CacheManager.putWatchFormula(userId, watchRule.getId(), handleWatchRule.getFormula());
             });
             log.info("加载{}参数规则 {} 个", satellite.getCnName(), watchRuleList.size());
         });
@@ -86,38 +92,38 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     public void resetCache(ResetWatchRule resetWatchRule) {
         //清除旧的关联关系
         resetWatchRule.getRuleIds().forEach(ruleId -> {
-            String oldFormula = CacheManager.getWatchFormula(ruleId);
+            String oldFormula = CacheManager.getWatchFormula(SystemGlobalConstant.SYS_USER_ID, ruleId);
             if (StrUtil.isNotBlank(oldFormula)) {
                 List<Long> paramIdList = RegexUtil.getSnowflakeIds(oldFormula).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
                 paramIdList.forEach(paramId -> {
-                    CacheManager.removeParamFormula(paramId, oldFormula);
+                    CacheManager.removeParamFormula(SystemGlobalConstant.SYS_USER_ID, paramId, oldFormula);
                 });
             }
         });
         //增加新增的规则
-        initParamWatchRule(resetWatchRule.getRuleIds());
+        initParamWatchRule(SystemGlobalConstant.SYS_USER_ID, resetWatchRule.getRuleIds());
     }
 
     @Override
-    public ParamHealthCheckResult healthCheck(Long satelliteId, BParamData paramData) {
-        List<HandleWatchRule> watchRuleList = CacheManager.getParamFormula(paramData.getParamId());
+    public ParamHealthCheckResult healthCheck(Long userId, BParamData paramData) {
+        List<HandleWatchRule> watchRuleList = CacheManager.getParamFormula(userId, paramData.getParamId());
         if (CollectionUtil.isEmpty(watchRuleList)) {
             return ParamHealthCheckResult.empty();
         }
         ParamHealthCheckResult result = new ParamHealthCheckResult(paramData.getParamId());
         watchRuleList.forEach(rule -> {
             Object executeObj = AviatorEvaluator.execute(rule.getFormula());
-            log.info("【{}】预期执行结果 {} ,当前结果 {} ", rule.getRuleTitle(), rule.getFormulaResult(), executeObj);
+//            log.info("【{}】预期执行结果 {} ,当前结果 {} ", rule.getRuleTitle(), rule.getFormulaResult(), executeObj);
             boolean executeResult = false;
             if (executeObj instanceof Boolean) {
                 executeResult = (executeObj).equals(rule.getFormulaResult());
             }
             //与预期一致，触发配置信息
             if (executeResult) {
-                Integer validCount = CacheManager.getFormulaValidCount(rule.getId());
-                log.info("【{}】预期判读次数 {} ,当前判读次数 {} ", rule.getRuleTitle(), rule.getValidCount(), validCount);
+                Integer validCount = CacheManager.getFormulaValidCount(userId, rule.getId());
+//                log.info("【{}】预期判读次数 {} ,当前判读次数 {} ", rule.getRuleTitle(), rule.getValidCount(), validCount);
                 if (validCount.equals(rule.getValidCount())) {
-                    log.error("=====错误触发===== ");
+//                    log.error("=====错误触发===== ");
                     switch (rule.getType()) {
                         case TELEMETRY_PARAM -> {
                             result.addCheckDetail(rule);
@@ -126,10 +132,11 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                             log.error("暂不支持 {} ", rule.getType().getDesc());
                         }
                     }
-                    CacheManager.clearFormulaValidCount(rule.getId());
+                    CacheManager.clearFormulaValidCount(SystemGlobalConstant.SYS_USER_ID, rule.getId());
                 }
             } else {
-                CacheManager.clearFormulaValidCount(rule.getId());
+                //不连续直接重置
+                CacheManager.clearFormulaValidCount(SystemGlobalConstant.SYS_USER_ID, rule.getId());
             }
         });
         return result;

@@ -77,4 +77,6 @@ public class QueryWatchVo {
      * 卫星id
      */
     private Long satelliteId;
+
+    private Boolean formulaResult;
 }

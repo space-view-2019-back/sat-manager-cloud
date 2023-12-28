@@ -68,6 +68,12 @@ public class BatchWatchParamAnalyze {
         Map<Long, Set<Long>> satRuleIdMap = new HashMap<>();
         Map<Long, Set<Long>> satPlanIdMap = new HashMap<>();
 
+        /**
+         *  key-    规则ID
+         *  value - 时间+ 圈次统计
+         */
+        Map<Long, Map<String, Set<Long>>> planRuleMap = new HashMap<>();
+
         /* 确定需要查询的圈次及需要判断的规则ID */
         boolean isQueryDetail = queryWatchParamTotal.isQueryDetail();
         queryWatchTimeList.stream().forEach(watchTime -> {
@@ -88,11 +94,28 @@ public class BatchWatchParamAnalyze {
                         satRuleIdMap.put(satId, cacheRuleIds);
                     }
                     cacheRuleIds.add(queryWatchParam.getRuleId());
+
+                    if (!isQueryDetail) {
+                        Map<String, Set<Long>> planTimeMap = planRuleMap.get(queryWatchParam.getRuleId());
+                        if (CollectionUtil.isEmpty(planTimeMap)) {
+                            planTimeMap = new HashMap<>();
+                            planRuleMap.put(queryWatchParam.getRuleId(), planTimeMap);
+                        }
+                        String groupTime = LocalDateTimeUtil.formatNormal(watchTime.getStartTime());
+                        Set<Long> timePlanSet = planTimeMap.get(groupTime);
+                        if (CollectionUtil.isEmpty(timePlanSet)) {
+                            timePlanSet = new HashSet<>();
+                            planTimeMap.put(groupTime, timePlanSet);
+                        }
+                    }
                 });
             });
         });
         //开始按星查询
         IBWatchRuleService watchRuleService = SpringUtil.getBean(IBWatchRuleService.class);
+        /* 检索钱要清空缓存信息 */
+        watchRuleService.clearParamWatchRule(queryWatchParamTotal.getUserId());
+
         TelemetryParseConfig telemetryParseConfig = TelemetryParseConfig.builder()
                 .skipDelayedPackage(Boolean.TRUE)
                 .parseParam(Boolean.TRUE)
@@ -103,11 +126,7 @@ public class BatchWatchParamAnalyze {
                 .canFlag(Boolean.FALSE)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
-        /**
-         *  key-    规则ID
-         *  value - 时间+ 圈次统计
-         */
-        Map<Long, Map<String, Set<Long>>> planRuleMap = new HashMap<>();
+
         /**
          *  key-    圈次ID
          *  value - 参数数据 【时间】【参数值】【错误标记】
@@ -119,10 +138,10 @@ public class BatchWatchParamAnalyze {
         satRuleIdMap.forEach((satelliteId, ruleIds) -> {
 
             BSatellite satellite = CacheManager.getSatellite(satelliteId);
-            /* 检索钱要清空缓存信息 */
-            watchRuleService.clearParamWatchRule();
-            watchRuleService.initParamWatchRule(ruleIds.stream().toList());
+
+            watchRuleService.initParamWatchRule(queryWatchParamTotal.getUserId(), ruleIds.stream().toList());
             log.info("开始检索 {}，规则数{} ", satellite.getCnName(), ruleIds);
+            //查询详情用
             BWatchRule watchRule = watchRuleService.getById(ruleIds.stream().toList().get(0));
             // 查询历史数据
             List<BFrameData> frameDataList = SpringUtil.getBean(ITDBFrameDataService.class)
@@ -133,7 +152,6 @@ public class BatchWatchParamAnalyze {
                 return;
             }
             TelemetryFrameDataMessage telemetryFrameDataMessage = new TelemetryFrameDataMessage(satelliteId, telemetryParseConfig);
-
             frameDataList.forEach(frameData -> {
                 telemetryParseConfig.setTelemetryPlanId(frameData.getTaskId());
                 telemetryParseConfig.setFrameInsertTime(frameData.getInsertTime());
@@ -167,29 +185,19 @@ public class BatchWatchParamAnalyze {
                     List<BPackageData> packageDataList = frameUnpackResult.getPackageDataList();
                     CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
                     /* 缓存新进值 */
-                    packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(packageData.getParamDataList()));
+                    packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(queryWatchParamTotal.getUserId(), packageData.getParamDataList()));
                     /* 统一判读 */
                     packageDataList.forEach(packageData ->
                             CachedThreadPoolSingleton.getInstance().execute(() -> {
                                 try {
                                     /* 参数判读 */
                                     packageData.getParamDataList().forEach(paramData -> {
-                                        ParamHealthCheckResult healthCheckResult = watchRuleService.healthCheck(satelliteId, paramData);
+                                        ParamHealthCheckResult healthCheckResult = watchRuleService.healthCheck(queryWatchParamTotal.getUserId(), paramData);
                                         if (healthCheckResult.hasError()) {
                                             planParamData.error();
                                             if (!isQueryDetail) {
                                                 healthCheckResult.getErrorRuleList().forEach(handleWatchRule -> {
-                                                    Map<String, Set<Long>> planTimeMap = planRuleMap.get(handleWatchRule.getId());
-                                                    if (CollectionUtil.isEmpty(planTimeMap)) {
-                                                        planTimeMap = new HashMap<>();
-                                                        planRuleMap.put(handleWatchRule.getId(), planTimeMap);
-                                                        planTimeMap.put(groupTime, new HashSet<>());
-                                                    }
-                                                    Set<Long> timePlanSet = planTimeMap.get(groupTime);
-                                                    if (CollectionUtil.isEmpty(timePlanSet)) {
-                                                        timePlanSet = new HashSet<>();
-                                                        planTimeMap.put(groupTime, timePlanSet);
-                                                    }
+                                                    Set<Long> timePlanSet = planRuleMap.get(handleWatchRule.getId()).get(groupTime);
                                                     timePlanSet.add(frameData.getTaskId());
                                                     errorPLanIdSet.get(frameData.getTaskId()).add(handleWatchRule.getId());
                                                 });
@@ -215,6 +223,8 @@ public class BatchWatchParamAnalyze {
                 }
             });
         });
+        /* 清空缓存信息,防止内存占用 */
+        watchRuleService.clearParamWatchRule(queryWatchParamTotal.getUserId());
         return new ShowWatchRuleTotal(planRuleMap, planParamDataMap);
     }
 

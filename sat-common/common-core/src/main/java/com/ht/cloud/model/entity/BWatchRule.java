@@ -74,6 +74,10 @@ public class BWatchRule implements Serializable {
      * 判读公式
      */
     private String formula;
+    /**
+     * 判读公式(中文)
+     */
+    private String chineseFormula;
 
     /**
      * 判读通过执行措施

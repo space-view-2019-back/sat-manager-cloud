@@ -171,6 +171,9 @@ public class BParam implements Serializable, Cloneable {
     @TableField(exist = false)
     private String pkgCode;
 
+    @TableField(exist = false)
+    private Integer procType;
+
     /**
      * 对应掩码字节起始位置
      */

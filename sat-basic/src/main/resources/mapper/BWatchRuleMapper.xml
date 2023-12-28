@@ -35,6 +35,10 @@
         <if test="query.type != null">
             and bwr.target = #{query.type}
         </if>
+        <if test="@cn.hutool.core.util.StrUtil@isNotBlank(query.queryInfo)">
+            and ( rule_title like #{query.queryInfo} or type_id in( select bp.id from b_param bp where bp.satellite_id =
+            #{query.satelliteId} and bp.para_name like #{query.queryInfo}) )
+        </if>
         and bwr.target not in(6,7)
         order by version_id desc
     </select>

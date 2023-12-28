@@ -23,6 +23,6 @@ public class QueryJudeRuleDTO extends Page<BWatchRule> {
     private Long satelliteId;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String formula;
+    private String queryInfo;
 
 }

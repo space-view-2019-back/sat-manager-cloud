@@ -21,14 +21,14 @@ public interface IBWatchRuleService extends IService<BWatchRule> {
 
     void initParamWatchRule();
 
-    ParamHealthCheckResult healthCheck(Long satelliteId, BParamData paramData);
+    ParamHealthCheckResult healthCheck(Long userId, BParamData paramData);
 
     /**
      * 清空历史参数规则缓存，及统计信息
      */
-    void clearParamWatchRule();
+    void clearParamWatchRule(Long userId);
 
-    void initParamWatchRule(List<Long> dataIdList);
+    void initParamWatchRule(Long userId, List<Long> dataIdList);
 
     void resetCache(ResetWatchRule resetWatchRule);
 }

@@ -22,9 +22,13 @@ public class QueryWatchParamTotal {
     @NotNull(message = "是否查询详情" + "必填")
     private boolean queryDetail;
 
+    @NotNull(message = "用户ID" + "必填")
+    private Long userId;
 
-    public QueryWatchParamTotal(boolean queryDetail) {
+
+    public QueryWatchParamTotal(boolean queryDetail, Long userId) {
         this.queryDetail = queryDetail;
+        this.userId = userId;
         this.queryWatchTimeList = new ArrayList<>();
     }
 }

@@ -26,6 +26,7 @@ import com.ht.cloud.service.IBWatchRuleService;
 import com.ht.cloud.service.ISWatchRuleLogService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -71,12 +72,12 @@ public class WatchRuleController {
     }
 
     @SaCheckPermission(value = "faultManagement:display")
-    @PostMapping(value = "/translateExp")
-    public CommonResponse<String> translateExp(@Valid @RequestBody TransExpDto expDto) {
+    @PostMapping(value = "/transToChineseExp")
+    public CommonResponse<String> transToChineseExp(@Valid @RequestBody RuleCalcExpVo expDto) {
         try {
-            return CommonResponse.success(watchRuleService.translateExp(expDto.getExp()));
+            return CommonResponse.success(watchRuleService.transToChineseExp(expDto));
         } catch (Exception e) {
-            log.error("JSON解析错误", e);
+            CommonResponse.error("JSON解析错误");
         }
         return CommonResponse.error("JSON解析错误");
     }
@@ -224,6 +225,7 @@ public class WatchRuleController {
     @SaCheckPermission(value = "faultManagement:display")
     @PostMapping(value = "/queryList")
     public CommonResponse<?> queryList(@Valid @RequestBody QueryJudeRuleDTO query) {
+        query.setQueryInfo(StrUtil.queryAllFmt(query.getQueryInfo()));
         return CommonResponse.success(watchRuleService.queryList(query));
     }
 

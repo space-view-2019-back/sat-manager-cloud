@@ -24,7 +24,7 @@ import java.util.List;
  */
 public interface IBWatchRuleService extends IService<BWatchRule> {
 
-    String translateExp(String exp);
+    String transToChineseExp(RuleCalcExpVo expVo);
 
     String transToExp(RuleCalcExpVo expVo);
 

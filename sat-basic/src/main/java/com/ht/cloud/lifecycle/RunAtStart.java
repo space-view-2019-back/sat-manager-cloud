@@ -16,6 +16,7 @@ import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.user.FixResourceCodeDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
+import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.model.vo.hy.ReqWorkPlanVO;
 import com.ht.cloud.model.vo.hy.ResultWorkPlanVO;
@@ -97,8 +98,6 @@ public class RunAtStart implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         this.runQuartzTask();
         initStationProvider();
-        /*对应缓存写入内存*/
-        initReportParamIdMap();
         initParamCodeMap();
         refreshWeather();
 //        fixResourceCode();
@@ -112,12 +111,6 @@ public class RunAtStart implements ApplicationRunner {
             log.info("修复资源代号=》》》{}条", resourceCodeDtoList.size());
         }
     }
-
-    private void initReportParamIdMap() {
-        ServiceUtil.util.setParamDescMap(paramService.lambdaQuery().select(BParam::getId, BParam::getProcDesc).eq(BParam::getProcId, 77).list().stream()
-                .filter(item -> StrUtil.isNotEmpty(item.getProcDesc())).collect(Collectors.toMap(BParam::getId, e -> paramInfoMap(e.getProcDesc()))));
-    }
-
     private Map<Integer, String> paramInfoMap(String proDesc) {
         Map<Integer, String> retMap = new HashMap<>();
         StrUtil.split(proDesc.replaceAll(StrUtil.SPACE, StrUtil.EMPTY), "|").forEach(item -> {
@@ -161,9 +154,13 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void initParamCodeMap() {
-        paramService.lambdaQuery().select(BParam::getId, BParam::getParaCode, BParam::getParaName, BParam::getSatelliteId, BParam::getProcDesc).list().forEach(item -> {
+        paramService.list().forEach(item -> {
             CacheService.putParamCache(item);
+            if (ProcIdTypeEnum.DESCRIPTION.equals(item.getProcId()) && StrUtil.isNotEmpty(item.getProcDesc())) {
+                ServiceUtil.util.getParamDescMap().put(item.getId(), paramInfoMap(item.getProcDesc()));
+            }
         });
+        log.info("==参数初始化完毕== ");
     }
 
     private void initStationProvider() {

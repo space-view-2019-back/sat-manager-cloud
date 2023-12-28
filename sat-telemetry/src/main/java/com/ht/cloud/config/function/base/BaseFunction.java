@@ -9,6 +9,7 @@ import com.ht.cloud.model.bo.ParamVerifyInfo;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.enums.ParamJudgeTypeEnum;
 import com.ht.cloud.utils.ArrayUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Map;
@@ -21,16 +22,17 @@ public abstract class BaseFunction extends AbstractVariadicFunction {
     protected ParamVerifyInfo getVerifyInfo(Map<String, Object> env, AviatorObject... args) {
         ParamVerifyInfo dto = ParamVerifyInfo.builder()
                 .paramId(args[0].numberValue(env).longValue())
+                .userId(args[1].numberValue(env).longValue())
                 .build();
         dto.setParam(CacheManager.getBParam(dto.getParamId()));
-        dto.setParamData(CacheManager.getCurrentParamData(dto.getParamId()));
-        dto.setValueList(Stream.of(ArrayUtil.sub(args, 1, args.length))
+        dto.setParamData(CacheManager.getCurrentParamData(dto.getUserId(), dto.getParamId()));
+        dto.setValueList(Stream.of(ArrayUtil.sub(args, 2, args.length))
                 .map(item -> item.getValue(env)).collect(Collectors.toList()));
         return dto;
     }
 
     protected BParamData getHistoryParamData(ParamVerifyInfo verifyDTO) {
-        BParamData preParamData = CacheManager.getPreParamData(verifyDTO.getParamId());
+        BParamData preParamData = CacheManager.getPreParamData(verifyDTO.getUserId(), verifyDTO.getParamId());
         if (ObjectUtil.isNull(preParamData)) {
             return null;
         }
@@ -55,8 +57,12 @@ public abstract class BaseFunction extends AbstractVariadicFunction {
         ParamVerifyInfo verifyDTO = getVerifyInfo(env, args);
         try {
             return AviatorBoolean.valueOf(verify(verifyDTO));
+        } catch (NullPointerException e) {
+            log.error("{} 未找到参数值 {}", getName(), verifyDTO.getParam().getParaCode());
+            return AviatorBoolean.FALSE;
         } catch (Exception e) {
-            log.error("校验错误 " + getName(), e);
+            CacheManager.getCurrentParamData(verifyDTO.getUserId(), verifyDTO.getParamId());
+            log.error("校验错误 " + getName() + "详情：" + JacksonUtil.toJsonString(verifyDTO), e);
             return AviatorBoolean.FALSE;
         }
     }

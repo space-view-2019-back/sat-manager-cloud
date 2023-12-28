@@ -100,13 +100,12 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public String translateExp(String exp) {
-        StringBuffer sb = new StringBuffer();
-        translateExp(sb, exp);
-        return sb.toString();
+    public String transToChineseExp(RuleCalcExpVo expVo) {
+        StringBuffer buffer = new StringBuffer();
+        transToChineseExp(buffer, expVo);
+        return buffer.substring(1, buffer.length() - 1);
     }
 
-    private static String TIME_DESC_FMT = "，持续判断[%s]次";
 
     private String translateDtlExp(String exp) {
         StringBuilder sb = new StringBuilder();
@@ -129,7 +128,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 valArray[0] = StrUtil.join(",", valArray);
             }
             sb.append(paramVo.getParamCode()).append(StrUtil.EMPTY)
-                    .append(String.format(paramVo.getRuleType().getMessageFormat(), valArray))
+                    .append(String.format(paramVo.getRuleType().getMsgFmt(), valArray))
                     .append(ObjectUtil.isNotEmpty(logic) ? logic.getDesc() : StrUtil.EMPTY);
             lastPost = pos + 2;
         }
@@ -145,7 +144,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     private String transToExp(RuleCalcExpVo expVo, boolean isSave) {
         StringBuffer buffer = new StringBuffer();
         transToExpIng(buffer, expVo, isSave);
-        return buffer.toString();
+        return buffer.substring(1, buffer.length() - 1);
     }
 
     private WatchTargetEnum getTarget(Integer type) {
@@ -174,6 +173,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             ety.setCommitUserId(insertUserId);
             ety.setFormulaResult(configDTO.getFormulaResult());
             ety.setFormula(transToExp(configDTO.getFormulaInfo(), true));
+            ety.setChineseFormula(transToChineseExp(configDTO.getFormulaInfo()));
             ety.setValidCount(configDTO.getValidCount());
             ety.setRuleTitle(configDTO.getRuleTitle());
             ety.setTypeId(configDTO.getTypeId());
@@ -347,6 +347,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     .disable(firstRule.isDisable())
                     .desc(firstRule.getRuleDesc())
                     .unitId(firstRule.getUnitId())
+                    .formulaResult(firstRule.getFormulaResult())
                     .satelliteId(firstRule.getSatelliteId())
                     .updateUser(userMap.getOrDefault(watchApplyCache.getCommitUserId(), "无"))
                     .build();
@@ -686,7 +687,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
      */
     private RuleParamVo analysisParamExp(String exp, Long satelliteId, boolean showVal) {
         String[] expInfos = exp.split("\\(");
-        ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(expInfos[0]);
+        ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(expInfos[0].trim());
         String[] expVals = expInfos[1].replaceAll("\\)", "").split(","), vals = new String[expVals.length - 1];
         String paramCodeInfo = expVals[0];
         try {
@@ -752,6 +753,55 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         }
         if (StrUtil.isNotBlank(expVo.getLogic())) {
             buffer.append(RuleCalcEnum.getEnumByCode(expVo.getLogic()).getCalc());
+        }
+    }
+
+    private static void transToChineseExp(StringBuffer buffer, RuleCalcExpVo expVo) {
+        boolean isBranch = RuleNoteTypeEnum.BRANCH.getCode().equals(expVo.getType());
+        if (isBranch) {
+            buffer.append(LEFT_PAR);
+        }
+        if (CollectionUtil.isNotEmpty(expVo.getChildren())) {
+            expVo.getChildren().forEach(item -> {
+                if (CollectionUtil.isNotEmpty(item.getChildren())) {
+                    transToChineseExp(buffer, item);
+                    return;
+                }
+                RuleParamVo paramVo = item.getForm();
+                ParamJudgeTypeEnum ruleType = paramVo.getRuleType();
+                String valStr = StrUtil.EMPTY;
+                if (CollectionUtil.isNotEmpty(ruleType.getComponents())) {
+                    if (StrUtil.hasBlank(paramVo.getValues())
+                            || paramVo.getValues().length < ruleType.getComponents().size()) {
+                        throw new RuntimeException(String.format("表达式： %s-%s 错误", paramVo.getParamCode(), ruleType.getDesc()));
+                    }
+                    // 避免传入错误数据
+                    valStr = ArrayUtil.join(paramVo.getValues(), StrUtil.COMMA);
+                }
+                switch (ruleType) {
+                    case NOT_IN, IN -> {
+                        valStr = CollectionUtil.join(
+                                Arrays.stream(paramVo.getValues()).map(val ->
+                                        String.format("%s`-%s`", val, ServiceUtil.util.getParamDescMap().get(paramVo.getParamId()).getOrDefault(Integer.valueOf(val), "未知"))
+                                ).collect(Collectors.toList()), StrUtil.COMMA);
+                    }
+                    case RANGE_CHANGE -> {
+                        valStr = Boolean.FALSE.toString().equals(paramVo.getValues()[0]) ? "递增" : "递减";
+                        valStr += (",最大变化值" + paramVo.getValues()[1]);
+                    }
+                }
+                BParam param = CacheService.getParamCache(paramVo.getParamId().toString());
+                buffer.append(ruleType.transMessage(param.getParaCode() + "_" + param.getParaName(), valStr));
+                if (StrUtil.isNotBlank(item.getLogic())) {
+                    buffer.append(RuleCalcEnum.getEnumByCode(item.getLogic()).getDesc());
+                }
+            });
+        }
+        if (isBranch) {
+            buffer.append(RIGHT_PAR);
+        }
+        if (StrUtil.isNotBlank(expVo.getLogic())) {
+            buffer.append(RuleCalcEnum.getEnumByCode(expVo.getLogic()).getDesc());
         }
     }
 }

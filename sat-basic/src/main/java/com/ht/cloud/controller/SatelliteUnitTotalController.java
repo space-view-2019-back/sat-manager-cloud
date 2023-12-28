@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -110,7 +111,7 @@ public class SatelliteUnitTotalController {
         }
 
         List<String> dyaList = new ArrayList<>();
-        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.FALSE);
+        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.FALSE, StpUtil.getLoginIdAsLong());
         Map<Long, List<BWatchRule>> watchRuleGroup = watchRuleList.stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId));
         String timeFmt = query.getCycleType().getTimeFmt();
         List<QueryWatchTime> queryWatchTimeList = query.splitQueryTime();
@@ -173,14 +174,14 @@ public class SatelliteUnitTotalController {
             return CommonResponse.error("规则ID不存在");
         }
 
-        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.TRUE);
+        QueryWatchParamTotal queryWatchParamTotal = new QueryWatchParamTotal(Boolean.TRUE, StpUtil.getLoginIdAsLong());
         QueryWatchTime queryWatchTime = totalDetail.queryEty(watchRule.getSatelliteId());
         queryWatchParamTotal.getQueryWatchTimeList().add(queryWatchTime);
         BSatellite satellite = satelliteService.getById(watchRule.getSatelliteId());
 
         Map<Long, String> stationMap = stationService.lambdaQuery().select(BStation::getId, BStation::getName).list().stream().collect(Collectors.toMap(BStation::getId, BStation::getName));
         Map<Long, String> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname).list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
-        String caretakerUser = userMap.get(satellite.getId());
+        String caretakerUser = userMap.get(satellite.getOperationsManager());
         try {
             CommonResponse<ShowWatchRuleTotal> response = satTelemetryFeignService.analyze(queryWatchParamTotal);
             log.info("微服务返回结果 {} ", response.isStatus());
@@ -197,18 +198,20 @@ public class SatelliteUnitTotalController {
                     for (int timeIdx = 0; timeIdx < planParamDataList.size(); timeIdx++) {
                         PlanParamData planParamData = planParamDataList.get(timeIdx);
                         dataList.add(planParamData.transCurveData());
-                        if (planParamData.getF() == 0) {
+                        if (planParamData.getF() == 0 && rangeDetailVo.getGt() < 0) {
                             rangeDetailVo.setGt(timeIdx);
-                        } else if ((planParamData.getF() == 1 && rangeDetailVo.getGt() > 0)
-                        ) {
-                            rangeDetailVo.setLt(timeIdx);
                             rangeDetailVoList.add(rangeDetailVo);
+                        } else if (planParamData.getF() == 1
+                                && rangeDetailVo.getGt() > 0) {
+                            rangeDetailVo.setLt(timeIdx);
                             rangeDetailVo = new UnitPlanRangeDetailVo();
                         }
                     }
-                    UnitPlanRangeDetailVo lastRangeVo = rangeDetailVoList.get(rangeDetailVoList.size() - 1);
-                    if (lastRangeVo.getGt() > 0) {
-                        lastRangeVo.setLt(planParamDataList.size() - 1);
+                    if (CollectionUtil.isNotEmpty(rangeDetailVoList)) {
+                        UnitPlanRangeDetailVo lastRangeVo = rangeDetailVoList.get(rangeDetailVoList.size() - 1);
+                        if (lastRangeVo.getGt() > -1 && lastRangeVo.getLt() < 0) {
+                            lastRangeVo.setLt(planParamDataList.size() - 1);
+                        }
                     }
                     detailVo.setDataList(dataList);
                     detailVo.setRangeDetailVoList(rangeDetailVoList);

@@ -10,6 +10,7 @@ import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.ParamProcessCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
@@ -204,27 +205,27 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     /**
      * 历史遥测参数值缓存
-     * key-paramId
-     * value-BParamData
+     * key-用户ID
+     * key-paramId value-BParamData
      */
-    private static final Map<Long, BParamData> preParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, BParamData>> preParamDataCache = new ConcurrentHashMap<>();
 
     /**
      * 当前遥测参数值缓存
-     * key-paramId
-     * value-BParamData
+     * key-用户ID
+     * key-paramId value-BParamData
      */
-    private static final Map<Long, BParamData> currentParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, BParamData>> currentParamDataCache = new ConcurrentHashMap<>();
 
     /**
      * 参数表达式缓存
      */
-    private static final Map<Long, List<HandleWatchRule>> watchRuleCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, List<HandleWatchRule>>> watchRuleCache = new ConcurrentHashMap<>();
 
     /**
      * 表达式缓存
      */
-    private static final Map<Long, String> watchRuleIdCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, String>> watchRuleIdCache = new ConcurrentHashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -237,12 +238,12 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 表达式判断次数缓存
      */
-    private static final Cache<Long, AtomicInteger> paramFormulaValidCountCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+    private static final Cache<Long, Map<Long, AtomicInteger>> paramFormulaValidCountCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
     /**
      * 参数报警缓存
      */
-    private static final Cache<String, String> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).build();
+    private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).build();
 
     @Override
     public void run(String... args) {
@@ -975,8 +976,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramId 参数id
      */
-    public static BParamData getPreParamData(long paramId) {
-        return preParamDataCache.get(paramId);
+    public static BParamData getPreParamData(Long userId, long paramId) {
+        return preParamDataCache.get(userId).get(paramId);
     }
 
     /**
@@ -984,16 +985,16 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramDataList 遥测参数
      */
-    public static void cacheCurrentParamData(List<BParamData> paramDataList) {
+    public static void cacheCurrentParamData(Long userId, List<BParamData> paramDataList) {
         paramDataList.forEach(paramData -> {
             Long paramId = paramData.getParamId();
             // 缓存历史值
-            BParamData currentParamData = getCurrentParamData(paramId);
+            BParamData currentParamData = getCurrentParamData(userId, paramId);
             if (currentParamData != null) {
-                preParamDataCache.put(paramId, currentParamData);
+                preParamDataCache.get(userId).put(paramId, currentParamData);
             }
             // 缓存新进值
-            currentParamDataCache.put(paramId, paramData);
+            currentParamDataCache.get(userId).put(paramId, paramData);
         });
     }
 
@@ -1002,86 +1003,96 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramId 参数id
      */
-    public static BParamData getCurrentParamData(long paramId) {
-        return currentParamDataCache.get(paramId);
+    public static BParamData getCurrentParamData(Long userId, long paramId) {
+        return currentParamDataCache.get(userId).get(paramId);
     }
 
-    public static void clearCurrentParamData() {
-        currentParamDataCache.clear();
+    public static void clearCurrentParamData(Long userId) {
+        currentParamDataCache.put(userId, new HashMap<>());
     }
 
-    public static void clearPreParamDataCache() {
-        preParamDataCache.clear();
+    public static void clearPreParamDataCache(Long userId) {
+        preParamDataCache.put(userId, new HashMap<>());
     }
 
-    public static void putParamFormula(Long paramId, HandleWatchRule watchRule) {
-        List<HandleWatchRule> formulaList = watchRuleCache.get(paramId);
+    public static void putParamFormula(Long userId, Long paramId, HandleWatchRule watchRule) {
+        List<HandleWatchRule> formulaList = watchRuleCache.get(userId).get(paramId);
         if (CollectionUtil.isEmpty(formulaList)) {
             formulaList = new ArrayList<>();
-            watchRuleCache.put(paramId, formulaList);
+            watchRuleCache.get(userId).put(paramId, formulaList);
         }
         formulaList.add(watchRule);
     }
 
-    public static void clearParamFormula() {
-        watchRuleCache.clear();
+    public static void clearParamFormula(Long userId) {
+        watchRuleCache.put(userId, new HashMap<>());
     }
 
-    public static void removeParamFormula(Long paramId, String oldFormula) {
-        List<HandleWatchRule> formulaList = watchRuleCache.get(paramId);
+    public static void removeParamFormula(Long userId, Long paramId, String oldFormula) {
+        List<HandleWatchRule> formulaList = watchRuleCache.get(userId).get(paramId);
         if (CollectionUtil.isNotEmpty(formulaList)) {
             formulaList.remove(new HandleWatchRule(oldFormula));
         }
     }
 
-    public static List<HandleWatchRule> getParamFormula(Long paramId) {
-        return watchRuleCache.get(paramId);
+    public static List<HandleWatchRule> getParamFormula(Long userId, Long paramId) {
+        return watchRuleCache.get(userId).get(paramId);
     }
 
-    public static void putParamErrorMessage(String message, String data) {
-        paramErrorMessageCache.put(message, data);
+    public static void putParamErrorMessage(Long userId, String message, String data) {
+        paramErrorMessageCache.getIfPresent(userId).put(message, data);
+        CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, message, data);
     }
 
-    public static boolean containsParamErrorMessage(String message, String data) {
-        String cacheData = paramErrorMessageCache.getIfPresent(message);
-        if (StrUtil.isBlank(cacheData)) {
-            return false;
+    public static boolean containsParamErrorMessage(Long userId, String message, String data) {
+        Map<String, String> userCacheMap = paramErrorMessageCache.getIfPresent(userId);
+        if (CollectionUtil.isEmpty(userCacheMap)) {
+            userCacheMap = new HashMap<>();
+            paramErrorMessageCache.put(userId, userCacheMap);
         }
-        return StrUtil.equals(message, data);
+        String cacheData = userCacheMap.getOrDefault(message, StrUtil.EMPTY);
+        userCacheMap.putIfAbsent(message, data);
+        return StrUtil.equals(cacheData, data);
     }
 
-    public static void clearParamErrorMessage() {
-        paramErrorMessageCache.invalidateAll();
+    public static void clearParamErrorMessage(Long userId) {
+        paramErrorMessageCache.put(userId, new HashMap<>());
     }
 
-    public static Integer getFormulaValidCount(Long ruleId) {
-        AtomicInteger count = paramFormulaValidCountCache.getIfPresent(ruleId);
-        if (ObjectUtil.isNull(count)) {
-            count = new AtomicInteger();
-            paramFormulaValidCountCache.put(ruleId, count);
+    public static Integer getFormulaValidCount(Long userId, Long ruleId) {
+        Map<Long, AtomicInteger> userCacheMap = paramFormulaValidCountCache.getIfPresent(userId);
+        if (CollectionUtil.isEmpty(userCacheMap)) {
+            userCacheMap = new HashMap<>();
+            paramFormulaValidCountCache.put(userId, userCacheMap);
         }
-        return count.incrementAndGet();
+        AtomicInteger atomicInteger = userCacheMap.getOrDefault(ruleId, new AtomicInteger());
+        int count = atomicInteger.incrementAndGet();
+        userCacheMap.putIfAbsent(ruleId, atomicInteger);
+        return count;
     }
 
-    public static void clearFormulaValidCount(Long ruleId) {
-        paramFormulaValidCountCache.invalidate(ruleId);
+    public static void clearFormulaValidCount(Long userId, Long ruleId) {
+        Map<Long, AtomicInteger> atomicIntegerMap = paramFormulaValidCountCache.getIfPresent(userId);
+        if (CollectionUtil.isNotEmpty(atomicIntegerMap)) {
+            atomicIntegerMap.remove(ruleId);
+        }
     }
 
-    public static void clearFormulaValidCount() {
-        paramFormulaValidCountCache.invalidateAll();
+    public static void clearFormulaValidCount(Long userId) {
+        paramFormulaValidCountCache.put(userId, new HashMap<>());
     }
 
 
-    public static void putWatchFormula(Long ruleId, String formula) {
-        watchRuleIdCache.put(ruleId, formula);
+    public static void putWatchFormula(Long userId, Long ruleId, String formula) {
+        watchRuleIdCache.get(userId).put(ruleId, formula);
     }
 
-    public static void clearWatchFormula() {
-        watchRuleIdCache.clear();
+    public static void clearWatchFormula(Long userId) {
+        watchRuleIdCache.put(userId, new HashMap<>());
     }
 
-    public static String getWatchFormula(Long ruleId) {
-        return watchRuleIdCache.get(ruleId);
+    public static String getWatchFormula(Long userId, Long ruleId) {
+        return watchRuleIdCache.get(userId).get(ruleId);
     }
 
     public static boolean isParamQuery(String applicationName) {

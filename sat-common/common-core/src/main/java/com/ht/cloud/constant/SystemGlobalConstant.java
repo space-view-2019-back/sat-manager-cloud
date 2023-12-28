@@ -22,6 +22,7 @@ public class SystemGlobalConstant {
     public static final Integer QUARTZ_START_DELAY_TIME = 10;
 
     public static final Long SYS_SATELLITE_ID = 999L;
+    public static final Long SYS_USER_ID = 0l;
 
     public static final String SELECT_PARAM_ID_FMT = "P_%s_%s_%s";
 

@@ -78,4 +78,11 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
         // 如果所有字符都等于指定字符，返回true
         return true;
     }
+
+    public static String queryAllFmt(String query) {
+        if (StrUtil.isBlank(query)) {
+            return null;
+        }
+        return "%" + query + "%";
+    }
 }

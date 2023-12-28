@@ -18,6 +18,8 @@ public class ParamVerifyInfo {
 
     private Long paramId;
 
+    private Long userId;
+
     private BParam param;
 
     private BParamData paramData;

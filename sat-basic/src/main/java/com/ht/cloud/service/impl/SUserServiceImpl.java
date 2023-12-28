@@ -19,6 +19,7 @@ import com.ht.cloud.model.enums.UserPermissionTypeEnum;
 import com.ht.cloud.model.enums.UserStatusEnum;
 import com.ht.cloud.model.vo.RouterVO;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -397,15 +398,14 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         List<UserCacheParam> normalParamList = new ArrayList<>();
         /* 正常参数 */
         if (CollectionUtil.isNotEmpty(paramIds)) {
-            Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
             log.info("参数缓存获取 耗时 {} ms", timeInterval.intervalMs());
             timeInterval.restart();
             paramIds.forEach(paramId -> {
-                BParam param = idBParamMap.get(paramId);
+                BParam param = CacheService.getParamCache(paramId.toString());
                 if (ObjectUtil.isNotNull(param) && ObjectUtil.isNotNull(param.getPkgId())) {
                     normalParamList.add(UserCacheParam.newCacheParam(param));
                 } else {
-//                    log.error("出现错误参数，请留意检查！！！【{}】",paramId);
+                    log.error("出现错误参数，请留意检查！！！【{}】", paramId);
                 }
             });
             log.info("正常参数添加转换 耗时 {} ms", timeInterval.intervalMs());

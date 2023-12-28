@@ -4,6 +4,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
 import com.ht.cloud.factory.HealthCheckMessageThreadPoolSingleton;
@@ -94,6 +95,8 @@ public class HealthCheckConsumer {
         /* 处理包数据 */
         List<BPackageData> pgPackageDataList = Collections.synchronizedList(new ArrayList<>());
         List<BPackageData> tdPackageDataList = Collections.synchronizedList(new ArrayList<>());
+        /* 缓存新进值 */
+        packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(SystemGlobalConstant.SYS_USER_ID, packageData.getParamDataList()));
         CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
         packageDataList.forEach(packageData ->
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -128,9 +131,6 @@ public class HealthCheckConsumer {
     }
 
     private static void updateParamDataRedisCache(List<BParamData> paramDataList) {
-        /* 缓存新进值 */
-        CacheManager.cacheCurrentParamData(paramDataList);
-
         /* 将新进值放入Redis */
         Map<String, String> paramIdParamDataJsonMap = paramDataList.stream()
                 .collect(Collectors.toMap(e -> e.getParamId().toString(), JacksonUtil::toJsonString, (e1, e2) -> e2));
@@ -202,7 +202,6 @@ public class HealthCheckConsumer {
         /* 生成数据存储Collection */
         List<WebSocketMessage> paramDataWebSocketMessages = Collections.synchronizedList(new ArrayList<>()); // 推送到页面的实时遥测参数
         List<RUserMessage> userMessageList = Collections.synchronizedList(new ArrayList<>()); // 需入库的用户消息
-
         /* 将需要健康判读的当前遥测包数据置入Redis */
         Boolean healthCheckFlag = parseConfig.getHealthCheck();
         if (healthCheckFlag) {
@@ -211,14 +210,13 @@ public class HealthCheckConsumer {
 
         /* 开始进行健康判读 */
         BSatellite satellite = CacheManager.getSatellite(packageData.getBPackage().getSatelliteId());
-        Long satelliteId = satellite.getId();
         paramDataList.forEach(paramData -> {
             try {
                 /* 不需要判读直接推WebSocket */
                 ParamHealthCheckResult paramHealthCheckResult = ParamHealthCheckResult.empty();
                 if (healthCheckFlag) {
                     /* 健康状态判读 */
-                    paramHealthCheckResult = SpringUtil.getBean(IBWatchRuleService.class).healthCheck(satelliteId, paramData);
+                    paramHealthCheckResult = SpringUtil.getBean(IBWatchRuleService.class).healthCheck(SystemGlobalConstant.SYS_USER_ID, paramData);
                 }
                 /* 记录推送到websocket的信息 */
                 if (parseConfig.getPushByWebsocket()) {
@@ -233,24 +231,23 @@ public class HealthCheckConsumer {
                         .forEach(handleWatchRule -> {
                             //按表达式进行消息去重（用关联的错误参数源码值拼接）
                             handleWatchRule.tranJoinParamData();
-                            String messageKey = handleWatchRule.getFormula(), checkRawData = handleWatchRule.getJoinParamRawData();
-                            if (!CacheManager.containsParamErrorMessage(messageKey, checkRawData)) {
+                            String messageKey = handleWatchRule.getFormula(), messageValue = handleWatchRule.getRuleTitle();
+                            if (!CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, messageKey, messageValue)) {
                                 /* 若不存在历史报错值 或 当前参数源码值不等于历史报错值，则报错 */
                                 StringBuilder msgBuilder = new StringBuilder(MarkdownUtil.boldContent(handleWatchRule.getRuleTitle())).append(MarkdownUtil.LINE_BREAK);
                                 msgBuilder.append(String.format("星上时间：%s", DateUtil.formatByDefault(paramData.getSatelliteTime()))).append(MarkdownUtil.LINE_BREAK);
                                 msgBuilder.append(String.format("判读次数：%s", handleWatchRule.getValidCount())).append(MarkdownUtil.LINE_BREAK);
-                                msgBuilder.append(String.format("判读公式：%s", handleWatchRule.getCodeFormula())).append(MarkdownUtil.LINE_BREAK);
-                                msgBuilder.append(String.format("预期结果：%s", handleWatchRule.getFormulaResult().toString())).append(MarkdownUtil.LINE_BREAK);
+                                msgBuilder.append(String.format("%s判读公式：%s", (handleWatchRule.getFormulaResult() ? "" : "不") + "满足", handleWatchRule.getCodeFormula())).append(MarkdownUtil.LINE_BREAK);
                                 msgBuilder.append("参数详情：").append(MarkdownUtil.LINE_BREAK);
                                 handleWatchRule.getJoinParamDataList().stream().map(item -> item.dingErrorMsg()).forEach(errorMsg -> {
-                                    msgBuilder.append(errorMsg);
+                                    msgBuilder.append(errorMsg).append(MarkdownUtil.LINE_BREAK);
                                 });
                                 String errorMsg = msgBuilder.toString();
                                 RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, paramData.getParamId(), satellite, null);
                                 userMessageList.add(userMessage);
                                 DingHandleConfigDTO dingHandleConfigDTO = handleWatchRule.getHandleConfig().getDingHandleConfig();
                                 userMessage.setDingHandleConfig(dingHandleConfigDTO);
-                                CacheManager.putParamErrorMessage(messageKey, checkRawData);
+                                CacheManager.putParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, messageKey, messageValue);
                             }
                         });
             } catch (Exception e) {

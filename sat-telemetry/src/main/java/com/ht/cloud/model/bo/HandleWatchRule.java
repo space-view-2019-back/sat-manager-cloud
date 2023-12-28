@@ -1,6 +1,7 @@
 package com.ht.cloud.model.bo;
 
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.watch.WatchRuleHandleConfigDTO;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BWatchRule;
@@ -79,12 +80,12 @@ public class HandleWatchRule {
         return handleWatchRule;
     }
 
-    public String getJoinParamRawData() {
+    public String joinParamRawData() {
         return StrUtil.join(StrUtil.EMPTY, joinParamDataList.stream().map(paramData -> paramData.getRawValue()).collect(Collectors.toList()));
     }
 
     public void tranJoinParamData() {
-        joinParamDataList = joinParamIdList.stream().map(paramId -> CacheManager.getCurrentParamData(paramId)).collect(Collectors.toList());
+        joinParamDataList = joinParamIdList.stream().map(paramId -> CacheManager.getCurrentParamData(SystemGlobalConstant.SYS_USER_ID, paramId)).collect(Collectors.toList());
     }
 
 
