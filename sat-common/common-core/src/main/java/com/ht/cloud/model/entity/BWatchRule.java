@@ -196,7 +196,7 @@ public class BWatchRule implements Serializable {
     }
 
     public String totalDesc() {
-        return String.format("%@%s", ruleTitle, id);
+        return String.format("%s@%s", ruleTitle, id);
     }
 
 
