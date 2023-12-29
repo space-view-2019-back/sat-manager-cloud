@@ -129,8 +129,8 @@ public class SatelliteUnitTotalController {
             log.info("微服务返回结果 {} ", response.isStatus());
             if (response.isStatus()) {
                 ShowWatchRuleTotal showWatchRuleTotal = response.getInfo();
-                List<Object> dataList = new ArrayList<>();
                 showWatchRuleTotal.getPlanRuleMap().forEach((ruleId, watchRulePlanData) -> {
+                    List<Object> dataList = new ArrayList<>();
                     BWatchRule watchRule = watchRuleMap.get(ruleId);
                     BSatelliteUnit unit = satelliteUnitMap.get(watchRule.getUnitId());
                     if (query.isGroupByUnit()) {
@@ -141,8 +141,8 @@ public class SatelliteUnitTotalController {
                     watchRulePlanData.keySet().stream().sorted().forEach(time -> {
                         dataList.add(watchRulePlanData.get(time));
                     });
+                    totalDataList.add(dataList);
                 });
-                totalDataList.add(dataList);
             }
         } catch (Exception e) {
             log.error("analyze Total  服务调用失败", e);

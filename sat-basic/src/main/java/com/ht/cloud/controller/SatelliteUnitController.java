@@ -110,12 +110,12 @@ public class SatelliteUnitController {
         if (ObjectUtil.isNull(selectVo)) {
             selectVo = SelectVO.lastVo(key);
             selectVOMap.put(key, selectVo);
-            if (ObjectUtil.isNotNull(mainSelectVo)) {
-                if (CollectionUtil.isEmpty(mainSelectVo.getChildren())) {
-                    mainSelectVo.setChildren(new ArrayList<>());
-                }
-                mainSelectVo.getChildren().add(selectVo);
+        }
+        if (ObjectUtil.isNotNull(mainSelectVo)) {
+            if (CollectionUtil.isEmpty(mainSelectVo.getChildren())) {
+                mainSelectVo.setChildren(new ArrayList<>());
             }
+            mainSelectVo.getChildren().add(selectVo);
         }
         return selectVo;
     }
