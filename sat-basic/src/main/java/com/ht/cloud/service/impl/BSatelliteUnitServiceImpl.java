@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BSatelliteUnitMapper;
 import com.ht.cloud.model.bo.unit.QuerySatelliteUnitBo;
+import com.ht.cloud.model.bo.unitTotal.QuerySatelliteUnitGroup;
 import com.ht.cloud.model.entity.BSatelliteUnit;
 import com.ht.cloud.service.IBSatelliteUnitService;
 import com.ht.cloud.utils.CollectionUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * <p>
@@ -31,5 +34,10 @@ public class BSatelliteUnitServiceImpl extends ServiceImpl<BSatelliteUnitMapper,
             unitPage.getRecords().forEach(item -> item.init());
         }
         return unitPage;
+    }
+
+    @Override
+    public List<BSatelliteUnit> queryTotalGroup(List<QuerySatelliteUnitGroup> queryGroups) {
+        return satelliteUnitMapper.queryTotalGroup(queryGroups);
     }
 }

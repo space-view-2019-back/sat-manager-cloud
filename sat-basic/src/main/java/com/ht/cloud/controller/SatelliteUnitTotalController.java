@@ -5,7 +5,6 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.unitTotal.*;
 import com.ht.cloud.model.bo.watch.*;
@@ -14,7 +13,6 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.utils.CollectionUtil;
-import com.ht.cloud.utils.StrUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,10 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -67,35 +62,29 @@ public class SatelliteUnitTotalController {
     @PostMapping(value = "/totalInfo")
     public CommonResponse<ShowSatelliteUnitTotal> totalInfo(@Valid @RequestBody QuerySatelliteUnitTotal query) {
         /* 先看是否配置 */
-        String[] queryParams = new String[]{StrUtil.EMPTY, StrUtil.EMPTY};
-        Long sateId = null;
-        if (!query.isGroupByUnit()) {
-            queryParams = query.getQueryInfo().split("@");
-            if (queryParams.length != 2) {
-                return CommonResponse.error("参数错误:" + query.getQueryInfo());
-            }
-        } else {
-            BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCnName, query.getQueryInfo()).one();
-            if (ObjectUtil.isNull(satellite)) {
-                return CommonResponse.error("卫星ID错误:" + query.getQueryInfo());
-            }
-            sateId = satellite.getId();
-        }
-        List<BSatelliteUnit> satelliteUnitList = satelliteUnitService.lambdaQuery()
-                .eq(!query.isGroupByUnit(), BSatelliteUnit::getUnitStyle, queryParams[0])
-                .eq(!query.isGroupByUnit(), BSatelliteUnit::getProviderName, queryParams[1])
-                .like(query.isGroupByUnit(), BSatelliteUnit::getUnitPersonInfo, String.format(SystemGlobalConstant.SQL_LIKE_ONE, sateId))
-                .list();
+        List<QuerySatelliteUnitGroup> queryGroups = query.transQueryGroup();
+        List<BSatelliteUnit> satelliteUnitList = satelliteUnitService.queryTotalGroup(queryGroups);
         if (CollectionUtil.isEmpty(satelliteUnitList)) {
             return CommonResponse.success();
         }
+
+        Map<String, List<QuerySatelliteUnitGroup>> queryUnitGroups = queryGroups.stream().collect(Collectors.groupingBy(QuerySatelliteUnitGroup::providerStyle));
+        Map<Long, BSatelliteUnit> unitMaps = satelliteUnitList.stream().collect(Collectors.toMap(BSatelliteUnit::getId, e -> e));
+
         /* 再看是否关联 */
-        List<BWatchRule> watchRuleList = watchRuleService.lambdaQuery().select(BWatchRule::getRuleTitle, BWatchRule::getSatelliteId, BWatchRule::getId, BWatchRule::getUnitId)
+        List<BWatchRule> queryWatchRuleList = watchRuleService.lambdaQuery().select(BWatchRule::getRuleTitle, BWatchRule::getSatelliteId, BWatchRule::getId, BWatchRule::getUnitId)
                 .in(CollectionUtil.isNotEmpty(satelliteUnitList), BWatchRule::getUnitId, satelliteUnitList.stream().map(item -> item.getId()).collect(Collectors.toList()))
                 .list().stream().collect(Collectors.toList());
-        if (CollectionUtil.isEmpty(watchRuleList)) {
+        if (CollectionUtil.isEmpty(queryWatchRuleList)) {
             return CommonResponse.success();
         }
+
+        List<BWatchRule> watchRuleList = queryWatchRuleList.stream().filter(item -> {
+            BSatelliteUnit satelliteUnit = unitMaps.get(item.getUnitId());
+            List<Long> satIds = queryUnitGroups.get(satelliteUnit.providerStyle()).stream().map(QuerySatelliteUnitGroup::getSatelliteId).collect(Collectors.toList());
+            return satIds.contains(item.getSatelliteId());
+        }).collect(Collectors.toList());
+
         Map<Long, String> satelliteMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
 
         Map<Long, BWatchRule> watchRuleMap = watchRuleList.stream().collect(Collectors.toMap(BWatchRule::getId, e -> e));
@@ -143,6 +132,8 @@ public class SatelliteUnitTotalController {
                     });
                     totalDataList.add(dataList);
                 });
+                // 按第二列进行排序
+                Collections.sort(totalDataList, new ColumnComparator(0).thenComparing(new ColumnComparator(1)).thenComparing(new ColumnComparator(2)));
             }
         } catch (Exception e) {
             log.error("analyze Total  服务调用失败", e);
@@ -226,4 +217,16 @@ public class SatelliteUnitTotalController {
         return CommonResponse.success(satUnitTotalDetail);
     }
 
+    static class ColumnComparator implements Comparator<List<Object>> {
+        private int column;
+
+        public ColumnComparator(int column) {
+            this.column = column;
+        }
+
+        @Override
+        public int compare(List<Object> o1, List<Object> o2) {
+            return o1.get(column).toString().compareTo(o2.get(column).toString());
+        }
+    }
 }

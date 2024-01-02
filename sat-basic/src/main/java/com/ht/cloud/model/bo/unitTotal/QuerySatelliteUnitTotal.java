@@ -4,6 +4,8 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.bo.watch.QueryWatchTime;
 import com.ht.cloud.model.enums.ReportCycleTypeEnum;
+import com.ht.cloud.utils.StrUtil;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,6 +19,7 @@ import java.time.Period;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 
 @Data
@@ -38,13 +41,21 @@ public class QuerySatelliteUnitTotal implements Serializable {
 
     private boolean groupByUnit;
 
-    @NotNull(message = "查询" + "必填")
-    private String queryInfo;
+    @NotEmpty(message = "统计条件" + "必填")
+    private List<String> queryInfoList;
 
     public QuerySatelliteUnitTotal(LocalDate startTime, LocalDate endTime, ReportCycleTypeEnum cycleType) {
         this.startTime = startTime;
         this.endTime = endTime;
         this.cycleType = cycleType;
+    }
+
+    public List<QuerySatelliteUnitGroup> transQueryGroup() {
+        return queryInfoList.stream().map(queryInfo -> {
+            String[] queryInfos = queryInfo.split(StrUtil.COMMA);
+            return new QuerySatelliteUnitGroup(queryInfos[0], queryInfos[1]);
+
+        }).collect(Collectors.toList());
     }
 
     public List<QueryWatchTime> splitQueryTime() {

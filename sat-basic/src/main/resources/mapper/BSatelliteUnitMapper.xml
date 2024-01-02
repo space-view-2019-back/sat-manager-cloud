@@ -34,4 +34,15 @@
 
     </select>
 
+    <select id="queryTotalGroup" resultType="com.ht.cloud.model.entity.BSatelliteUnit">
+        select * from b_satellite_unit where id in (
+        select distinct (id)from b_satellite_unit
+        where
+        <foreach collection='queryList' item='data' open='(' separator='or' close=')'>
+            ( unit_style = #{data.unitStyle} and provider_name = #{data.providerName} and unit_person_info ~
+            #{data.satelliteIdStr})
+        </foreach>
+        )
+    </select>
+
 </mapper>

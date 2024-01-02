@@ -79,43 +79,56 @@ public class SatelliteUnitController {
     public CommonResponse<List<SelectVO>> getTotalQueryInfo(@RequestParam boolean groupByUnit) {
         List<BSatelliteUnit> satelliteUnitList = satelliteUnitService.lambdaQuery().list();
         Map<Long, String> satNameMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
-        Map<String, SelectVO> satNameVOMap = new HashMap<>();
-        Map<String, SelectVO> unitGroupVOMap = new HashMap<>();
-        Map<String, SelectVO> providerStyleVOMap = new HashMap<>();
-        satelliteUnitList.forEach(satelliteUnit -> {
-            satelliteUnit.init();
-            if (groupByUnit) {
-                SelectVO unitGroupVO = pubSubVo(unitGroupVOMap, satelliteUnit.getUnitGroup(), null);
-                SelectVO providerStyle = pubSubVo(providerStyleVOMap, satelliteUnit.providerStyle(), unitGroupVO);
+
+        List<SelectVO> selectVOS = new ArrayList<>();
+        if (groupByUnit) {
+            satelliteUnitList.forEach(satelliteUnit -> {
+                satelliteUnit.init();
+                SelectVO unitGroupVO = pubSubVo(satelliteUnit.getUnitGroup(), null);
+                SelectVO providerStyle = pubSubVo(satelliteUnit.providerStyle(), unitGroupVO);
                 satelliteUnit.getUnitPersonList().forEach(item -> {
-                    pubSubVo(satNameVOMap, satNameMap.get(item.getSatId()), providerStyle);
+                    SelectVO satVo = pubSubVo(providerStyle.getValue() + StrUtil.COMMA + item.getSatId(), providerStyle);
+                    satVo.setLabel(satNameMap.get(item.getSatId()));
                 });
-            } else {
+                selectVOS.add(unitGroupVO);
+            });
+        } else {
+            Map<String, SelectVO> satNameVOMap = new HashMap<>();
+            satelliteUnitList.forEach(satelliteUnit -> {
+                satelliteUnit.init();
                 //卫星聚合
                 satelliteUnit.getUnitPersonList().forEach(item -> {
-                    SelectVO satNameVO = pubSubVo(satNameVOMap, satNameMap.get(item.getSatId()), null);
-                    SelectVO unitGroupVO = pubSubVo(unitGroupVOMap, satelliteUnit.getUnitGroup(), satNameVO);
-                    pubSubVo(providerStyleVOMap, satelliteUnit.providerStyle(), unitGroupVO);
+                    SelectVO satNameVO = pubSubVo(satNameVOMap, satNameMap.get(item.getSatId()));
+                    SelectVO unitGroupVO = pubSubVo(satelliteUnit.getUnitGroup(), satNameVO);
+                    SelectVO styleVo = pubSubVo(satelliteUnit.providerStyle() + StrUtil.COMMA + item.getSatId(), unitGroupVO);
+                    styleVo.setLabel(satelliteUnit.providerStyle());
                 });
-            }
-        });
-        if (groupByUnit) {
-            return CommonResponse.success(unitGroupVOMap.values().stream().collect(Collectors.toList()));
+            });
+            selectVOS.addAll(satNameVOMap.values().stream().collect(Collectors.toList()));
         }
-        return CommonResponse.success(satNameVOMap.values().stream().collect(Collectors.toList()));
+        return CommonResponse.success(selectVOS);
     }
 
-    private SelectVO pubSubVo(Map<String, SelectVO> selectVOMap, String key, SelectVO mainSelectVo) {
-        SelectVO selectVo = selectVOMap.get(key);
-        if (ObjectUtil.isNull(selectVo)) {
-            selectVo = SelectVO.lastVo(key);
-            selectVOMap.put(key, selectVo);
-        }
+    private SelectVO pubSubVo(String key, SelectVO mainSelectVo) {
+        SelectVO selectVo = SelectVO.lastVo(key);
         if (ObjectUtil.isNotNull(mainSelectVo)) {
             if (CollectionUtil.isEmpty(mainSelectVo.getChildren())) {
                 mainSelectVo.setChildren(new ArrayList<>());
             }
-            mainSelectVo.getChildren().add(selectVo);
+            if (!mainSelectVo.getChildren().contains(selectVo)) {
+                mainSelectVo.getChildren().add(selectVo);
+            }
+        }
+        return selectVo;
+    }
+
+
+    private SelectVO pubSubVo(Map<String, SelectVO> selectVOMap, String key) {
+        SelectVO selectVo = selectVOMap.get(key);
+        if (ObjectUtil.isNull(selectVo)) {
+            selectVo = SelectVO.lastVo(key);
+            selectVo.setChildren(new ArrayList<>());
+            selectVOMap.put(key, selectVo);
         }
         return selectVo;
     }
