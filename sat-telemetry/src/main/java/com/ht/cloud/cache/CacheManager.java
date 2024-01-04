@@ -243,7 +243,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 参数报警缓存
      */
-    private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(5)).build();
+    private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
     @Override
     public void run(String... args) {
