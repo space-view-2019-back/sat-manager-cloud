@@ -94,7 +94,6 @@ public class InstructionController {
         if (StrUtil.isBlank(satellite.getChiefDesigner())) {
             return CommonResponse.error("当前卫星未配置【主任设计师】");
         }
-
         SUser user = ExtendedStpUtil.getLoginInfo();
         Long curUserId = user.getId();
         LocalDateTime now = LocalDateTime.now();
@@ -103,7 +102,6 @@ public class InstructionController {
         List<InstructionApplyInfoDTO> applyList;
         List<InstructionApplyInfoDTO> verifyList;
         String beforeJson = null, afterJson = null;
-
         CommonResponse<?> response = checkInsCode(dataDto.getId(), dataDto.getSatelliteId(), dataDto.getCode());
         if (!response.isStatus()) {
             return response;
@@ -398,7 +396,7 @@ public class InstructionController {
 
             setHeaderAlias(excelReader, InstructionSeqDTO.class);
             BatchSaveInstructionSeqDTO saveInsDTO = new BatchSaveInstructionSeqDTO(satellite.getId());
-
+            String insCode = "0" + satellite.getInstructionSatelliteCode();
             for (String sheetName : sheetNames) {
 
                 excelReader.setSheet(sheetName);
@@ -414,6 +412,7 @@ public class InstructionController {
                     return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
                 }
 
+                //间接指令校验
                 List<InstructionSeqDTO> insSeqList = excelDTOList.stream().filter(item -> InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(insSeqList)) {
                     for (int index = 0; index < insSeqList.size(); index++) {
@@ -441,13 +440,19 @@ public class InstructionController {
                         curDto.setInsContent(instruction.getContent());
                     }
                 }
-
                 List<InstructionSeqDTO> blockSeqList = excelDTOList.stream().filter(item -> !InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(blockSeqList)) {
-                    for (int index = 0; index < insSeqList.size(); index++) {
-                        InstructionSeqDTO curDto = insSeqList.get(index);
+                    for (int index = 0; index < blockSeqList.size(); index++) {
+                        InstructionSeqDTO curDto = blockSeqList.get(index);
                         if (StrUtil.hasEmpty(curDto.getInsName(), curDto.getInsContent())) {
                             return CommonResponse.error(String.format("【%s】 第 %s 行,指令名称和指令内容必填", sheetName, index + 1));
+                        }
+                        if (!insCode.equals(curDto.getInsContent().substring(0, insCode.length()))
+                                || !curDto.getInsContent().matches("([0-9A-F]{2})+")) {
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,%s错误: %s", sheetName, index + 1, curDto.getInsType(), curDto.getInsContent()));
+                        }
+                        if (!Arrays.asList(9, 57, 121, 249).contains(curDto.getInsContent().length() / 2 - 7)) {
+                            return CommonResponse.error(curDto.getInsType() + "中的数据域长度不为9|57|121|249字节");
                         }
                     }
                 }
