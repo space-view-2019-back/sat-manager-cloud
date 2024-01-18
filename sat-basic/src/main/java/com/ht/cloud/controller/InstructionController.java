@@ -407,7 +407,7 @@ public class InstructionController {
                 groupExcelDTO.setSeqList(excelDTOList);
                 String errorMsg = ValidateUtil.valid(excelDTOList);
 
-                AtomicInteger sortAtm = new AtomicInteger();
+                AtomicInteger sortAtm = new AtomicInteger(1);
                 excelDTOList.forEach(item -> {
                     item.setSort(sortAtm.incrementAndGet());
                 });
