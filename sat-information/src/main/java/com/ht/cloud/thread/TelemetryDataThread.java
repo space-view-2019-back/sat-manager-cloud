@@ -6,6 +6,7 @@ import cn.hutool.core.thread.ThreadUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.entity.*;
@@ -43,7 +44,7 @@ public class TelemetryDataThread extends Thread {
     private TelemetryReceiveBO receiveInfo;
 
     private boolean isReceiveTelemetry;
-    private Long TELEMETRY_TIME = 60 * 10L;
+    private Long TELEMETRY_TIME = 60L *  SatInfoGlobalConstant.TELEMETRY_EXIT_TIME;
 
 
     public TelemetryDataThread(TelemetryReceiveBO receiveInfo) {
@@ -170,7 +171,7 @@ public class TelemetryDataThread extends Thread {
     }
 
     private void receiveSuspend() {
-        log.info("{}@暂停,预计出境:{}", satellite.getCnName(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(10)));
+        log.info("{}@暂停,预计出境:{}", satellite.getCnName(), LocalDateTimeUtil.formatNormal(LocalDateTimeUtil.of(receiveInfo.getUpdateTime()).plusMinutes(SatInfoGlobalConstant.TELEMETRY_EXIT_TIME)));
         /* 状态不是开始，需要发送通知 */
         if (!ReceiveStatusEnum.SUSPEND.equals(receiveInfo.getStatus())) {
             LocalDateTime now = LocalDateTime.now();
@@ -209,7 +210,7 @@ public class TelemetryDataThread extends Thread {
 
     @Override
     public void run() {
-        int endMillis = 60 * 10 * 1000, sleep = 10 * 1000;
+        int endMillis = 60 *1000 * SatInfoGlobalConstant.TELEMETRY_EXIT_TIME, sleep = 10 * 1000;
         long subMillis = 0;
         /* 判断是否出境 */
         while (subMillis < endMillis) {

@@ -50,6 +50,6 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
 
     @Override
     public IPage<BTle> listPaging(Page<BTle> page, QueryBtleConditionVO query) {
-        return tleMapper.listPaging(page, query);
+        return tleMapper.listPaging(page,query);
     }
 }

@@ -6,6 +6,7 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.crawler.SpaceEnvironmentReportCrawler;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.NettyClientFactory;
@@ -78,6 +79,7 @@ public class RunAtStart implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         this.clearLinkStatus();
+        this.initTelemetryExitTime();
         this.runNettyClientFactory();
         this.runNettyServerFactory();
         this.runWebSocketServerFactory();
@@ -93,6 +95,14 @@ public class RunAtStart implements ApplicationRunner {
                 ThreadUtil.safeSleep(1000);
             }
         });
+    }
+
+    private void initTelemetryExitTime() {
+        DEnumerate exitTimeConfig =  enumerateService.getOneByLabel("TELEMETRY_EXIT_TIME");
+        if(ObjectUtil.isNotNull(exitTimeConfig)){
+            SatInfoGlobalConstant.TELEMETRY_EXIT_TIME = Integer.valueOf(exitTimeConfig.getValue());
+        }
+        log.info("出境时间间隔为 {} ",SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
     }
 
     /**

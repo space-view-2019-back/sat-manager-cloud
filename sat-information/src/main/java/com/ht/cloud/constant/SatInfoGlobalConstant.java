@@ -28,5 +28,11 @@ public class SatInfoGlobalConstant {
     public static final String PROVIDER_TIAN_LIAN = "TianLian";
     
     public static final String ENCRYPTION_XORFORHEX ="XorForHex";
+
+
+    /**
+     * 圈次出境时间分钟
+     */
+    public static Integer TELEMETRY_EXIT_TIME = 3;
     
 }
