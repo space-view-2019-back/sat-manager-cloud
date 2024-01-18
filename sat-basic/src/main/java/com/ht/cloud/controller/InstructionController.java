@@ -407,30 +407,33 @@ public class InstructionController {
                 groupExcelDTO.setSeqList(excelDTOList);
                 String errorMsg = ValidateUtil.valid(excelDTOList);
 
+                AtomicInteger sortAtm = new AtomicInteger();
+                excelDTOList.forEach(item -> {
+                    item.setSort(sortAtm.incrementAndGet());
+                });
                 /* 参数校验 */
                 if (StrUtil.isNotEmpty(errorMsg)) {
                     return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
                 }
-
                 //间接指令校验
                 List<InstructionSeqDTO> insSeqList = excelDTOList.stream().filter(item -> InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(insSeqList)) {
-                    for (int index = 0; index < insSeqList.size(); index++) {
-                        InstructionSeqDTO curDto = insSeqList.get(index);
+                    for (InstructionSeqDTO curDto : insSeqList) {
+                        int index = curDto.getSort();
                         if (StrUtil.isAllEmpty(curDto.getFileCode(), curDto.getInsCode())) {
-                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号和星时代号必填一个", sheetName, index + 1));
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号和星时代号必填一个", sheetName, index));
                         }
                         BInstruction instruction = null;
                         if (StrUtil.isNotBlank(curDto.getInsCode())) {
                             instruction = insCodeMap.get(curDto.getInsCode());
                             if (ObjectUtil.isNull(instruction)) {
-                                return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号【%s】不存在", sheetName, index + 1, curDto.getInsCode()));
+                                return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号【%s】不存在", sheetName, index, curDto.getInsCode()));
                             }
                         }
                         if (StrUtil.isNotBlank(curDto.getFileCode()) && ObjectUtil.isNull(instruction)) {
                             instruction = insFileCodeMap.get(curDto.getFileCode());
                             if (ObjectUtil.isNull(instruction)) {
-                                return CommonResponse.error(String.format("【%s】 第 %s 行,星上代号【%s】不存在", sheetName, index + 1, curDto.getFileCode()));
+                                return CommonResponse.error(String.format("【%s】 第 %s 行,星上代号【%s】不存在", sheetName, index, curDto.getFileCode()));
                             }
                         }
                         curDto.setInsId(instruction.getId());
@@ -442,17 +445,15 @@ public class InstructionController {
                 }
                 List<InstructionSeqDTO> blockSeqList = excelDTOList.stream().filter(item -> !InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(blockSeqList)) {
-                    for (int index = 0; index < blockSeqList.size(); index++) {
-                        InstructionSeqDTO curDto = blockSeqList.get(index);
+                    for (InstructionSeqDTO curDto : blockSeqList) {
+                        int index = curDto.getSort();
                         if (StrUtil.hasEmpty(curDto.getInsName(), curDto.getInsContent())) {
-                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令名称和指令内容必填", sheetName, index + 1));
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令名称和指令内容必填", sheetName, index));
                         }
                         if (!insCode.equals(curDto.getInsContent().substring(0, insCode.length()))
-                                || !curDto.getInsContent().matches("([0-9A-F]{2})+")) {
-                            return CommonResponse.error(String.format("【%s】 第 %s 行,%s错误: %s", sheetName, index + 1, curDto.getInsType(), curDto.getInsContent()));
-                        }
-                        if (!Arrays.asList(9, 57, 121, 249).contains(curDto.getInsContent().length() / 2 - 7)) {
-                            return CommonResponse.error(curDto.getInsType() + "中的数据域长度不为9|57|121|249字节");
+                                || !curDto.getInsContent().matches("([0-9A-F]{2})+")
+                                || !Arrays.asList(9, 57, 121, 249).contains(curDto.getInsContent().length() / 2 - 7)) {
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,%s 指令码错误", sheetName, index, curDto.getInsType()));
                         }
                     }
                 }

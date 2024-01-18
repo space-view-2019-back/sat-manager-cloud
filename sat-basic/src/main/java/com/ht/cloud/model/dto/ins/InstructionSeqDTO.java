@@ -31,6 +31,8 @@ public class InstructionSeqDTO {
 
     private Long insId;
 
+    private Integer sort;
+
     public BUserSequenceInstruction transSeqIns() {
         BUserSequenceInstruction userSequenceInstruction = new BUserSequenceInstruction();
         userSequenceInstruction.setInstructionId(insId);
