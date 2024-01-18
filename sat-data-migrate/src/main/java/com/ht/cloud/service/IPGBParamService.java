@@ -13,4 +13,7 @@ import com.ht.cloud.model.entity.BParam;
  */
 public interface IPGBParamService extends IService<BParam> {
 
+    void dropRoleParam(Long satelliteId);
+
+    void dropUserParam(Long satelliteId);
 }
