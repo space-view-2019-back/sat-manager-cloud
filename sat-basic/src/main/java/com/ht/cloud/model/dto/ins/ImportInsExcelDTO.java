@@ -1,12 +1,13 @@
 package com.ht.cloud.model.dto.ins;
 
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
+import com.taobao.api.internal.mapping.ApiField;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Data
@@ -15,62 +16,56 @@ import java.util.List;
 public class ImportInsExcelDTO {
 
     /**
-     * 分组
+     * 指令类型
      */
-    @NotBlank(message = "指令分组不能为空")
-//    @Pattern(regexp = "^[A-Z]{1,3}[-][\\s\\S]{2,6}$", message = "指令分组格式错误。EG:AB-测试")
-    private String group;
+    @NotBlank(message = "指令类型不能为空")
+    @ApiField("指令类型")
+    private String insType;
+
 
     /**
      * 代号
      */
-    @NotBlank(message = "指令代号不能为空")
+    @NotBlank(message = "星上代号不能为空")
+    @ApiField("星上代号")
     private String fileCode;
 
     /**
      * 代号
      */
     @NotBlank(message = "指令代号不能为空")
+    @ApiField("指令代号")
     private String insCode;
 
     /**
      * 名称
      */
     @NotBlank(message = "指令名称不能为空")
+    @ApiField("指令名称")
     private String insName;
 
-
-    /**
-    * 指令类型
-    */
-    @NotBlank(message = "指令类型不能为空")
-    private String insType;
 
     /**
      * 指令内容
      */
     @NotBlank(message = "指令内容不能为空")
+    @Pattern(regexp = "([0-9A-F]{2})+", message = "指令内容错误")
+    @ApiField("指令内容")
     private String insContent;
 
+    @NotBlank(message = "启用状态不能为空")
+    @ApiField("启用状态")
+    private String enable;
+
+    @ApiField("校对人")
     @NotBlank(message = "校对人不能为空")
-    private String verifyInfo;
+    private String verifyUser;
 
-    @NotBlank(message = "审核人不能为空")
-    private String applyInfo;
+    private String applyUser;
 
-    private Long verifyId;
+    private List<InstructionApplyInfoDTO> verifyInfoList;
 
-    private List<InstructionApplyInfoDTO> applyInfoList = new ArrayList<>();
+    private List<InstructionApplyInfoDTO> applyInfoList;
 
 
-    public ImportInsExcelDTO(String group, String fileCode, String insCode, String insName, String insType, String insContent, String verifyInfo, String applyInfo) {
-        this.group = group;
-        this.fileCode = fileCode;
-        this.insCode = insCode;
-        this.insName = insName;
-        this.insType = insType;
-        this.insContent = insContent;
-        this.verifyInfo = verifyInfo;
-        this.applyInfo = applyInfo;
-    }
 }

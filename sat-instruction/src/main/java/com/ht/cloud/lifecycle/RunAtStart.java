@@ -4,7 +4,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.entity.BInstruction;
 import com.ht.cloud.model.entity.SUser;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.service.ISUserService;
@@ -66,8 +66,8 @@ public class RunAtStart implements ApplicationRunner {
      * 缓存key-instructionId,value-BInstruction的Map
      */
     public void cacheInstructionIdBInstructionMap() {
-        Map<String, String> IdBInstructionMap = instructionService.lambdaQuery().eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
-                .eq(BInstruction::getIsDisable,false).list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
+        Map<String, String> IdBInstructionMap = instructionService.lambdaQuery().eq(BInstruction::getStatus, ApplyStatus.APPLY_SUCCESS)
+                .eq(BInstruction::getIsDisable, false).list().stream().collect(Collectors.toMap(e -> e.getId().toString(), e -> JacksonUtil.toJsonString(e)));
         redisService.hSetAll(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, IdBInstructionMap);
     }
 }

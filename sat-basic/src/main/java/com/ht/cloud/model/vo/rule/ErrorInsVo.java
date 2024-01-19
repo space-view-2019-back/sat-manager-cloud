@@ -14,7 +14,7 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class ErrorInsVo {
-	
+
 	private Long id;
 
 	private Long fakeId;
@@ -29,11 +29,11 @@ public class ErrorInsVo {
 
 	private Long instructionId;
 
-	private RuleCaclExpVo preFormulaInfo;
+	private RuleCalcExpVo preFormulaInfo;
 
 	private String preFormula;
 
-	private RuleCaclExpVo postFormulaInfo;
+	private RuleCalcExpVo postFormulaInfo;
 
 	private String postFormula;
 

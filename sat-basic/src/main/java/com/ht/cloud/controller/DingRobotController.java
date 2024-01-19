@@ -1,7 +1,6 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import cn.hutool.core.collection.CollectionUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -26,7 +25,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("dingRobot")
@@ -142,25 +143,11 @@ public class DingRobotController {
             rRobot.setSatelliteId(data.getSatelliteId());
             satelliteDingRobotService.save(rRobot);
         }
-        List<RSatelliteDingRobot> rLIst = satelliteDingRobotService.lambdaQuery().select(RSatelliteDingRobot::getSatelliteId).eq(RSatelliteDingRobot::getDingRobotId, data.getId()).list();
-        if (CollectionUtil.isNotEmpty(rLIst)) {
-            rLIst.forEach(item -> {
-                clearRobotCache(item.getSatelliteId(), data.getMsgTypes());
-            });
-        }
+        clearRobotCache(satellite.getId());
         return CommonResponse.success();
     }
 
-    private void clearRobotCache(Long satelliteId, String msgTypes) {
-        String[] typeArray = msgTypes.split(SystemGlobalConstant.COMMA);
-        for (String type : typeArray) {
-            if (StringUtils.isNotBlank(type)) {
-                String redisKey = String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE,
-                        satelliteId, type);
-                redisService.del(redisKey);
-            }
-        }
-    }
+
 
     /**
      * 移除机器人
@@ -181,12 +168,26 @@ public class DingRobotController {
         // 移除关联表数据
         satelliteDingRobotService.lambdaUpdate().eq(RSatelliteDingRobot::getDingRobotId, rRobotId).remove();
         dingTalkRobotService.removeById(rRobotId);
-        clearRobotCache(dbEty.getSatelliteId(), dbEty.getMsgTypes());
+        //清除管理缓存
+        clearRobotCache(dbEty.getSatelliteId());
         // 推送至日志MQ
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.SATELLITE_ROBOT_REMOVE, dbEty,
                 dbEty.getId(), dbEty.getSatelliteId());
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         return CommonResponse.success();
+    }
+
+    /**
+     * 钉钉消息缓存清除
+     *
+     * @param satelliteId
+     */
+    private void clearRobotCache(Long satelliteId) {
+        redisService.del(
+                Arrays.stream(DingTalkLogEnum.values())
+                        .map(item -> String.format(RedisGlobalConstant.HASH_SMC_INFORMATION_DING_TALK_ROBOT_SATELLITE_ID_MSG_TYPE, satelliteId, item.getValue()))
+                        .collect(Collectors.toList())
+        );
     }
 
 }

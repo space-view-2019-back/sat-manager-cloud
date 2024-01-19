@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.bo.watch.DingHandleConfigDTO;
 import com.ht.cloud.model.enums.MessageTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -65,7 +66,10 @@ public class RUserMessage implements Serializable {
 
     @TableField(exist = false)
     private BParamData paramData;
-    
+
+    @TableField(exist = false)
+    private DingHandleConfigDTO dingHandleConfig;
+
     /**
      * 数据参数
      */

@@ -18,12 +18,17 @@
     <update id="createChildTable">
         CREATE TABLE IF NOT EXISTS
             b_frame_data_${satelliteId}_${type.type}
-        USING
+            USING
             b_frame_data
-        TAGS
+            TAGS
         (
             #{satelliteId},
             #{type}
         )
     </update>
+
+    <select id="dropTables">
+        drop table IF EXISTS b_frame_data_${satelliteId}_${type}
+    </select>
+
 </mapper>

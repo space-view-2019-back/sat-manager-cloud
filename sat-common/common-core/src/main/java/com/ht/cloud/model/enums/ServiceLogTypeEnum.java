@@ -63,7 +63,8 @@ public enum ServiceLogTypeEnum {
 
     /*sat_basic*/
     BASIC_TELEMETRY_PLAN_REMOVE(SatGlobalConstant.SAT_BASIC, 1201, true, "圈次计划删除"),
-    BASIC_INS_REMOVE(SatGlobalConstant.SAT_BASIC, 1202, true, "指令删除");
+    BASIC_INS_REMOVE(SatGlobalConstant.SAT_BASIC, 1202, true, "指令删除"),
+    WATCH_RULE_REMOVE(SatGlobalConstant.SAT_BASIC, 1203, true, "判读规则删除");
 
     /**
      * 对应的微服务名

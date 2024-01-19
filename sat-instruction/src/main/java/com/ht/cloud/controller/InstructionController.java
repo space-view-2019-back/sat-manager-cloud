@@ -611,16 +611,22 @@ public class InstructionController {
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, satelliteId).orderByDesc(BInstructionGroup::getCode).list();
         CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
         List<BInstruction> instructionList = instructionService.lambdaQuery()
+                .select(BInstruction::getId,
+                        BInstruction::getCode,
+                        BInstruction::getFileCode,
+                        BInstruction::getName,
+                        BInstruction::getType,
+                        BInstruction::getGroupId,
+                        BInstruction::getContent)
                 .eq(BInstruction::getSatelliteId, satelliteId)
-                .eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS)
+                .eq(BInstruction::getStatus, ApplyStatus.APPLY_SUCCESS)
                 .eq(BInstruction::getIsDisable, Boolean.FALSE)
                 .orderByAsc(BInstruction::getCode).
                 list();
         Map<Long, List<BInstruction>> insMap = instructionList.stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
+
         instructionList.forEach(item -> {
             item.setGroupId(null);
-            item.setStatus(null);
-            item.setOperateType(null);
         });
         /* 对Map进行排序 */
         Map<String, List<BInstruction>> sortedInsMap = new LinkedHashMap<>();

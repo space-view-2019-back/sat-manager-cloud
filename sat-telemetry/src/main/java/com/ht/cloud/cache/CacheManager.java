@@ -10,6 +10,8 @@ import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.ParamProcessCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
@@ -17,7 +19,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
+import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -193,54 +195,37 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
     /**
-     * 卫星自定义包id-自定义包映射缓存
-     * key-自定义包id
-     * value-自定义遥测包List
-     */
-    private static Map<Long, BCustomizedPackage> satIdCustomizedPackagesCache;
-
-    /**
-     * 卫星自定义参数缓存
-     * key-satelliteId
-     * value-自定义参数List
-     */
-    private static Map<Long, List<BCustomizedParam>> satIdCustomizedParamsCache;
-
-    /**
      * 自定义参数id-自定义参数解析工厂映射缓存
      * key-自定义参数id
      * value-自定义参数解析工厂
      */
-    private static Map<Long, CustomizedParamDataFactory> paramIdCustomizedParamDataFactoryMap;
+    private static Map<Long, CustomFunctionFactory> paramIdCustomFunctionFactoryMap;
 
     /* ++++++++++++++++++++++++++++++++++健康判读相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 遥测参数对应的判读规则
-     * key-paramId
-     * value-判读规则List
-     */
-    private static Map<Long, List<BParamRule>> paramIdParamRulesCache;
-
-    /**
-     * 规则id对应的判读规则
-     * key-paramId
-     * value-判读规则
-     */
-    private static Map<Long, BParamRule> idParamRuleCache;
 
     /**
      * 历史遥测参数值缓存
-     * key-paramId
-     * value-BParamData
+     * key-用户ID
+     * key-paramId value-BParamData
      */
-    private static final Map<Long, BParamData> preParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, BParamData>> preParamDataCache = new ConcurrentHashMap<>();
 
     /**
      * 当前遥测参数值缓存
-     * key-paramId
-     * value-BParamData
+     * key-用户ID
+     * key-paramId value-BParamData
      */
-    private static final Map<Long, BParamData> currentParamDataCache = new ConcurrentHashMap<>();
+    private static final Map<Long, Map<Long, BParamData>> currentParamDataCache = new ConcurrentHashMap<>();
+
+    /**
+     * 参数表达式缓存
+     */
+    private static final Map<Long, Map<Long, List<HandleWatchRule>>> watchRuleCache = new ConcurrentHashMap<>();
+
+    /**
+     * 表达式缓存
+     */
+    private static final Map<Long, Map<Long, String>> watchRuleIdCache = new ConcurrentHashMap<>();
 
     /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -249,6 +234,16 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * value-遥测帧缓存
      */
     private final static Cache<Long, List<BFrameData>> taskIdFrameDataListCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(20)).build();
+
+    /**
+     * 表达式判断次数缓存
+     */
+    private static final Cache<Long, Map<Long, AtomicInteger>> paramFormulaValidCountCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
+
+    /**
+     * 参数报警缓存
+     */
+    private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
     @Override
     public void run(String... args) {
@@ -267,11 +262,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         buildParamCodeBParamCache();
         buildParamIdBParamCache();
         buildParamIdProtocolParamCache();
-        buildSatIdCustomizedPackagesCache();
-        buildSatIdCustomizedParamsCache();
-        buildParamIdCustomizedParamDataFactoryCache();
-        buildParamIdRulesCache();
-        buildIdParamRuleCache();
         log.info("========遥测解析微服务热点数据创建完毕==========");
     }
 
@@ -426,6 +416,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         pkgFlagBytesPkgsMap = new HashMap<>();
         satIdPkgsMap.forEach((satelliteId, packages) -> packages.forEach(pkg -> {
             String pkgFlag = pkg.getPkgFlag();
+            if (StrUtil.isEmpty(pkgFlag)) {
+                return;
+            }
             pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), pkg);
             pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
         }));
@@ -493,15 +486,17 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         satellites.forEach(satellite -> {
             Long satelliteId = satellite.getId();
             List<BPackage> packages = satIdPkgsMap.get(satelliteId);
-            StringBuilder regexBuilder = new StringBuilder();
-            for (BPackage pkg : packages) {
-                regexBuilder.append(String.format("(%s%s)", pkg.getPkgFlag(), com.ht.cloud.utils.HexUtil.toFixedLengthHexString(pkg.getPkgLen(), 4)))
-                        .append("[0-9A-F]{").append(pkg.getPkgLen() * 2 - pkg.getPkgFlag().length() - 4).append("}")
-                        .append("|");
+            if (CollectionUtil.isNotEmpty(packages)) {
+                StringBuilder regexBuilder = new StringBuilder();
+                for (BPackage pkg : packages) {
+                    regexBuilder.append(String.format("(%s%s)", pkg.getPkgFlag(), com.ht.cloud.utils.HexUtil.toFixedLengthHexString(pkg.getPkgLen(), 4)))
+                            .append("[0-9A-F]{").append(pkg.getPkgLen() * 2 - pkg.getPkgFlag().length() - 4).append("}")
+                            .append("|");
+                }
+                regexBuilder.deleteCharAt(regexBuilder.length() - 1);
+                Pattern pattern = Pattern.compile(regexBuilder.toString());
+                alnesPkgPatternCache.put(satelliteId, pattern);
             }
-            regexBuilder.deleteCharAt(regexBuilder.length() - 1);
-            Pattern pattern = Pattern.compile(regexBuilder.toString());
-            alnesPkgPatternCache.put(satelliteId, pattern);
         });
         log.info("========AlnesPkgPatternCache映射创建完毕...==========");
     }
@@ -518,7 +513,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
-    private static final String CURVE_REGEX = "^Q\\d{3}$";
+    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
     private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
 
     private static void buildPkgBParamsCache() {
@@ -934,122 +929,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     /**
-     * 建立卫星自定义包id-自定义包映射缓存
-     */
-    private static void buildSatIdCustomizedPackagesCache() {
-        satIdCustomizedPackagesCache = new HashMap<>();
-        SpringUtil.getBean(IBCustomizedPackageService.class)
-                .list()
-                .forEach((cusPkg) -> satIdCustomizedPackagesCache.put(cusPkg.getId(), cusPkg));
-    }
-
-    /**
-     * 获取自定义包缓存
-     *
-     * @param pkgId 自定义遥测包id
-     */
-    public static BCustomizedPackage getCustomizedPackage(Long pkgId) {
-        return satIdCustomizedPackagesCache.get(pkgId);
-    }
-
-    /**
-     * 建立卫星自定义参数缓存
-     */
-    private static void buildSatIdCustomizedParamsCache() {
-        satIdCustomizedParamsCache = new HashMap<>();
-        satIdCustomizedParamsCache.putAll(
-                SpringUtil.getBean(IBCustomizedParamService.class)
-                        .list()
-                        .stream()
-                        .collect(Collectors.groupingBy(BCustomizedParam::getSatelliteId)));
-    }
-
-    /**
-     * 获取卫星自定义参数缓存
-     *
-     * @param satId 卫星id
-     */
-    public static List<BCustomizedParam> getCustomizedParam(Long satId) {
-        return satIdCustomizedParamsCache.get(satId);
-    }
-
-    /**
-     * 建立自定义参数id-自定义参数解析工厂映射缓存
-     */
-    private static void buildParamIdCustomizedParamDataFactoryCache() {
-        paramIdCustomizedParamDataFactoryMap = new HashMap<>();
-        satIdCustomizedParamsCache.forEach((satId, params) -> {
-            BSatellite satellite = getSatellite(satId);
-            params.forEach(param -> paramIdCustomizedParamDataFactoryMap.put(param.getId(), CustomizedParamDataFactory.make(satellite, param)));
-        });
-    }
-
-    /**
      * 获取自定义参数解析工厂缓存
      */
-    public static CustomizedParamDataFactory getCustomizedParamDataFactory(Long customizedParamId) {
-        return paramIdCustomizedParamDataFactoryMap.get(customizedParamId);
+    public static CustomFunctionFactory getCustomFunctionFactory(BParam param) {
+        return paramIdCustomFunctionFactoryMap.computeIfAbsent(param.getId(), id -> CustomFunctionFactory.make(param));
     }
 
     /* ++++++++++++++++++++++++++++++++++++++++++++++++++健康判读缓存++++++++++++++++++++++++++++++++++++++++++++++++++ */
-
-    /**
-     * 缓存所有参数的rule，key-paramId value-bParamRuleJsons
-     */
-    public static void buildParamIdRulesCache() {
-        List<Long> associatedIds = new ArrayList<>();
-        List<BParamRule> paramRules = SpringUtil.getBean(IBParamRuleService.class)
-                .lambdaQuery()
-                .eq(BParamRule::getStatus, true)
-                .list();
-
-        paramRules.forEach(paramRule -> {
-            String associateIds = paramRule.getAssociateRuleId();
-            if (StrUtil.isNotEmpty(associateIds)) {
-                String[] associateId = associateIds.replaceAll(" ", "").split(",");
-                for (String s : associateId) {
-                    associatedIds.add(Long.valueOf(s));
-                }
-            }
-        });
-
-        // 获取已被其他规则关联的规则,并去除
-        if (CollectionUtil.isNotEmpty(associatedIds)) {
-            List<BParamRule> associatedRules = SpringUtil.getBean(IBParamRuleService.class)
-                    .lambdaQuery()
-                    .in(BParamRule::getId, associatedIds)
-                    .list();
-            paramRules.removeAll(associatedRules);
-        }
-
-        paramIdParamRulesCache = paramRules.stream().collect(Collectors.groupingBy(BParamRule::getParamId));
-    }
-
-    /**
-     * 获取遥测参数判读规则
-     */
-    public static List<BParamRule> getParamRules(Long paramId) {
-        return paramIdParamRulesCache.get(paramId);
-    }
-
-    /**
-     * 缓存所有参数的rule，key-ruleId value-bParamRuleJsons
-     */
-    public static void buildIdParamRuleCache() {
-        idParamRuleCache = SpringUtil.getBean(IBParamRuleService.class)
-                .lambdaQuery()
-                .eq(BParamRule::getStatus, true)
-                .list()
-                .stream()
-                .collect(Collectors.toMap(BParamRule::getId, rule -> rule));
-    }
-
-    /**
-     * 获取遥测参数判读规则
-     */
-    public static BParamRule getParamRule(Long id) {
-        return idParamRuleCache.get(id);
-    }
 
     /**
      * 缓存测控圈次遥测帧
@@ -1090,8 +976,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramId 参数id
      */
-    public static BParamData getPreParamData(long paramId) {
-        return preParamDataCache.get(paramId);
+    public static BParamData getPreParamData(Long userId, long paramId) {
+        return preParamDataCache.get(userId).get(paramId);
     }
 
     /**
@@ -1099,16 +985,16 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramDataList 遥测参数
      */
-    public static void cacheCurrentParamData(List<BParamData> paramDataList) {
+    public static void cacheCurrentParamData(Long userId, List<BParamData> paramDataList) {
         paramDataList.forEach(paramData -> {
             Long paramId = paramData.getParamId();
             // 缓存历史值
-            BParamData currentParamData = getCurrentParamData(paramId);
+            BParamData currentParamData = getCurrentParamData(userId, paramId);
             if (currentParamData != null) {
-                preParamDataCache.put(paramId, currentParamData);
+                preParamDataCache.get(userId).put(paramId, currentParamData);
             }
             // 缓存新进值
-            currentParamDataCache.put(paramId, paramData);
+            currentParamDataCache.get(userId).put(paramId, paramData);
         });
     }
 
@@ -1117,7 +1003,101 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      *
      * @param paramId 参数id
      */
-    public static BParamData getCurrentParamData(long paramId) {
-        return currentParamDataCache.get(paramId);
+    public static BParamData getCurrentParamData(Long userId, long paramId) {
+        return currentParamDataCache.get(userId).get(paramId);
     }
+
+    public static void clearCurrentParamData(Long userId) {
+        currentParamDataCache.put(userId, new HashMap<>());
+    }
+
+    public static void clearPreParamDataCache(Long userId) {
+        preParamDataCache.put(userId, new HashMap<>());
+    }
+
+    public static void putParamFormula(Long userId, Long paramId, HandleWatchRule watchRule) {
+        List<HandleWatchRule> formulaList = watchRuleCache.get(userId).get(paramId);
+        if (CollectionUtil.isEmpty(formulaList)) {
+            formulaList = new ArrayList<>();
+            watchRuleCache.get(userId).put(paramId, formulaList);
+        }
+        formulaList.add(watchRule);
+    }
+
+    public static void clearParamFormula(Long userId) {
+        watchRuleCache.put(userId, new HashMap<>());
+    }
+
+    public static void removeParamFormula(Long userId, Long paramId, String oldFormula) {
+        List<HandleWatchRule> formulaList = watchRuleCache.get(userId).get(paramId);
+        if (CollectionUtil.isNotEmpty(formulaList)) {
+            formulaList.remove(new HandleWatchRule(oldFormula));
+        }
+    }
+
+    public static List<HandleWatchRule> getParamFormula(Long userId, Long paramId) {
+        return watchRuleCache.get(userId).get(paramId);
+    }
+
+    public static void putParamErrorMessage(Long userId, String message, String data) {
+        paramErrorMessageCache.getIfPresent(userId).put(message, data);
+        CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, message, data);
+    }
+
+    public static boolean containsParamErrorMessage(Long userId, String message, String data) {
+        Map<String, String> userCacheMap = paramErrorMessageCache.getIfPresent(userId);
+        if (CollectionUtil.isEmpty(userCacheMap)) {
+            userCacheMap = new HashMap<>();
+            paramErrorMessageCache.put(userId, userCacheMap);
+        }
+        String cacheData = userCacheMap.getOrDefault(message, StrUtil.EMPTY);
+        userCacheMap.putIfAbsent(message, data);
+        return StrUtil.equals(cacheData, data);
+    }
+
+    public static void clearParamErrorMessage(Long userId) {
+        paramErrorMessageCache.put(userId, new HashMap<>());
+    }
+
+    public static Integer getFormulaValidCount(Long userId, Long ruleId) {
+        Map<Long, AtomicInteger> userCacheMap = paramFormulaValidCountCache.getIfPresent(userId);
+        if (CollectionUtil.isEmpty(userCacheMap)) {
+            userCacheMap = new HashMap<>();
+            paramFormulaValidCountCache.put(userId, userCacheMap);
+        }
+        AtomicInteger atomicInteger = userCacheMap.getOrDefault(ruleId, new AtomicInteger());
+        int count = atomicInteger.incrementAndGet();
+        userCacheMap.putIfAbsent(ruleId, atomicInteger);
+        return count;
+    }
+
+    public static void clearFormulaValidCount(Long userId, Long ruleId) {
+        Map<Long, AtomicInteger> atomicIntegerMap = paramFormulaValidCountCache.getIfPresent(userId);
+        if (CollectionUtil.isNotEmpty(atomicIntegerMap)) {
+            atomicIntegerMap.remove(ruleId);
+        }
+    }
+
+    public static void clearFormulaValidCount(Long userId) {
+        paramFormulaValidCountCache.put(userId, new HashMap<>());
+    }
+
+
+    public static void putWatchFormula(Long userId, Long ruleId, String formula) {
+        watchRuleIdCache.get(userId).put(ruleId, formula);
+    }
+
+    public static void clearWatchFormula(Long userId) {
+        watchRuleIdCache.put(userId, new HashMap<>());
+    }
+
+    public static String getWatchFormula(Long userId, Long ruleId) {
+        return watchRuleIdCache.get(userId).get(ruleId);
+    }
+
+    public static boolean isParamQuery(String applicationName) {
+        return "sat-telemetry".equals(applicationName);
+    }
+
+
 }

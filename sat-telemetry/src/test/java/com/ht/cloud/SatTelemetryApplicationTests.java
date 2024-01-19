@@ -246,7 +246,7 @@ public class SatTelemetryApplicationTests {
     @Test
     public void playbackDat() {
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
-                .telemetryPlanId(1514840777177522177L)
+                .telemetryPlanId(1719909060907421696L)
                 .frameInsertTime(Timestamp.valueOf(LocalDateTime.now()))
                 .skipDelayedPackage(false)
                 .parseParam(true)
@@ -255,13 +255,13 @@ public class SatTelemetryApplicationTests {
                 .healthCheck(true)
                 .pushByWebsocket(false)
                 .canFlag(false)
-                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.REALTIME)
+                .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.NO_SEND_HEALTH_MONITOR)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(13L,
-                "E:\\planFrameData_驭星_七台河站-7.5_海南一号02星_2023年09月15日10时32分52秒.dat", false,
+        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(1719910407815847936L,
+                "E:\\test_data\\frame\\地面站\\测试数据(1)\\测试数据\\无线\\" + "06A_2023-11-01-02.txt", false,
                 0, parseConfig);
         while (true) {
-            telemetryFrameController.playbackByDat(config);
+            telemetryFrameController.playBackByFile(config);
             log.info("数据回放成功！");
             Scanner scanner = new Scanner(System.in);
             scanner.nextLine();

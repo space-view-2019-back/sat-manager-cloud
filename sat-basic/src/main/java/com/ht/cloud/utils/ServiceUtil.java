@@ -4,13 +4,13 @@ import com.ht.cloud.model.bo.SatelliteKeyGroup;
 import com.ht.cloud.service.*;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
-import lombok.Setter;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -69,8 +69,8 @@ public class ServiceUtil {
     @Autowired
     private IBParamRuleService paramRuleService;
 
-    @Setter
-    private Map<Long, Map<Integer, String>> paramDescMap;
+    @Getter
+    private Map<Long, Map<Integer, String>> paramDescMap = new HashMap<>();
 
     private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
@@ -79,7 +79,6 @@ public class ServiceUtil {
         util = this;
         initTempPath();
         initCountDownLatch.countDown();
-        CacheService.checkReady();
     }
 
     private static void checkReady() {

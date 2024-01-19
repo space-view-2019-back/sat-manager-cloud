@@ -1,28 +1,19 @@
 package com.ht.cloud.telemetry.frame;
 
-import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.HealthCheckMessageBO;
-import com.ht.cloud.model.entity.*;
-import com.ht.cloud.model.enums.CustomizedParamHandleTypeEnum;
+import com.ht.cloud.model.entity.BFrameData;
+import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
-import com.ht.cloud.telemetry.param.factory.CustomizedParamDataFactory;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
 import java.sql.Timestamp;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -122,68 +113,6 @@ public abstract class BaseTelemetryFrame {
 
         /* 设置帧数据 */
         this.data = frameData;
-    }
-
-    /**
-     * 生产自定义遥测参数
-     */
-    public List<BPackageData> produceCustomizedParamDatas(
-            LocalDateTime satelliteTime, LocalDateTime insertTime, Long taskId) {
-        /* 获取自定义遥测参数 */
-        List<BCustomizedParam> customizedParams = CacheManager.getCustomizedParam(satelliteId);
-        if (CollectionUtil.isEmpty(customizedParams)) {
-            return new ArrayList<>();
-        }
-        List<BParamData> paramDatas = Collections.synchronizedList(new ArrayList<>());
-
-        /* 开始解析自定义遥测参数 */
-        CountDownLatch countDownLatch = new CountDownLatch(customizedParams.size());
-        customizedParams.forEach(param -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                if (CustomizedParamHandleTypeEnum.PROTOCOL.equals(param.getHandleType())) {
-                    countDownLatch.countDown();
-                    return;
-                }
-                try {
-                    CustomizedParamDataFactory factory = CacheManager.getCustomizedParamDataFactory(param.getId());
-                    BParamData paramData = factory.produce(param.getHandleType(), satelliteTime, insertTime, taskId);
-                    if (ObjectUtil.isNotNull(paramData)) {
-                        paramDatas.add(paramData);
-                    }
-                } catch (Exception e) {
-                    log.error(String.format("自定义参数：[%s]%s解析失败！", param.getParaCode(), param.getParaName()), e);
-                } finally {
-                    countDownLatch.countDown();
-                }
-            });
-        });
-
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-        List<BPackageData> packageDataList = new ArrayList<>();
-        /*   如果存在自定义参数 ,按包聚合  */
-        if (CollectionUtil.isNotEmpty(paramDatas)) {
-            Map<Long, List<BParamData>> paramDataMap = paramDatas.stream().collect(Collectors.groupingBy(BParamData::getPackageId));
-            paramDataMap.forEach((packageId, paramDataList) -> {
-                BCustomizedPackage customizedPackage = CacheManager.getCustomizedPackage(packageId);
-                if (customizedPackage != null) {
-                    BParamData firstParamData = paramDataList.get(0);
-                    BPackageData pkgData = new BPackageData();
-                    pkgData.setSatelliteTime(firstParamData.getSatelliteTime());
-                    pkgData.setTypeEnum(TelemetryTypeEnum.getPackageType(firstParamData.getDelayFlag(), this.parseConfig.getCanFlag()));
-                    pkgData.setPackageId(customizedPackage.getId());
-                    pkgData.setBPackage(BPackage.convertBCustomizedPackage(customizedPackage));
-                    pkgData.setInsertTime(firstParamData.getInsertTime());
-                    pkgData.setValid(Boolean.TRUE);
-                    pkgData.setParamDataList(paramDataList);
-                    packageDataList.add(pkgData);
-                }
-            });
-        }
-        return packageDataList;
     }
 
     /**

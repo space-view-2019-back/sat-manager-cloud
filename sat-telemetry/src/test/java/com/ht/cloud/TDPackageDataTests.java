@@ -1,11 +1,13 @@
 package com.ht.cloud;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
@@ -29,6 +31,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -54,6 +57,16 @@ public class TDPackageDataTests {
 
     @Autowired
     private IConsumerService IConsumerService;
+
+    @Test
+    public void testSatellite() {
+        BSatellite satellite = satelliteService.getById(14L);
+        LocalDateTime satelliteTime = LocalDateTime.now(), insertTime = satelliteTime.plusMinutes(1);
+        log.info("satelliteTime {} insertTime {}", satelliteTime, insertTime);
+        DelayFlagEnum delayFlag = satellite.getDelayOffsetRange() < 0L ? DelayFlagEnum.REALTIME :
+                (DelayFlagEnum.getEnum(LocalDateTimeUtil.between(satelliteTime, insertTime, ChronoUnit.SECONDS) > satellite.getDelayOffsetRange()));
+        log.info("delayFlag {}", delayFlag);
+    }
 
     /**
      * 查询TDengine3.0数据库中遥测帧数据并自动进行遥测包解析入库

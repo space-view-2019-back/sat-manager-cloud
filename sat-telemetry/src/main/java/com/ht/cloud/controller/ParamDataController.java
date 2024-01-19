@@ -18,7 +18,8 @@ import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.report.ParamReportVO;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBParamDataService;
+import com.ht.cloud.service.InstructionFeignService;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.ht.cloud.utils.BatchParamStatistics;
 import com.ht.cloud.utils.DateUtil;
@@ -55,25 +56,10 @@ import java.util.stream.Collectors;
 public class ParamDataController {
 
     @Autowired
-    private IRocketMQService rocketMQService;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
-
-    @Autowired
     private InstructionFeignService instructionFeignService;
 
     @Autowired
     private IBParamDataService paramDataService;
-
-    @Autowired
-    private IBCustomizedPackageService customizedPackageService;
-
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
-    private IRedisService redisService;
 
     /**
      * 获得历史遥测遥测参数数据(按照星时分组)

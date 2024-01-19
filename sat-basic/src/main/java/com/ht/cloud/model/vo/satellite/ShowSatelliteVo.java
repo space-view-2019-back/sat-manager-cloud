@@ -96,7 +96,7 @@ public class ShowSatelliteVo {
     /**
      * 主任设计师
      */
-    private Long chiefDesigner;
+    private String chiefDesigner;
 
     /**
      * 运管负责人

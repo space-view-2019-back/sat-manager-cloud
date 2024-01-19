@@ -117,12 +117,7 @@ public class TelemetryDataThread extends Thread {
             TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(
                     satellite.getId(), HexUtil.hexToBytes(msg.getTelemetryData()),
                     new TelemetryParseConfig(receiveInfo.getCurrentPlan().getId(), DateUtil.toTimestamp(LocalDateTime.now()), TelemetryParseConfig.DataTypeEnum.REALTIME, false));
-            switch (satellite.getFrameType()) {
-                case REGULAR ->
-                        ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, tcpData);
-                case ALNES ->
-                        ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_ALNES_TELEMETRY_FRAME_DATA_MSG, tcpData);
-            }
+            ServiceUtil.instance.getRocketMQService().syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satellite.getId().toString()), tcpData);
         } else {
             List<DataTransmissionMessageBO> transDataList = msg.getTransDatas();
             if (CollectionUtil.isNotEmpty(transDataList)) {

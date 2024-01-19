@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -33,4 +34,12 @@ public class TimeRangeVO {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     private LocalDateTime endTime;
 
+
+    @Override
+    public String toString() {
+        return "TimeRangeVO{" +
+                "startTime=" + LocalDateTimeUtil.formatNormal(startTime) +
+                ", endTime=" + LocalDateTimeUtil.formatNormal(endTime) +
+                '}';
+    }
 }

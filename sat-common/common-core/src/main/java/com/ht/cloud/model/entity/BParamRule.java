@@ -1,13 +1,21 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.bo.watch.WatchRuleHandleConfigDTO;
+import com.ht.cloud.model.enums.ParamJudgeTypeEnum;
+import com.ht.cloud.model.enums.RuleTypeEnum;
+import com.ht.cloud.model.enums.WatchTargetEnum;
+import com.ht.cloud.model.enums.WatchTypeEnum;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * <p>
@@ -116,4 +124,60 @@ public class BParamRule implements Serializable {
      */
     @TableField(exist = false)
     private List<BParamRule> associateRules;
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        BParamRule that = (BParamRule) o;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    public BWatchRule transRule(WatchRuleHandleConfigDTO configDTO) {
+        BWatchRule rule = new BWatchRule();
+        rule.setId(IdUtil.getSnowflakeNextId());
+        rule.setFormulaResult(Boolean.FALSE);
+        rule.setType(WatchTypeEnum.TELEMETRY_PARAM);
+        rule.setTypeId(paramId);
+        rule.setDisable(Boolean.FALSE);
+        rule.setFailHandleConfig(JacksonUtil.toJsonString(configDTO));
+        rule.setSatelliteId(satelliteId);
+        rule.setTarget(WatchTargetEnum.TELEMETRY_PARAM);
+        rule.setVersionId(IdUtil.getSnowflakeNextId());
+        rule.setValidCount(1);
+        //表达式装换
+        RuleTypeEnum ruleTypeEnum = RuleTypeEnum.getEnum(ruleType);
+        String formula = null;
+        try {
+            switch (ruleTypeEnum) {
+                case THRESHOLD -> {
+                    formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.BETWEEN.getCode(), paramId, ruleDesc.trim());
+                }
+                case DESC_NORMAL -> {
+                    formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.IN.getCode(), paramId, ruleDesc);
+                }
+                case DESC_ERROR -> {
+                    formula = String.format("%s(%s,%s)", ParamJudgeTypeEnum.NOT_IN.getCode(), paramId, ruleDesc);
+                }
+                case NO_CHANGE_OVER_TIME -> {
+                    formula = String.format("%s(%s)", ParamJudgeTypeEnum.REMAIN.getCode(), paramId);
+                }
+                case INCREASE_WITH_TIME -> {
+                    formula = String.format("%s(%s)", ParamJudgeTypeEnum.INCR.getCode(), paramId);
+                }
+                case RANGE_CHANGE -> {
+                    formula = String.format("%s(%s,true,%s)", ParamJudgeTypeEnum.RANGE_CHANGE.getCode(), paramId, Integer.valueOf(ruleDesc.split(",")[1]) / 2);
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("错误的参数ID ==》》 " + id);
+        }
+        rule.setFormula(formula);
+        return rule;
+    }
 }

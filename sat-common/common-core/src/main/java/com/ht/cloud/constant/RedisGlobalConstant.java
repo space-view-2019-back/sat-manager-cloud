@@ -273,12 +273,6 @@ public class RedisGlobalConstant {
     public static String HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION = "SMC:INSTRUCTION:INSTRUCTIONID:BINSTRUCTION";
 
     /**
-     * key:code  val:遥测参数
-     * 指令规则对应的表达式
-     */
-    public static String HASH_SMC_INSTRUCTION_PARAM = "SMC:INSTRUCTION:PARAM";
-
-    /**
      * 指令上行状态
      */
     public static String STRING_SMC_SATELLITE_UP_STATUS = "SMC:SATELLITE:UP_STATUS:%s";

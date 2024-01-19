@@ -99,9 +99,9 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void test() {
-        String source = "D:\\MV04_02300301_SC_20220720_002302_00000_0001.dat";
-        String output = "E:\\Download\\output\\";
-        dataTransmissionController.handleDataTransmissionFile(13L, null, source, output);
+        String source = "E:\\陀螺485_CA_80.0Mbps_1200.00MHz_202311050949571721331964549578754_28.dec";
+        String output = "E:\\output\\";
+        dataTransmissionController.handleDataTransmissionFile(1719910407820042261L, 1467747670138425344L, source, output);
     }
 
     @Test
@@ -124,18 +124,25 @@ public class SatDataTransmissionApplicationTests {
 
     @Test
     public void handlerDirectory() {
-        Map<String, Integer> satIdMap = new HashMap<>();
-        satIdMap.put("TM0101", 18);
-        String path = "E:\\test_data\\20230609";
+
+        Map<String, Long> satIdMap = new HashMap<>();
+
+        satIdMap.put("TM0401", 1719909060907421696L);
+        satIdMap.put("TM0402", 1719909060907421697L);
+        satIdMap.put("TM0403", 1719909060907421698L);
+        satIdMap.put("TM0404", 1719909060907421699L);
+
+        String path = "E:\\test_data\\frame\\地面站\\04组出厂前数传数据";
         Arrays.stream(com.ht.cloud.utils.FileUtil.ls(path)).forEach(file -> {
             if (file.isFile()) {
-                Integer satelliteId = satIdMap.get(file.getName().split("_")[0]);
-                try {
-                    new DataTransmissionHandler(satelliteId.longValue(), IdUtil.getSnowflakeNextId(), file.getPath(),
-                            file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY) + File.separator).handleFile();
-
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
+                Long satelliteId = satIdMap.get(file.getName().split("_")[0]);
+                if (ObjectUtil.isNotNull(satelliteId)) {
+                    try {
+                        new DataTransmissionHandler(satelliteId.longValue(), IdUtil.getSnowflakeNextId(), file.getPath(),
+                                file.getPath().replaceAll("\\.dat", cn.hutool.core.util.StrUtil.EMPTY) + File.separator).handleFile();
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
                 }
             }
         });

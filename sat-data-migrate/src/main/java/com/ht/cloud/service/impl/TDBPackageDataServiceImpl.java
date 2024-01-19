@@ -129,6 +129,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
     @Override
     public void dropTables(Long packageId) {
         for (TelemetryTypeEnum telemetryTypeEnum : typeEnumList) {
+            log.info("删除包{} 类型{}", packageId, telemetryTypeEnum.getDesc());
             this.safeExecute(MessageFormat.format("drop table b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
         }
     }

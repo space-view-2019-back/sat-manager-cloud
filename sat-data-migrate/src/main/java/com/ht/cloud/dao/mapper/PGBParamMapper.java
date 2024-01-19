@@ -3,6 +3,7 @@ package com.ht.cloud.dao.mapper;
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.ht.cloud.model.entity.BParam;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * <p>
@@ -15,4 +16,7 @@ import com.ht.cloud.model.entity.BParam;
 @DS("pgnew")
 public interface PGBParamMapper extends BaseMapper<BParam> {
 
+    void dropRoleParam(@Param("satelliteId") Long satelliteId);
+
+    void dropUserParam(@Param("satelliteId") Long satelliteId);
 }

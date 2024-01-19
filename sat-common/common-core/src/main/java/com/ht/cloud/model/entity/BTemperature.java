@@ -1,5 +1,7 @@
 package com.ht.cloud.model.entity;
 
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -22,6 +24,7 @@ public class BTemperature implements Serializable {
     /**
      * 主键-雪花算法
      */
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**

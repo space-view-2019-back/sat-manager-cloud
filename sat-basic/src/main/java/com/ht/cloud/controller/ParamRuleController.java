@@ -8,7 +8,6 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.model.dto.QueryParamRuleDto;
@@ -17,7 +16,6 @@ import com.ht.cloud.model.enums.RuleTypeEnum;
 import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
-import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -42,8 +40,6 @@ public class ParamRuleController {
     private IBParamRuleService paramRuleService;
     @Autowired
     private IBParamService paramService;
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
     @Autowired
     private IRedisService redisService;
     @Autowired
@@ -82,11 +78,7 @@ public class ParamRuleController {
         }
         BParam cachParam = paramService.getById(bParamRule.getParamId());
         if (ObjectUtil.isEmpty(cachParam)) {
-            BCustomizedParam customizedParam = customizedParamService.getById(bParamRule.getParamId());
-            if (ObjectUtil.isEmpty(customizedParam)) {
-                return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
-            }
-            cachParam = BParam.convertBCustomizedParam(customizedParam);
+            return CommonResponse.error(bParamRule.getParaCode() + " 不存在，请检查....");
         }
         result = checkParamRule(bParamRule);
         if (!result.isStatus()) {
@@ -94,7 +86,7 @@ public class ParamRuleController {
         }
         if (bParamRule.getIsAssociated()) {
             if (CollectionUtil.isNotEmpty(bParamRule.getAssociateRules())) {
-                Map<String, List<BParamRule>> countMap = bParamRule.getAssociateRules().stream().collect(Collectors.groupingBy(item -> item.getParaCode()));
+                Map<String, List<BParamRule>> countMap = bParamRule.getAssociateRules().stream().collect(Collectors.groupingBy(BParamRule::getParaCode));
                 for (List<BParamRule> rules : countMap.values()) {
                     if (rules.size() > 1) {
                         return CommonResponse.error("管理规则存在重复配置");
@@ -104,10 +96,7 @@ public class ParamRuleController {
                 for (BParamRule associateRule : bParamRule.getAssociateRules()) {
                     BParam checkParam = paramService.getById(associateRule.getParamId());
                     if (ObjectUtil.isEmpty(checkParam)) {
-                        BCustomizedParam customizedParam = customizedParamService.getById(associateRule.getParamId());
-                        if (ObjectUtil.isEmpty(customizedParam)) {
-                            return CommonResponse.error(associateRule.getParaCode() + " 不存在，请检查....");
-                        }
+                        return CommonResponse.error(associateRule.getParaCode() + " 不存在，请检查....");
                     }
                     result = checkParamRule(associateRule);
                     if (!result.isStatus()) {
@@ -143,8 +132,6 @@ public class ParamRuleController {
             paramRuleService.saveOrUpdate(bParamRule);
         }
         pushParamRuleMessage(bParamRule.getParamId(), message);
-        // 刷新参数判读规则缓存
-        resetParamRuleCache();
         return CommonResponse.success("");
     }
 
@@ -277,8 +264,6 @@ public class ParamRuleController {
                 pushParamRuleMessage(paramRule.getParamId(), message);
             }
         }
-        // 刷新参数判读规则缓存
-        resetParamRuleCache();
         return CommonResponse.success("");
     }
 
@@ -365,23 +350,6 @@ public class ParamRuleController {
         return CommonResponse.success(paramRuleList);
     }
 
-    /**
-     * 刷新参数判读规则缓存
-     */
-    @RequestMapping("/resetParamRuleCache")
-    @SaCheckPermission(value = "satelliteManagement:display")
-    public CommonResponse<?> resetParamRuleCache() {
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            // 刷新参数判读规则缓存
-            CacheService.buildParamIdRulesCache();
-            try {
-                satTelemetryConsumerFeignService.resetHealthMonitorCache();
-            } catch (Exception e) {
-                log.error(e.getMessage(), e);
-            }
-        });
-        return CommonResponse.success();
-    }
 
     /**
      * 根据id查询判读规则

@@ -128,4 +128,8 @@ public class BParamData implements Serializable {
                 ", paraCode='" + paraCode + '\'' +
                 '}';
     }
+
+    public String dingErrorMsg() {
+        return String.format(String.format("> %s : %s(0x%s)", paraCode, paramValueDetail, rawValue));
+    }
 }

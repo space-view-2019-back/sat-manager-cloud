@@ -16,7 +16,7 @@ public class OperateInsDTO {
     private List<Long> insList;
 
 //    @NotNull(message = "指令状态必填")
-//    private InstructionAddStatusEnum status;
+//    private ApplyStatus status;
 
     @NotNull(message = "是否同意必填")
     private Boolean success;

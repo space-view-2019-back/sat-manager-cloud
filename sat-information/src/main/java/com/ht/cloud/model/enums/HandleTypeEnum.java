@@ -20,7 +20,9 @@ public enum HandleTypeEnum {
     DATE_LENGTH(5, "日期"),
     TIME_LENGTH(6, "时间"),
     PACKAGE_SEQ(7, "包序号"),
-    RESERVE(9, "保留字");
+    RESERVE(9, "保留字"),
+    VERSION(10, "版本号"),
+    ;
 
     private Integer type; // handleType
     private String desc; // 描述值

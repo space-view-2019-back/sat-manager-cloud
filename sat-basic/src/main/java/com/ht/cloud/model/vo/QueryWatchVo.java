@@ -1,7 +1,9 @@
 package com.ht.cloud.model.vo;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.entity.BError;
+import com.ht.cloud.model.entity.BWatchApplyCache;
 import com.ht.cloud.model.entity.BWatchRule;
 import com.ht.cloud.model.enums.WatchTargetEnum;
 import lombok.AllArgsConstructor;
@@ -17,6 +19,12 @@ import java.util.Map;
 @AllArgsConstructor
 @NoArgsConstructor
 public class QueryWatchVo {
+
+    /**
+     * 数据ID
+     */
+    private Long dataId;
+
 
     /**
      * 描述
@@ -44,8 +52,36 @@ public class QueryWatchVo {
     private String updateUser;
 
     /**
+     * 审批信息
+     */
+    private BWatchApplyCache applyCache;
+
+
+    private boolean disable;
+
+    private Long unitId;
+
+    @TableField(exist = false)
+    private String commitUser;
+
+
+    private String titleInfo;
+
+    /**
+     * 版本号
+     */
+    private Long versionId;
+
+    /**
      * 更新时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
+
+    /**
+     * 卫星id
+     */
+    private Long satelliteId;
+
+    private Boolean formulaResult;
 }

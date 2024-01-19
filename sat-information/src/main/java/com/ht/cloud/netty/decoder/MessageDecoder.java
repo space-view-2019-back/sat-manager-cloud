@@ -75,6 +75,7 @@ public class MessageDecoder extends LengthFieldBasedFrameDecoder {
         switch (msg.getTypeEnum()) {
             /* 心跳直接过滤掉 */
             case HEARTBEAT:
+//                log.info("{} 解析信息：{}", msg.getSatellite().getCnName(), msg.getLogBuffer().toString());
                 return null;
             case ACK:
             case INSTRUCTION:

@@ -1,15 +1,24 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.enums.WatchTargetEnum;
 import com.ht.cloud.model.enums.WatchTypeEnum;
+import com.ht.cloud.model.vo.watch.WatchRuleLogVo;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.*;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * <p>
@@ -65,6 +74,10 @@ public class BWatchRule implements Serializable {
      * 判读公式
      */
     private String formula;
+    /**
+     * 判读公式(中文)
+     */
+    private String chineseFormula;
 
     /**
      * 判读通过执行措施
@@ -82,27 +95,10 @@ public class BWatchRule implements Serializable {
     private Long satelliteId;
 
     /**
-     * 状态，true-启用 false-禁用
-     */
-    private boolean status;
-
-    /**
      * 分组ID
      */
     private WatchTargetEnum target;
 
-    /**
-     * 前端用
-     */
-    @TableField(exist = false)
-    private Long fakeId;
-
-
-    /**
-     * 规则订阅的时候用
-     */
-    @TableField(exist = false)
-    private Long  subscribeId;
 
     /**
      * 描述
@@ -110,20 +106,102 @@ public class BWatchRule implements Serializable {
     private String ruleDesc;
 
     /**
-     * 操作人员
+     * 描述
      */
-    private Long updateUserId;
-
-    /**
-     * 更新时间
-     */
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-    private LocalDateTime updateTime;
+    private String ruleTitle;
 
 
     /**
-     * ID判读公式
+     * 版本号
+     */
+    private Long versionId;
+
+
+    private boolean disable;
+
+    private Boolean formulaResult;
+
+    private Integer validCount;
+
+    /**
+     * 校对人
+     */
+    @JsonIgnore
+    private String verifyInfo;
+
+    /**
+     * 审核人
+     */
+    @JsonIgnore
+    private String applyInfo;
+
+
+    private Long unitId;
+
+    /*========================虚拟字段=======================*/
+
+    @TableField(exist = false)
+    private List<InstructionApplyInfoDTO> verifyList = new ArrayList<>();
+
+    @TableField(exist = false)
+    private List<InstructionApplyInfoDTO> applyList = new ArrayList<>();
+
+    @TableField(exist = false)
+    private String unitInfo;
+
+    /**
+     * 提交人
      */
     @TableField(exist = false)
-    private String idFormula;
+    private Long commitUserId;
+
+    @TableField(exist = false)
+    private String commitUser;
+
+    @TableField(exist = false)
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
+    private LocalDateTime updateTime;
+
+    @TableField(exist = false)
+    private String titleInfo;
+
+    public BWatchRule(Long typeId, String ruleTitle) {
+        this.typeId = typeId;
+        this.ruleTitle = ruleTitle;
+    }
+
+    public void initApplyInfo() {
+        if (StrUtil.isNotEmpty(applyInfo)) {
+            this.applyList = JacksonUtil.jsonToList(applyInfo, InstructionApplyInfoDTO.class);
+        }
+        if (StrUtil.isNotEmpty(verifyInfo)) {
+            this.verifyList = JacksonUtil.jsonToList(verifyInfo, InstructionApplyInfoDTO.class);
+        }
+    }
+
+    public void applyInfoToJson() {
+        this.applyInfo = JacksonUtil.toJsonString(applyList);
+        this.verifyInfo = JacksonUtil.toJsonString(verifyList);
+    }
+
+    public BWatchRule(Long id, WatchTypeEnum type, Long satelliteId, String ruleDesc) {
+        this.id = id;
+        this.type = type;
+        this.satelliteId = satelliteId;
+        this.ruleDesc = ruleDesc;
+    }
+
+    public String transLogData(String paramInfo, String unitInfo) {
+        return JacksonUtil.toJsonString(new WatchRuleLogVo(ruleTitle, paramInfo, unitInfo));
+    }
+
+    public String totalDesc() {
+        return String.format("%s@%s", ruleTitle, id);
+    }
+
+
+    public String transHistoryData() {
+        return JacksonUtil.toJsonString(Arrays.asList(this));
+    }
+
 }

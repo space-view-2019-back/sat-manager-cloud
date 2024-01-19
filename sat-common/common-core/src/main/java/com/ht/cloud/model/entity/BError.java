@@ -2,6 +2,7 @@ package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -79,6 +80,27 @@ public class BError implements Serializable {
      * 卫星id
      */
     private Long satelliteId;
+
+    public BError(String code, String name, Integer level) {
+        this.code = code;
+        this.name = name;
+        this.level = level;
+    }
+
+    public BError(Long id, String code, String name, String mainSystem, String relatedSystem, Integer presetLevel, Integer level, Integer priority) {
+        this.id = id;
+        this.code = code;
+        this.name = name;
+        this.mainSystem = mainSystem;
+        this.relatedSystem = relatedSystem;
+        this.presetLevel = presetLevel;
+        this.level = level;
+        this.priority = priority;
+    }
+
+    public String transLogData() {
+        return JacksonUtil.toJsonString(new BError(code, name, level));
+    }
 
 
 }

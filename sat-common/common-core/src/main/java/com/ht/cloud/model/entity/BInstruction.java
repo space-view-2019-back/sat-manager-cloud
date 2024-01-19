@@ -1,21 +1,22 @@
 package com.ht.cloud.model.entity;
 
-import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
 import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.OperateType;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.StrUtil;
 import lombok.*;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -47,7 +48,7 @@ public class BInstruction implements Serializable {
     private String code;
 
     /**
-     * 文件代号
+     * 星上代号
      */
     private String fileCode;
 
@@ -96,17 +97,28 @@ public class BInstruction implements Serializable {
     /**
      * 校对人
      */
-    private Long verifyId;
+    @JsonIgnore
+    private String verifyInfo;
 
     /**
      * 审核人
      */
+    @JsonIgnore
     private String applyInfo;
+
+    /**
+     * 审批发起人
+     */
+    private Long commitUserId;
+
+    private Long versionId;
+
+    private Long verifyId;
 
     /**
      * 指令当前状态
      */
-    private InstructionAddStatusEnum status;
+    private ApplyStatus status;
 
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private LocalDateTime updateTime;
@@ -114,7 +126,7 @@ public class BInstruction implements Serializable {
     /**
      * 操作类型（会记录最后一个类型）
      */
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
     @TableField(exist = false)
     private String groupInfo;
@@ -132,40 +144,49 @@ public class BInstruction implements Serializable {
     private String typeDesc;
 
     @TableField(exist = false)
+    private List<InstructionApplyInfoDTO> verifyInfoList;
+
+    @TableField(exist = false)
     private List<InstructionApplyInfoDTO> applyInfoList;
 
-    public void setApplyInfo(String applyInfo) {
-        this.applyInfo = applyInfo;
-        if(StrUtil.isNotEmpty(applyInfo)){
-            this.applyInfoList = JacksonUtil.jsonToList(applyInfo,InstructionApplyInfoDTO.class);
-        }else{
-            applyInfoList = new ArrayList<>();
+    public SInstructionUpdateLog newLog(LocalDateTime now, Long curUserId, boolean complete) {
+        SInstructionUpdateLog addLog = new SInstructionUpdateLog();
+        addLog.setInsStatus(getStatus());
+        addLog.setInsId(getId());
+        addLog.setOperateType(getOperateType());
+        addLog.setCreateTime(now);
+        addLog.setCreateUserId(curUserId);
+        addLog.setCommitUserId(getCommitUserId());
+        addLog.setComplete(complete);
+        addLog.setVersionId(versionId);
+        addLog.setSatelliteId(satelliteId);
+        if (CollectionUtil.isNotEmpty(applyInfoList)) {
+            addLog.setApplyInfo(JacksonUtil.toJsonString(applyInfoList));
+        }
+        if (CollectionUtil.isNotEmpty(verifyInfoList)) {
+            addLog.setVerifyInfo(JacksonUtil.toJsonString(verifyInfoList));
+        }
+
+        if (StrUtil.isNotBlank(applyInfo) && StrUtil.isBlank(addLog.getApplyInfo())) {
+            addLog.setApplyInfo(applyInfo);
+        }
+        if (StrUtil.isNotBlank(verifyInfo) && StrUtil.isBlank(addLog.getVerifyInfo())) {
+            addLog.setVerifyInfo(verifyInfo);
+        }
+        return addLog;
+    }
+
+    public void initApplyInfo() {
+        if (StrUtil.isNotEmpty(applyInfo)) {
+            this.applyInfoList = JacksonUtil.jsonToList(applyInfo, InstructionApplyInfoDTO.class);
+        }
+        if (StrUtil.isNotEmpty(verifyInfo)) {
+            this.verifyInfoList = JacksonUtil.jsonToList(verifyInfo, InstructionApplyInfoDTO.class);
         }
     }
 
-    public void changeApplyStatus(Long userId,InstructionAddStatusEnum status) {
-        applyInfoList.stream().filter(item->item.getId().equals(userId)).forEach(item->item.setStatus(status));
-    }
-
-    public boolean isApplyFinish() {
-        if(CollectionUtil.isEmpty(applyInfoList)){
-            return false;
-        }
-       return applyInfoList.stream().filter(item->InstructionAddStatusEnum.APPLY_SUCCESS.equals(item.getStatus()) ).count()
-                == applyInfoList.size();
-    }
-
-    public void saveApplyInfo(){
-        this.applyInfo = applyInfoJson();
-    }
-
-    public String applyInfoJson(){
-        return JacksonUtil.toJsonString(applyInfoList);
-    }
-
-    public void saveApplyInfoList(List<InstructionApplyInfoDTO> applyInfoList){
-        this.applyInfoList = applyInfoList;
-        this.applyInfo = JacksonUtil.toJsonString(applyInfoList);
+    public void resetVersion() {
+        this.versionId = IdUtil.getSnowflakeNextId();
     }
 
 }

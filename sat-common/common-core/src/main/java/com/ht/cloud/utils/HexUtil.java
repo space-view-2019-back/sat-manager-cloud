@@ -96,6 +96,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
         return intArray;
     }
 
+    public static long parseLong(String hex) {
+        return Long.parseLong(hex, 16);
+    }
+
     /**
      * 16进制字符串转2进制字符串（已优化）
      */
@@ -246,6 +250,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      */
     public static byte[] hexToBytes(String hexString) {
         int length = hexString.length();
+        if (length % 2 == 1) {
+            hexString = "0" + hexString;
+            length++;
+        }
         byte[] byteArray = new byte[length / 2];
         for (int i = 0, j = 0; i < length; i += 2, j++) {
             char highChar = hexString.charAt(i);

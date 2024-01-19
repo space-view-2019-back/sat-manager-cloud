@@ -5,8 +5,8 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
-import com.ht.cloud.model.enums.OperateTypeEnum;
+import com.ht.cloud.model.enums.ApplyStatus;
+import com.ht.cloud.model.enums.OperateType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -39,14 +39,19 @@ public class SInstructionUpdateLog implements Serializable {
     private Long insId;
 
     /**
+     * satellite表id
+     */
+    private Long satelliteId;
+
+    /**
      * 指令状态
      */
-    private InstructionAddStatusEnum insStatus;
+    private ApplyStatus insStatus;
 
     /**
      * 操作状态
      */
-    private OperateTypeEnum operateType;
+    private OperateType operateType;
 
     /**
      * 之前值
@@ -72,6 +77,20 @@ public class SInstructionUpdateLog implements Serializable {
      * 审核人
      */
     private String applyInfo;
+
+    /**
+     * 审核人
+     */
+    private String verifyInfo;
+
+    /**
+     * 审批发起人
+     */
+    private Long commitUserId;
+
+    private Long versionId;
+
+    private boolean complete;
 
     /**
      * 创建时间

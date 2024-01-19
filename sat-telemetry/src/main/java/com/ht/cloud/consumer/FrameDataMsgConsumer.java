@@ -9,6 +9,7 @@ import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.utils.JacksonUtil;
@@ -25,6 +26,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -50,30 +53,29 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 
     private DefaultMQPushConsumer canFrameConsumer;
 
+    @Autowired
+    private IBSatelliteService satelliteService;
+
     private boolean canFrameConsumeSuspended = false;
 
     @Override
     public void run(String... args) throws Exception {
-        if (!"sat-telemetry-consumer".equals(applicationName)) {
+        if (CacheManager.isParamQuery(applicationName)) {
             log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
             return;
         }
-
         log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            try {
-                buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
 
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            try {
-                buildConsumer(RocketMQGlobalConstant.TOPIC_ALNES_TELEMETRY_FRAME_DATA_MSG, RocketMQGlobalConstant.CONSUMER_ALNES_TELEMETRY_FRAME_DATA_MSG_GROUP);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        satelliteList.forEach(satellite -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    String satelliteId = satellite.getId().toString();
+                    buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId), RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP.concat(satelliteId));
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
         });
 
         CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -172,6 +174,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
             }
             return ConsumeOrderlyStatus.SUCCESS;
         });
+        log.info(" 遥测解析订阅创建 {}", topic);
         consumer.start();
         return consumer;
     }

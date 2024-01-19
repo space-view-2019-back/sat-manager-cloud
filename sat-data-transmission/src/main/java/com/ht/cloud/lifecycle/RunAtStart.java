@@ -161,55 +161,51 @@ public class RunAtStart implements ApplicationRunner {
         LocalDateTime taskStartTime = null;
         String dingMsgFmt = "数传文件:%s,%s到%s未匹配到数传记录,请留意！！！";
         String dingMsg = null;
-
-        /*国标类型的数传文件格式，需要用圈号去匹配时间 */
-        if (fileName.matches(".*.R0.dat")) {
-            periodNum = Integer.valueOf(fileInfo[2]);
-            taskStartTime = LocalDateTime.now();
-            dingMsgFmt = "数传文件:%s,圈号【%s】未匹配到数传记录,请留意！！！";
-            dingMsg = String.format(dingMsgFmt, fileName, periodNum);
-        } else {
-            String bitMark = fileInfo[1];
-            taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
-            log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
-            List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
-            if (CollectionUtil.isNotEmpty(stations)) {
-                station = stations.get(0);
-                log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+        BDataTransmissionTask curTask = null;
+        if (!satellite.getEnName().contains("DFHY")) {
+            /*国标类型的数传文件格式，需要用圈号去匹配时间 */
+            if (fileName.matches(".*.R0.dat")) {
+                periodNum = Integer.valueOf(fileInfo[2]);
+                taskStartTime = LocalDateTime.now();
+                dingMsgFmt = "数传文件:%s,圈号【%s】未匹配到数传记录,请留意！！！";
+                dingMsg = String.format(dingMsgFmt, fileName, periodNum);
             } else {
-                log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+                String bitMark = fileInfo[1];
+                taskStartTime = DateUtil.parseLocalDateTime(fileInfo[3] + fileInfo[4], "yyyyMMddHHmmss");
+                log.info("检测到数传文件名中存在地面站标识{}..", bitMark);
+                List<BStation> stations = this.stationService.lambdaQuery().eq(BStation::getBitMark, bitMark).list();
+                if (CollectionUtil.isNotEmpty(stations)) {
+                    station = stations.get(0);
+                    log.info("数传文件中的地面站标识{}在数据库中存在，为{}", bitMark, station.getName());
+                } else {
+                    log.info("数传文件中的地面站标识{}在数据库中不存在!!!", bitMark);
+                }
+                DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
+                Map<Long, Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long, Integer>>() {
+                });
+                int threshold = 30;
+                if (null != cfgMap.get(satellite.getId())) {
+                    threshold = cfgMap.get(satellite.getId());
+                }
+                start = taskStartTime.minusMinutes(threshold);
+                end = taskStartTime.plusMinutes(threshold);
+                dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));
             }
-            DEnumerate enumCfg = enumerateService.lambdaQuery().eq(DEnumerate::getLabel, "DataTransIntervalTime").one();
-            Map<Long, Integer> cfgMap = JacksonUtil.parseObject(enumCfg.getValue(), new TypeReference<Map<Long, Integer>>() {
-            });
-            int threshold = 30;
-            if (null != cfgMap.get(satellite.getId())) {
-                threshold = cfgMap.get(satellite.getId());
+            List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
+                    .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
+                    .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
+                    .eq(ObjectUtil.isNotNull(periodNum), BDataTransmissionTask::getPeriodNum, periodNum)
+                    .between(ObjectUtil.isNotNull(start), BDataTransmissionTask::getScheduledStartTime, start, end)
+                    .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
+                    .list();
+            if (CollectionUtil.isEmpty(transmissionTasks)) {
+                log.error(dingMsg);
+                DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName() + " " + DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
+                        dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
+                ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
+                return;
             }
-            start = taskStartTime.minusMinutes(threshold);
-            end = taskStartTime.plusMinutes(threshold);
-            dingMsg = String.format(dingMsgFmt, fileName, LocalDateTimeUtil.formatNormal(start), LocalDateTimeUtil.formatNormal(end));
-        }
-        List<BDataTransmissionTask> transmissionTasks = this.dataTransmissionTaskService.lambdaQuery()
-                .eq(BDataTransmissionTask::getSatelliteId, satellite.getId())
-                .eq(ObjectUtil.isNotNull(station), BDataTransmissionTask::getStationId, station == null ? -1L : station.getId())
-                .eq(ObjectUtil.isNotNull(periodNum), BDataTransmissionTask::getPeriodNum, periodNum)
-                .between(ObjectUtil.isNotNull(start), BDataTransmissionTask::getScheduledStartTime, start, end)
-                .orderByDesc(BDataTransmissionTask::getScheduledStartTime)
-                .list();
-        if (CollectionUtil.isEmpty(transmissionTasks)) {
-            log.error(dingMsg);
-            DingTalkMessage dingTalkMsg = new DingTalkMessage(satellite.getId(), satellite.getCnName() + " " + DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getDesc(),
-                    dingMsg, DingTalkLogEnum.DATA_TRANS_MATCH_ERROR.getValue());
-            ServiceUtil.serviceUtil.rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
-            return;
-        }
-        try {
-            List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
-            });
-            dbHandleTypes.sort(Comparator.comparing(TaskDataHandleTypeDTO::getHandleType));
-            dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
-            BDataTransmissionTask curTask = transmissionTasks.get(0);
+            curTask = transmissionTasks.get(0);
             if (transmissionTasks.size() > 1) {
                 LocalDateTime checkTime = taskStartTime;
                 curTask = transmissionTasks.stream()
@@ -217,6 +213,15 @@ public class RunAtStart implements ApplicationRunner {
                         .collect(Collectors.toList())
                         .get(0);
             }
+        } else {
+            curTask = new BDataTransmissionTask();
+            curTask.setId(IdUtil.getSnowflakeNextId());
+        }
+        try {
+            List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
+            });
+            dbHandleTypes.sort(Comparator.comparing(TaskDataHandleTypeDTO::getHandleType));
+            dbHandleTypes.remove(new TaskDataHandleTypeDTO(TaskDataTypeEnum.TELEMETRY_FRAME_FILE.getType()));
             /*任务数据入库*/
             BTaskData data = new BTaskData(
                     TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE,

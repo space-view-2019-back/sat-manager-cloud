@@ -235,6 +235,10 @@ public class SatProvider extends BaseProvider {
 
     private String generateData(String satHex, String tarHex, InformationTypeEnum typeEnum, String telemetryData, LocalDateTime now, Boolean needEncrypt) {
         StringBuffer dataBlock = new StringBuffer();
+        // XT要求保留
+        if (versionConfig != null) {
+            dataBlock.append(transBitValue(versionConfig.getHandleDetail()));
+        }
         // 卫星标识
         dataBlock.append(transBitValue(satHex));
         // 信源地址

@@ -2,7 +2,6 @@ package com.ht.cloud.cache;
 
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.entity.BParam;
-import com.ht.cloud.service.IBCustomizedParamService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
@@ -35,9 +34,6 @@ public class RedisCacheInitializer implements CommandLineRunner {
     @Autowired
     private IBParamService paramService;
 
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
-
     @Override
     public void run(String... args) {
         /* 缓存热点数据到Redis */
@@ -68,9 +64,6 @@ public class RedisCacheInitializer implements CommandLineRunner {
         /* 查询所有的遥测参数 */
         List<BParam> params = paramService.list();
         /* 查询用户自定义参数并将其转换为BParam */
-        customizedParamService.list()
-                .forEach(customizedParam -> params.add(BParam.convertBCustomizedParam(customizedParam)));
-
         Map<Long, List<BParam>> satelliteIdBParamsMap = params.stream().collect(Collectors.groupingBy(BParam::getSatelliteId));
         satelliteIdBParamsMap.forEach((satelliteId, bParams) -> {
             Map<String, String> paraCodeBParamMap = new HashMap<>();
@@ -91,8 +84,5 @@ public class RedisCacheInitializer implements CommandLineRunner {
                 .collect(Collectors.toMap(e -> e.getId().toString(), JacksonUtil::toJsonString));
         SpringUtil.getBean(IRedisService.class).del(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID);
         SpringUtil.getBean(IRedisService.class).hSetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAM_PARAMID, paramIdParamJsonMap);
-        SpringUtil.getBean(IBCustomizedParamService.class)
-                .list()
-                .forEach(item -> paramIdParamJsonMap.put(item.getId().toString(), JacksonUtil.toJsonString(BParam.convertBCustomizedParam(item))));
     }
 }

@@ -19,6 +19,7 @@ import com.ht.cloud.model.enums.UserPermissionTypeEnum;
 import com.ht.cloud.model.enums.UserStatusEnum;
 import com.ht.cloud.model.vo.RouterVO;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.CacheService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -40,10 +41,11 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements ISUserService {
+    private Map<Long, SUser> satMap = Collections.synchronizedMap(new HashMap<>());
+
     @Autowired
     private SUserMapper userMapper;
 
-    private Map<Long, SUser> satMap = Collections.synchronizedMap(new HashMap<>());
     @Autowired
     private IRRoleParamService roleParamService;
 
@@ -63,19 +65,10 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
     private ISMenuService menuService;
 
     @Autowired
-    private IBParamService paramService;
-
-    @Autowired
-    private IBCustomizedParamService customizedParamService;
-
-    @Autowired
     private ICustomRedisService customRedisService;
 
     @Autowired
     private IBPackageService packageService;
-
-    @Autowired
-    private IBCustomizedPackageService customizedPackageService;
 
     @Override
     public Page<SUser> listPage(QueryUserDTO query) {
@@ -185,9 +178,9 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         parentIdMenusMap.forEach((parentMenuId, childrenMenu) -> {
             if (!SystemGlobalConstant.TOP_MENU_ID.equals(parentMenuId)) {
                 SMenu parentMenu = idsMenuMap.get(parentMenuId);
-                if(ObjectUtil.isNull(parentMenu)){
-                    log.error("错误的ID {}",parentMenuId);
-                    childrenMenu.forEach(item->{
+                if (ObjectUtil.isNull(parentMenu)) {
+                    log.error("错误的ID {}", parentMenuId);
+                    childrenMenu.forEach(item -> {
                         log.error("错误的 childrenMenu ID {}", JacksonUtil.toJsonString(item));
                     });
                     return;
@@ -354,24 +347,24 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
         TimeInterval timeInterval = DateUtil.timer();
         if (CollectionUtil.isNotEmpty(roleIds)) {
             List<String> roleParamList = roleParamService.getRoleParam(roleIds);
-            log.info("roleParamList 耗时 {} ms",timeInterval.intervalMs());
+            log.info("roleParamList 耗时 {} ms", timeInterval.intervalMs());
             timeInterval.restart();
             timeInterval.restart();
             if (CollectionUtil.isNotEmpty(roleParamList)) {
                 /* 区分系统参数 和自定义参数 */
-                roleParamList.forEach(item->{
-                    if(StrUtil.isNotEmpty(item)){
-                        String customized =  item.substring(0,1);
-                        Long paramId =  Long.valueOf(item.substring(2));
-                        if(SystemGlobalConstant.ONE.equals(customized)){
+                roleParamList.forEach(item -> {
+                    if (StrUtil.isNotEmpty(item)) {
+                        String customized = item.substring(0, 1);
+                        Long paramId = Long.valueOf(item.substring(2));
+                        if (SystemGlobalConstant.ONE.equals(customized)) {
                             cusParamIds.add(paramId);
-                        }else{
+                        } else {
                             paramIds.add(paramId);
                         }
                     }
                 });
             }
-            log.info("查询角色系统参数 耗时 {} ms",timeInterval.intervalMs());
+            log.info("查询角色系统参数 耗时 {} ms", timeInterval.intervalMs());
             timeInterval.restart();
         }
         /* 查询用户申请的参数 */
@@ -399,73 +392,55 @@ public class SUserServiceImpl extends ServiceImpl<SUserMapper, SUser> implements
                         default:
                     }
                 });
-        log.info("查询用户申请的参数 耗时 {} ms",timeInterval.intervalMs());
+        log.info("查询用户申请的参数 耗时 {} ms", timeInterval.intervalMs());
         timeInterval.restart();
 
         List<UserCacheParam> normalParamList = new ArrayList<>();
         /* 正常参数 */
         if (CollectionUtil.isNotEmpty(paramIds)) {
-            Map<Long, BParam> idBParamMap = this.customRedisService.getIdBParamMap();
-            log.info("参数缓存获取 耗时 {} ms",timeInterval.intervalMs());
+            log.info("参数缓存获取 耗时 {} ms", timeInterval.intervalMs());
             timeInterval.restart();
             paramIds.forEach(paramId -> {
-                BParam param = idBParamMap.get(paramId);
-                if(ObjectUtil.isNotNull(param) && ObjectUtil.isNotNull( param.getPkgId())){
+                BParam param = CacheService.getParamCache(paramId.toString());
+                if (ObjectUtil.isNotNull(param) && ObjectUtil.isNotNull(param.getPkgId())) {
                     normalParamList.add(UserCacheParam.newCacheParam(param));
-                }else{
-//                    log.error("出现错误参数，请留意检查！！！【{}】",paramId);
+                } else {
+                    log.error("出现错误参数，请留意检查！！！【{}】", paramId);
                 }
             });
-            log.info("正常参数添加转换 耗时 {} ms",timeInterval.intervalMs());
+            log.info("正常参数添加转换 耗时 {} ms", timeInterval.intervalMs());
             timeInterval.restart();
         }
         UserCacheInfo userCacheInfo = new UserCacheInfo();
-       if(CollectionUtil.isNotEmpty(normalParamList)){
-            Set<Long> packageIdSet = normalParamList.stream().map(item->item.getPkgId()).collect(Collectors.toSet());
-            Map<Long,List<UserCachePackage>> cachePackageMap = packageService.lambdaQuery().in(BPackage::getId,packageIdSet).list().stream().map(item->UserCachePackage.newCachePackage(item))
+        if (CollectionUtil.isNotEmpty(normalParamList)) {
+            // 获取参数所属包id
+            Set<Long> packageIdSet = normalParamList.stream()
+                    .map(UserCacheParam::getPkgId)
+                    .collect(Collectors.toSet());
+            // 查询包并转换成UserCachePackage再根据satelliteId归类
+            Map<Long, List<UserCachePackage>> cachePackageMap = packageService.lambdaQuery()
+                    .in(BPackage::getId, packageIdSet)
+                    .list()
+                    .stream()
+                    .map(UserCachePackage::newCachePackage)
                     .collect(Collectors.groupingBy(UserCachePackage::getSatelliteId));
-            Map<Long,List<UserCacheParam>> cacheParamMap =  normalParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getPkgId));
-            cachePackageMap.forEach((satId,pkgList)->{
-               Collections.sort(pkgList, Comparator.comparing(UserCachePackage::getPkgCode));
-               UserCacheSatellite cacheSatellite = new UserCacheSatellite(satId);
-               cacheSatellite.setCachePackageList(pkgList);
-               pkgList.forEach((pkgInfo)->{
-                   List<UserCacheParam> cacheParamList =  cacheParamMap.get(pkgInfo.getId());
-                   Collections.sort(cacheParamList, Comparator.comparing(UserCacheParam::getParaCode));
-                   pkgInfo.setCacheParamList(cacheParamList);
-               });
-               userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
-           });
-           log.info("正常包参映射 耗时 {} ms",timeInterval.intervalMs());
-           timeInterval.restart();
-       }
-        List<UserCacheParam> customizedParamList = new ArrayList<>();
-        /* 自定义参数 */
-        customizedParamService.lambdaQuery().eq(BCustomizedParam::getUserId, userId).or(CollectionUtil.isNotEmpty(cusParamIds), item -> item.in(BCustomizedParam::getId, cusParamIds)).list().forEach(item -> {
-            customizedParamList.add(UserCacheParam.newCacheParam(BParam.convertBCustomizedParam(item)));
-        });
-        log.info("自定义参数 耗时 {} ms",timeInterval.intervalMs());
-        timeInterval.restart();
-        if(CollectionUtil.isNotEmpty(customizedParamList)){
-            Set<Long> packageIdSet = customizedParamList.stream().map(item->item.getPkgId()).collect(Collectors.toSet());
-            Map<Long,List<UserCachePackage>> cachePackageMap = customizedPackageService.lambdaQuery().in(BCustomizedPackage::getId,packageIdSet).list().stream()
-                    .map(item->UserCachePackage.newCachePackage(BPackage.convertBCustomizedPackage(item)))
-                    .collect(Collectors.groupingBy(UserCachePackage::getSatelliteId));
-            Map<Long,List<UserCacheParam>> cacheParamMap =  customizedParamList.stream().collect(Collectors.groupingBy(UserCacheParam::getPkgId));
-            cachePackageMap.forEach((satId,pkgList)->{
+            // 将参数根据包id分组
+            Map<Long, List<UserCacheParam>> cacheParamMap = normalParamList.stream()
+                    .collect(Collectors.groupingBy(UserCacheParam::getPkgId));
+            cachePackageMap.forEach((satId, pkgList) -> {
                 Collections.sort(pkgList, Comparator.comparing(UserCachePackage::getPkgCode));
-                UserCacheSatellite cacheSatellite = userCacheInfo.getCacheSatelliteMap().getOrDefault(satId,new UserCacheSatellite(satId));
-                cacheSatellite.getCachePackageList().addAll(pkgList);
-                pkgList.forEach((pkgInfo)->{
-                    List<UserCacheParam> cacheParamList =  cacheParamMap.get(pkgInfo.getId());
+                UserCacheSatellite cacheSatellite = new UserCacheSatellite(satId);
+                cacheSatellite.setCachePackageList(pkgList);
+                pkgList.forEach((pkgInfo) -> {
+                    List<UserCacheParam> cacheParamList = cacheParamMap.get(pkgInfo.getId());
                     Collections.sort(cacheParamList, Comparator.comparing(UserCacheParam::getParaCode));
-                    pkgInfo.getCacheParamList().addAll(cacheParamList);
+                    pkgInfo.setCacheParamList(cacheParamList);
                 });
-                userCacheInfo.getCacheSatelliteMap().put(satId,cacheSatellite);
+                userCacheInfo.getCacheSatelliteMap().put(satId, cacheSatellite);
             });
+            log.info("正常包参映射 耗时 {} ms", timeInterval.intervalMs());
+            timeInterval.restart();
         }
-        log.info("自定义包参映射 耗时 {} ms",timeInterval.intervalMs());
-        timeInterval.restart();
         return userCacheInfo;
     }
 

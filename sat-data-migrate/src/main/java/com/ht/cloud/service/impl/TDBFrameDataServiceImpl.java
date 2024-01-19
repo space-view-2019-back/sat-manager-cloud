@@ -128,4 +128,12 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     public void createSTable() {
         this.tdFrameDataMapper.createSTable();
     }
+
+    @Override
+    public void dropTables(Long satelliteId) {
+        for (TelemetryTypeEnum telemetryType : typeEnumList) {
+            tdFrameDataMapper.dropTables(satelliteId, telemetryType.getType());
+            log.info("删除卫星{} 类型{}", satelliteId, telemetryType.getDesc());
+        }
+    }
 }

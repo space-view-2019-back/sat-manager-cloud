@@ -4,31 +4,32 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.extra.pinyin.PinyinUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import cn.hutool.poi.excel.ExcelWriter;
 import com.alibaba.fastjson.JSONArray;
 import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.excel.ImportExcelConfig;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
 import com.ht.cloud.model.dto.PageDTO;
 import com.ht.cloud.model.dto.ins.*;
 import com.ht.cloud.model.entity.*;
-import com.ht.cloud.model.enums.InstructionAddStatusEnum;
-import com.ht.cloud.model.enums.InstructionTypeEnum;
-import com.ht.cloud.model.enums.OperateTypeEnum;
-import com.ht.cloud.model.enums.ServiceLogTypeEnum;
+import com.ht.cloud.model.enums.*;
+import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.model.vo.ins.InsLogJoinParamVO;
+import com.ht.cloud.model.vo.ins.InstructionApplyLog;
+import com.ht.cloud.model.vo.ins.InstructionLogVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
+import com.taobao.api.internal.mapping.ApiField;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -44,13 +45,13 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -89,107 +90,165 @@ public class InstructionController {
     @PostMapping("/saveOrUpdate")
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> saveOrUpdate(@Valid @RequestBody SaveInsDTO dataDto) {
-        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
+        BSatellite satellite = satelliteService.getById(dataDto.getSatelliteId());
+        if (StrUtil.isBlank(satellite.getChiefDesigner())) {
+            return CommonResponse.error("当前卫星未配置【主任设计师】");
+        }
+        SUser user = ExtendedStpUtil.getLoginInfo();
         Long curUserId = user.getId();
         LocalDateTime now = LocalDateTime.now();
-        String time = LocalDateTimeUtil.formatNormal(now);
         boolean isAdd = ObjectUtil.isEmpty(dataDto.getId());
-        SInstructionUpdateLog log = new SInstructionUpdateLog();
-        BInstruction instruction = null;
+        BInstruction instruction = new BInstruction();
+        List<InstructionApplyInfoDTO> applyList;
+        List<InstructionApplyInfoDTO> verifyList;
+        String beforeJson = null, afterJson = null;
+        CommonResponse<?> response = checkInsCode(dataDto.getId(), dataDto.getSatelliteId(), dataDto.getCode());
+        if (!response.isStatus()) {
+            return response;
+        }
         if (isAdd) {
-            instruction = new BInstruction();
-            log.setAfterInsInfo(JacksonUtil.toJsonString(dataDto));
+            instruction.setOperateType(OperateType.ADD);
+            instruction.setVerifyId(dataDto.getVerifyId());
             BeanUtil.copyProperties(dataDto, instruction);
-            instruction.setOperateType(OperateTypeEnum.ADD);
+            afterJson = JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction));
+            applyList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());
+            verifyList = Arrays.asList(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
         } else {
+            List<Long> ygUserList = userService.getUserByRoleName("运管人员", dataDto.getSatelliteId()).stream().map(item -> item.getId()).collect(Collectors.toList());
+            if (CollectionUtil.isEmpty(ygUserList)) {
+                return CommonResponse.error("当前卫星未配置【运管人员】");
+            }
             /* 校验通过后，才能更新修改内容 */
             instruction = instructionService.getById(dataDto.getId());
             if (ObjectUtil.isNull(instruction)) {
                 return CommonResponse.error("指令ID错误！！！");
             }
-            if (InstructionAddStatusEnum.VERIFY.equals(instruction.getStatus())
-                    || InstructionAddStatusEnum.APPLY.equals(instruction.getStatus())) {
+            if (ApplyStatus.VERIFY.equals(instruction.getStatus())
+                    || ApplyStatus.APPLY.equals(instruction.getStatus())) {
                 return CommonResponse.error("当前指令正在审核，禁止更新");
             }
-            instruction.setOperateType(OperateTypeEnum.UPDATE);
-            String beforeJson = JacksonUtil.toJsonString(instruction), afterJson = JacksonUtil.toJsonString(dataDto);
-            String changeJson = JsonUtil.getChangeJson(beforeJson, afterJson, Arrays.asList("verifyId", "applyInfoList"));
-            log.setAfterInsInfo(changeJson);
-            log.setBeforeInsInfo(JacksonUtil.toJsonString(instruction));
-            instruction.setVerifyId(dataDto.getVerifyId());
+            instruction.setOperateType(OperateType.UPDATE);
+            beforeJson = JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction));
+            BInstruction newIns = new BInstruction();
+            BeanUtil.copyProperties(dataDto, newIns);
+
+            String changeJson = JacksonUtil.toJsonString(instructionService.copyInsCoreData(newIns));
+            afterJson = JsonUtil.getChangeJson(beforeJson, changeJson);
+
+            verifyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.VERIFY)).collect(Collectors.toList());
+            verifyList.add(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
+
+            applyList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.APPLY)).collect(Collectors.toList());
         }
-        instruction.saveApplyInfoList(dataDto.getApplyInfoList());
+        instruction.resetVersion();
+        instruction.setApplyInfo(JacksonUtil.toJsonString(applyList));
+        instruction.setVerifyInfo(JacksonUtil.toJsonString(verifyList));
+        instruction.setCommitUserId(curUserId);
         instruction.setUpdateTime(now);
-        instruction.setStatus(InstructionAddStatusEnum.VERIFY);
-        log.setOperateType(instruction.getOperateType());
-        log.setInsId(dataDto.getId());
-        log.setInsStatus(instruction.getStatus());
-        log.setCreateUserId(curUserId);
-        log.setCreateTime(now);
+        instruction.setStatus(ApplyStatus.VERIFY);
+
+        SInstructionUpdateLog log = instruction.newLog(now, curUserId, Boolean.FALSE);
+
+        log.setBeforeInsInfo(beforeJson);
+        log.setAfterInsInfo(afterJson);
+
         instructionService.saveOrUpdate(instruction);
         log.setInsId(instruction.getId());
         instructionUpdateLogService.save(log);
+
+        return CommonResponse.success();
+    }
+
+
+    public CommonResponse<?> checkInsCode(Long insId, Long satelliteId, String insCode) {
+        if (instructionService.lambdaQuery()
+                .eq(BInstruction::getCode, insCode)
+                .eq(BInstruction::getSatelliteId, satelliteId)
+                .ne(ObjectUtil.isNotNull(insId), BInstruction::getId, insId).count() > 0) {
+            return CommonResponse.error("指令代号已存在 ： " + insCode);
+        }
         return CommonResponse.success();
     }
 
     @PostMapping("/exportExcel")
     @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<?> exportExcel(MultipartFile file) {
-        String[] fileNames = null;
-        try {
-            fileNames = file.getOriginalFilename().split("\\.")[0].split("_");
-            if (fileNames.length != 2) {
-                return CommonResponse.error("请勿修改模板的文件名");
-            }
-        } catch (Exception e) {
-            log.info("文件名读取失败", e);
-            return CommonResponse.error("请勿修改模板的文件名");
-        }
-        BSatellite satellite = satelliteService.lambdaQuery().eq(BSatellite::getCnName, fileNames[1]).last(SystemGlobalConstant.LAST_ONE).one();
+    public CommonResponse<?> exportExcel(MultipartFile file, @RequestParam Long satelliteId) {
+        BSatellite satellite = satelliteService.getById(satelliteId);
         if (ObjectUtil.isNull(satellite)) {
-            return CommonResponse.error("文件名未读取到卫星标识");
+            return CommonResponse.error("卫星ID错误");
         }
-        String redisKey = String.format("%s_%s_%s", "importExcel", satellite.getCnName(), StpUtil.getLoginIdAsLong());
-        if (redisService.hasKey(redisKey)) {
-            return CommonResponse.error("正在导入,请勿重复操作");
+        if (StrUtil.isBlank(satellite.getChiefDesigner())) {
+            return CommonResponse.error("当前卫星未配置【主任设计师】");
         }
-        Map<String, Long> userNameMap = userService.lambdaQuery().select(SUser::getNickname, SUser::getId).list().stream().collect(Collectors.toMap(SUser::getNickname, SUser::getId));
-        redisService.set(redisKey, Boolean.TRUE.toString());
+        List<Long> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+
+        String redisKey = String.format("%s_%s", "importExcel", satellite.getCnName());
+        Object useObj = redisService.get(redisKey);
+        if (ObjectUtil.isNotNull(useObj)) {
+            return CommonResponse.error(useObj + "正在导入,请勿稍后操作");
+        }
+        List<SUser> userList = userService.lambdaQuery().eq(SUser::getSource, "公司内部").eq(SUser::getStatus, UserStatusEnum.ENABLED).select(SUser::getNickname, SUser::getId).list();
+        Map<String, Long> userNameMap = userList.stream().collect(Collectors.toMap(SUser::getNickname, SUser::getId));
+        redisService.set(redisKey, ExtendedStpUtil.getLoginInfo().getNickname());
         try {
             InputStream in = file.getInputStream();
             ExcelReader excelReader = ExcelUtil.getReader(in);
-            excelReader.addHeaderAlias("分组", "group");
-            excelReader.addHeaderAlias("文件代号", "fileCode");
-            excelReader.addHeaderAlias("指令代号", "insCode");
-            excelReader.addHeaderAlias("指令名称", "insName");
-            excelReader.addHeaderAlias("指令类型", "insType");
-            excelReader.addHeaderAlias("指令内容", "insContent");
-            excelReader.addHeaderAlias("校对人", "verifyInfo");
-            excelReader.addHeaderAlias("审核人(/)", "applyInfo");
-            List<ImportInsExcelDTO> excelDTOList = excelReader.readAll(ImportInsExcelDTO.class);
-            String errorMsg = ValidateUtil.valid(excelDTOList);
-            /* 参数校验 */
-            if (StrUtil.isNotEmpty(errorMsg)) {
-                return CommonResponse.error(errorMsg);
+
+            List<String> sheetNames = excelReader.getSheetNames();
+            if (CollectionUtil.isEmpty(sheetNames)) {
+                return CommonResponse.error("空标签页");
             }
-            for (ImportInsExcelDTO excelDTO : excelDTOList) {
-                if (!InstructionTypeEnum.checkExcelType(excelDTO.getInsType())) {
-                    return CommonResponse.error("存在错误的指令类型");
+            setHeaderAlias(excelReader, ImportInsExcelDTO.class);
+            BatchSaveInsDTO saveInsDTO = new BatchSaveInsDTO(satellite.getId());
+            Map<String, String> insGodeMap = new HashMap<>();
+
+            for (String sheetName : sheetNames) {
+                excelReader.setSheet(sheetName);
+
+                ImportInsGroupExcelDTO groupExcelDTO = new ImportInsGroupExcelDTO(sheetName);
+                saveInsDTO.getDataList().add(groupExcelDTO);
+
+
+                List<ImportInsExcelDTO> excelDTOList = excelReader.readAll(ImportInsExcelDTO.class);
+                groupExcelDTO.setInsList(excelDTOList);
+
+                String errorMsg = ValidateUtil.valid(excelDTOList);
+                /* 参数校验 */
+                if (StrUtil.isNotEmpty(errorMsg)) {
+                    return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
                 }
-                Long verifyId = userNameMap.get(excelDTO.getVerifyInfo());
-                if (ObjectUtil.isNull(verifyId)) {
-                    return CommonResponse.error(excelDTO.getInsCode() + " 存在错误的校对人" + excelDTO.getVerifyInfo());
-                }
-                excelDTO.setVerifyId(verifyId);
-                for (String checkName : excelDTO.getApplyInfo().split("/")) {
-                    Long applyId = userNameMap.get(checkName);
-                    if (ObjectUtil.isNull(verifyId)) {
-                        return CommonResponse.error(excelDTO.getInsCode() + " 存在错误的审核人" + checkName);
+                Map<String, List<ImportInsExcelDTO>> insGodeGroupMap = excelDTOList.stream().collect(Collectors.groupingBy(ImportInsExcelDTO::getInsCode));
+                //指令代号重复校验
+                for (String insCode : insGodeGroupMap.keySet()) {
+                    if (insGodeGroupMap.get(insCode).size() > 1) {
+                        return CommonResponse.error(String.format("【%s】 存在重复的指令代号 [%s]", sheetName, insCode));
                     }
-                    excelDTO.getApplyInfoList().add(new InstructionApplyInfoDTO(applyId));
+                    String checkSheetName = insGodeMap.get(insCode);
+                    if (StrUtil.isNotBlank(checkSheetName)) {
+                        return CommonResponse.error(String.format("【%s】与 【%s】存在重复的指令代号 [%s]", sheetName, checkSheetName, insCode));
+                    }
+                    insGodeMap.put(insCode, sheetName);
+                }
+
+                for (ImportInsExcelDTO excelDTO : excelDTOList) {
+                    excelDTO.setInsContent(excelDTO.getInsContent().replaceAll(StrUtil.SPACE, StrUtil.EMPTY));
+                    if (!InstructionTypeEnum.checkExcelType(excelDTO.getInsType())) {
+                        return CommonResponse.error(String.format("【%s】-%s存在错误的指令类型 [%s]", sheetName, excelDTO.getInsCode(), excelDTO.getInsType()));
+                    }
+
+                    Long verifyId = userNameMap.get(excelDTO.getVerifyUser());
+                    if (ObjectUtil.isNull(verifyId)) {
+                        return CommonResponse.error(String.format("【%s】与 【%s】存在错误的校对人 [%s]", sheetName, excelDTO.getInsCode(), excelDTO.getVerifyUser()));
+                    }
+                    excelDTO.setVerifyInfoList(Arrays.asList(new InstructionApplyInfoDTO(verifyId, ApplyStatus.VERIFY)));
+                    excelDTO.setApplyInfoList(chiefDesignerList.stream().map(item -> (new InstructionApplyInfoDTO(item, ApplyStatus.APPLY))).collect(Collectors.toList()));
                 }
             }
-            return CommonResponse.success(excelDTOList);
+
+            //加密（卫星ID+内容+用户ID+用户设备）
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
+            saveInsDTO.setSignKey(signKey);
+            return CommonResponse.success(saveInsDTO);
         } catch (Exception e) {
             return CommonResponse.error("导入失败");
         } finally {
@@ -207,61 +266,227 @@ public class InstructionController {
         }
         // 设置标题
         try {
-            List<SUser> userList = userService.lambdaQuery().select(SUser::getNickname).list();
-            List<BInstructionGroup> groupList = instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName).eq(BInstructionGroup::getSatelliteId, satelliteId).list();
-            String headerName = "指令添加模板" + "_" + satellite.getCnName(),
+            String headerName = satellite.getCnName() + "_" + "指令添加模板",
                     fileName = headerName + ".xlsx",
-                    filePath = ServiceUtil.util.getTempPath() + fileName,
-                    nickName = userList.get(0).getNickname(),
-                    groupInfo = groupList.get(0).showCode(),
-                    groupInfoList = String.join(",", groupList.stream().map(BInstructionGroup::showCode).collect(Collectors.toList()));
+                    filePath = ServiceUtil.util.getTempPath() + fileName;
             File tempFile = new File(filePath);
             if (!tempFile.exists()) {
                 List<ImportInsExcelTemplateDTO> list = new ArrayList<>();
-                list.add(new ImportInsExcelTemplateDTO(groupInfo, "A001", "AS001", "指令1", InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), "ABCDEF00", nickName, nickName));
+
+                list.add(new ImportInsExcelTemplateDTO(InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), "A001", "AS001", "指令1", "ABCDEF00", "否", "输入用户"));
+
                 // 在内存操作，写到浏览器
                 ExcelWriter writer = ExcelUtil.getWriter(false);
-                // 自定义标题别名
-                writer.addHeaderAlias("group", "分组");
-                writer.addHeaderAlias("fileCode", "文件代号");
-                writer.addHeaderAlias("insCode", "指令代号");
-                writer.addHeaderAlias("insName", "指令名称");
-                writer.addHeaderAlias("insType", "指令类型");
-                writer.addHeaderAlias("insContent", "指令内容");
-                writer.addHeaderAlias("verifyInfo", "校对人");
-                writer.addHeaderAlias("applyInfo", "审核人(/)");
+                writer.renameSheet(0, "分系统");
+                setHeaderAlias(writer, ImportInsExcelTemplateDTO.class);
 
-                excelTo255(writer, "nickNameList", userList.stream().map(SUser::getNickname).collect(Collectors.toList()), 1, 65535, 6, 6);
-                excelTo255(writer, "groupInfoList", groupList.stream().map(BInstructionGroup::showCode).collect(Collectors.toList()), 1, 65535, 0, 0);
-
-                writer.addSelect(new CellRangeAddressList(1, 65535, 4, 4), InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getDesc());
-                writer.getSheet().setColumnWidth(0, 256 * 15);
-                writer.getSheet().setColumnWidth(1, 256 * 15);
-                writer.getSheet().setColumnWidth(2, 256 * 15);
-                writer.getSheet().setColumnWidth(3, 256 * 15);
-                writer.getSheet().setColumnWidth(4, 256 * 15);
-                writer.getSheet().setColumnWidth(5, 256 * 50);
-                writer.getSheet().setColumnWidth(6, 256 * 10);
-                writer.getSheet().setColumnWidth(7, 256 * 30);
+                writer.addSelect(new CellRangeAddressList(1, 65535, 0, 0), InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getDesc());
+                writer.addSelect(new CellRangeAddressList(1, 65535, 5, 5), "是", "否");
 
                 writer.write(list, true);
                 writer.flush(new FileOutputStream(tempFile));
                 writer.close();
             }
-            /* 输出Excel字节流到页面， response为HttpServletResponse对象 */
-            response.setContentType("application/vnd.ms-excel;charset=UTF-8");
-            response.setHeader("Content-Disposition", "attachment;filename=" + URLEncoder.encode(fileName, "UTF-8"));
-            response.setHeader("File-Name", URLEncoder.encode(fileName, "UTF-8"));
-//            response.setHeader("Content-Disposition", "attachment;filename=" +  fileName);
-//            response.setHeader("File-Name",  fileName);
-            response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
-            ServletOutputStream outputStream = response.getOutputStream();
-            outputStream.write(FileUtil.readBytes(tempFile));
-            outputStream.close();
+            outFile(response, tempFile);
         } catch (Exception e) {
             e.printStackTrace();
             log.error("导出模板失败！！！");
         }
+    }
+
+    private void setHeaderAlias(ExcelReader reader, Class cls) {
+        List<Field> fields = Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList());
+        for (Field filed : fields) {
+            ApiField apiModelProperty = filed.getAnnotation(ApiField.class);
+            if (ObjectUtil.isNotNull(apiModelProperty)) {
+                reader.addHeaderAlias(apiModelProperty.value(), filed.getName());
+            }
+        }
+    }
+
+    private void setHeaderAlias(ExcelWriter writer, Class cls) {
+        List<Field> fields = Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList());
+        AtomicInteger count = new AtomicInteger(0);
+        for (Field filed : fields) {
+            ApiField apiModelProperty = filed.getAnnotation(ApiField.class);
+            if (ObjectUtil.isNotNull(apiModelProperty)) {
+                writer.addHeaderAlias(filed.getName(), apiModelProperty.value());
+                writer.getSheet().setColumnWidth(count.getAndIncrement(), 255 * 5 * filed.getName().length());
+            }
+        }
+    }
+
+    private void setRowAlias(ExcelWriter writer, Class cls) {
+        List<Field> fields = Arrays.stream(cls.getDeclaredFields()).collect(Collectors.toList());
+        List<String> rows = new ArrayList<>();
+        AtomicInteger count = new AtomicInteger(0);
+        for (Field filed : fields) {
+            ApiField apiModelProperty = filed.getAnnotation(ApiField.class);
+            if (ObjectUtil.isNotNull(apiModelProperty)) {
+                rows.add(apiModelProperty.value());
+            }
+            writer.getSheet().setColumnWidth(count.getAndIncrement(), 255 * 5 * filed.getName().length());
+        }
+        writer.writeHeadRow(rows);
+    }
+
+
+    @PostMapping("/getInstructionSeqTemplate")
+    @SaCheckPermission(value = "instructionSend:manage")
+    public void getInstructionSeqTemplate(HttpServletResponse response) {
+        // 设置标题
+        try {
+            String headerName = "指令序列模板",
+                    fileName = headerName + ".xlsx",
+                    filePath = ServiceUtil.util.getTempPath() + fileName;
+            File tempFile = new File(filePath);
+            if (!tempFile.exists()) {
+                List<InstructionSeqDTO> list = new ArrayList<>();
+                list.add(new InstructionSeqDTO(InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), "A001", "AS001", "指令1", "ABCDEF00"));
+                // 在内存操作，写到浏览器
+                ExcelWriter writer = ExcelUtil.getWriter(false);
+                writer.renameSheet(0, "序列名称");
+                setRowAlias(writer, InstructionSeqDTO.class);
+                writer.addSelect(new CellRangeAddressList(1, 65535, 0, 0), InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_INSTRUCTION_BLOCK.getDesc(), InstructionTypeEnum.PROGRAM_CONTROL_DATA_BLOCK.getDesc());
+                writer.writeRow(Arrays.asList(InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc(), "A001", "AS001", "指令1", "ABCDEF00"));
+                writer.flush(new FileOutputStream(tempFile));
+                writer.close();
+                outFile(response, tempFile);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            log.error("导出模板失败！！！");
+        }
+    }
+
+    @SaCheckPermission(value = "instructionSend:manage")
+    @PostMapping("/instructionSeqAnalysis")
+    public CommonResponse<BatchSaveInstructionSeqDTO> aitParamAnalysis(MultipartFile file, @RequestParam Long satelliteId) {
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        String loginName = ExtendedStpUtil.getLoginInfo().getNickname();
+        String redisKey = String.format("%s_%s", "importExcel", loginName);
+        Object useObj = redisService.get(redisKey);
+        if (ObjectUtil.isNotNull(useObj)) {
+            return CommonResponse.error(useObj + "正在导入,请勿稍后操作");
+        }
+        redisService.set(redisKey, loginName);
+        try {
+            InputStream in = file.getInputStream();
+            ExcelReader excelReader = ExcelUtil.getReader(in);
+            List<String> sheetNames = excelReader.getSheetNames();
+            if (CollectionUtil.isEmpty(sheetNames)) {
+                return CommonResponse.error("空标签页");
+            }
+
+            List<BInstruction> instructionList = instructionService.lambdaQuery()
+                    .select(BInstruction::getCode
+                            , BInstruction::getId
+                            , BInstruction::getFileCode
+                            , BInstruction::getName
+                            , BInstruction::getContent)
+                    .eq(BInstruction::getSatelliteId, satelliteId)
+                    .eq(BInstruction::getType, InstructionTypeEnum.INDIRECT_INSTRUCTION)
+                    .list();
+
+            Map<String, BInstruction> insCodeMap = instructionList.stream().collect(Collectors.toMap(BInstruction::getCode, e -> e));
+            Map<String, BInstruction> insFileCodeMap = instructionList.stream().filter(item -> StrUtil.isNotBlank(item.getFileCode())).collect(Collectors.toMap(BInstruction::getFileCode, e -> e));
+
+            setHeaderAlias(excelReader, InstructionSeqDTO.class);
+            BatchSaveInstructionSeqDTO saveInsDTO = new BatchSaveInstructionSeqDTO(satellite.getId());
+            String insCode = "0" + satellite.getInstructionSatelliteCode();
+            for (String sheetName : sheetNames) {
+
+                excelReader.setSheet(sheetName);
+                InstructionSeqGroupDTO groupExcelDTO = new InstructionSeqGroupDTO(sheetName + "-批量");
+                saveInsDTO.getDataList().add(groupExcelDTO);
+
+                List<InstructionSeqDTO> excelDTOList = excelReader.readAll(InstructionSeqDTO.class);
+                groupExcelDTO.setSeqList(excelDTOList);
+                String errorMsg = ValidateUtil.valid(excelDTOList);
+
+                AtomicInteger sortAtm = new AtomicInteger(1);
+                excelDTOList.forEach(item -> {
+                    item.setSort(sortAtm.incrementAndGet());
+                });
+                /* 参数校验 */
+                if (StrUtil.isNotEmpty(errorMsg)) {
+                    return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
+                }
+                //间接指令校验
+                List<InstructionSeqDTO> insSeqList = excelDTOList.stream().filter(item -> InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
+                if (CollectionUtil.isNotEmpty(insSeqList)) {
+                    for (InstructionSeqDTO curDto : insSeqList) {
+                        int index = curDto.getSort();
+                        if (StrUtil.isAllEmpty(curDto.getFileCode(), curDto.getInsCode())) {
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号和星时代号必填一个", sheetName, index));
+                        }
+                        BInstruction instruction = null;
+                        if (StrUtil.isNotBlank(curDto.getInsCode())) {
+                            instruction = insCodeMap.get(curDto.getInsCode());
+                            if (ObjectUtil.isNull(instruction)) {
+                                return CommonResponse.error(String.format("【%s】 第 %s 行,指令代号【%s】不存在", sheetName, index, curDto.getInsCode()));
+                            }
+                        }
+                        if (StrUtil.isNotBlank(curDto.getFileCode()) && ObjectUtil.isNull(instruction)) {
+                            instruction = insFileCodeMap.get(curDto.getFileCode());
+                            if (ObjectUtil.isNull(instruction)) {
+                                return CommonResponse.error(String.format("【%s】 第 %s 行,星上代号【%s】不存在", sheetName, index, curDto.getFileCode()));
+                            }
+                        }
+                        curDto.setInsId(instruction.getId());
+                        curDto.setInsCode(instruction.getCode());
+                        curDto.setInsName(instruction.getName());
+                        curDto.setFileCode(instruction.getFileCode());
+                        curDto.setInsContent(instruction.getContent());
+                    }
+                }
+                List<InstructionSeqDTO> blockSeqList = excelDTOList.stream().filter(item -> !InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
+                if (CollectionUtil.isNotEmpty(blockSeqList)) {
+                    for (InstructionSeqDTO curDto : blockSeqList) {
+                        int index = curDto.getSort();
+                        if (StrUtil.hasEmpty(curDto.getInsName(), curDto.getInsContent())) {
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,指令名称和指令内容必填", sheetName, index));
+                        }
+                        if (!insCode.equals(curDto.getInsContent().substring(0, insCode.length()))
+                                || !curDto.getInsContent().matches("([0-9A-F]{2})+")
+                                || !Arrays.asList(9, 57, 121, 249).contains(curDto.getInsContent().length() / 2 - 7)) {
+                            return CommonResponse.error(String.format("【%s】 第 %s 行,%s 指令码错误", sheetName, index, curDto.getInsType()));
+                        }
+                    }
+                }
+                if (insSeqList.size() + blockSeqList.size() != excelDTOList.size()) {
+                    return CommonResponse.error(String.format("【%s】 存在错误的指令类型", sheetName));
+                }
+            }
+            //加密（卫星ID+内容+用户ID+用户设备）
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
+            saveInsDTO.setSignKey(signKey);
+            return CommonResponse.success(saveInsDTO);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("导入失败");
+        } finally {
+            redisService.del(redisKey);
+        }
+    }
+
+    private void outFile(HttpServletResponse response, File tempFile) throws IOException {
+        String fileName = URLEncoder.encode(tempFile.getName(), "UTF-8");
+        /* 输出Excel字节流到页面， response为HttpServletResponse对象 */
+        response.setContentType("application/vnd.ms-excel;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
+        response.setHeader("File-Name", fileName);
+//            response.setHeader("Content-Disposition", "attachment;filename=" +  fileName);
+//            response.setHeader("File-Name",  fileName);
+        response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
+        ServletOutputStream outputStream = response.getOutputStream();
+        outputStream.write(FileUtil.readBytes(tempFile));
+        outputStream.close();
+        tempFile.delete();
+
     }
 
     private void excelTo255(ExcelWriter writer, String sheetName, List<String> sheetData, int firstRow, int lastRow, int firstCol, int lastCol) {
@@ -325,7 +550,7 @@ public class InstructionController {
 
     @PostMapping("/excelBatchImport")
     @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<List<ImportInsExcelDTO>> excelBatchImport(@Valid @RequestBody BatchSaveInsDTO saveInsDTO) {
+    public CommonResponse<?> excelBatchImport(@Valid @RequestBody BatchSaveInsDTO saveInsDTO) {
         BSatellite satellite = satelliteService.getById(saveInsDTO.getSatelliteId());
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("文件名未读取到卫星标识");
@@ -336,65 +561,84 @@ public class InstructionController {
         }
         redisService.set(redisKey, Boolean.TRUE.toString());
         try {
-            Map<String, Long> insGroupMap =
-                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
-                            .list().stream().collect(Collectors.toMap(BInstructionGroup::showCode, BInstructionGroup::getId));
-            /*重复校验，避免修改参数 */
-            List<ImportInsExcelDTO> excelDTOList = saveInsDTO.getDataList();
-            for (ImportInsExcelDTO excelDTO : excelDTOList) {
-                if (!InstructionTypeEnum.checkExcelType(excelDTO.getInsType())) {
-                    return CommonResponse.error("存在错误的指令类型");
-                }
-                if (ObjectUtil.isNull(excelDTO.getVerifyId())) {
-                    return CommonResponse.error(excelDTO.getInsCode() + " 校对人必填");
-                }
-                if (CollectionUtil.isEmpty(excelDTO.getApplyInfoList())) {
-                    return CommonResponse.error(excelDTO.getInsCode() + " 校对人必填");
-                }
-                if (!insGroupMap.containsKey(excelDTO.getGroup())) {
-                    return CommonResponse.error("未知的分组，请先添加 " + excelDTO.getGroup());
-                }
-            }
             Long curUserId = StpUtil.getLoginIdAsLong();
+            //加密校对（卫星ID+内容+用户ID+用户设备），避免修改参数
+            String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + curUserId + StpUtil.getLoginDevice());
+            if (!StrUtil.equals(signKey, saveInsDTO.getSignKey())) {
+                return CommonResponse.error("签名错误");
+            }
+
+            Map<String, BInstructionGroup> insGroupMap =
+                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, saveInsDTO.getSatelliteId())
+                            .list().stream().collect(Collectors.toMap(BInstructionGroup::showCode, e -> e));
+
+            Map<String, Long> insCodeMap =
+                    instructionService.lambdaQuery().select(BInstruction::getCode, BInstruction::getId).eq(BInstruction::getSatelliteId, saveInsDTO.getSatelliteId())
+                            .list().stream().collect(Collectors.toMap(BInstruction::getCode, BInstruction::getId));
+
             LocalDateTime now = LocalDateTime.now();
-            Map<String, List<ImportInsExcelDTO>> satInsGroupMap = excelDTOList.stream().collect(Collectors.groupingBy(ImportInsExcelDTO::getGroup));
+            String desc = ExtendedStpUtil.getLoginInfo().getNickname() + "-导入";
             List<BInstructionGroup> addGroupList = new ArrayList<>();
             List<BInstruction> addInsList = new ArrayList<>();
             List<SInstructionUpdateLog> addLogList = new ArrayList<>();
-            satInsGroupMap.forEach((group, groupIns) -> {
-                Long groupId = insGroupMap.get(group);
-                groupIns.forEach(insExcelDTO -> {
+
+            for (ImportInsGroupExcelDTO groupInfo : saveInsDTO.getDataList()) {
+                Set<String> errorInsCodeSet = groupInfo.getInsList().stream().filter(insDto -> insCodeMap.containsKey(insDto.getInsCode())).map(item -> item.getInsCode()).collect(Collectors.toSet());
+                if (CollectionUtil.isNotEmpty(errorInsCodeSet)) {
+                    return CommonResponse.error("指令代号重复：" + JacksonUtil.toJsonString(errorInsCodeSet));
+                }
+            }
+
+            saveInsDTO.getDataList().forEach(groupInfo -> {
+                BInstructionGroup instructionGroup = insGroupMap.getOrDefault(groupInfo.getGroupName(), new BInstructionGroup());
+                if (ObjectUtil.isNull(instructionGroup.getId())) {
+                    instructionGroup.setId(IdUtil.getSnowflakeNextId());
+                    instructionGroup.setCreateUserId(curUserId);
+                    instructionGroup.setCreateTime(now);
+                    instructionGroup.setSatelliteId(satellite.getId());
+                    instructionGroup.setCode(PinyinUtil.getFirstLetter(groupInfo.getGroupName(), StrUtil.EMPTY).toUpperCase());
+                    instructionGroup.setName(groupInfo.getGroupName());
+                    instructionGroup.setDescription(desc);
+                    addGroupList.add(instructionGroup);
+                }
+                groupInfo.getInsList().stream().filter(insDto -> !insCodeMap.containsKey(insDto.getInsCode())).forEach(insExcelDTO -> {
                     BInstruction instruction = new BInstruction();
                     instruction.setId(IdUtil.getSnowflakeNextId());
+                    instruction.setVersionId(instruction.getId());
                     instruction.setCode(insExcelDTO.getInsCode());
                     instruction.setName(insExcelDTO.getInsName());
                     instruction.setSatelliteId(satellite.getId());
-                    instruction.setGroupId(groupId);
-                    instruction.setStatus(InstructionAddStatusEnum.VERIFY);
-                    instruction.setOperateType(OperateTypeEnum.ADD);
-                    instruction.setIsDisable(Boolean.FALSE);
+                    instruction.setGroupId(instructionGroup.getId());
+                    instruction.setStatus(ApplyStatus.VERIFY);
+                    instruction.setOperateType(OperateType.ADD);
+                    instruction.setIsDisable(!"是".equals(insExcelDTO.getEnable()));
                     instruction.setContent(insExcelDTO.getInsContent());
                     instruction.setType(InstructionTypeEnum.getEnum(insExcelDTO.getInsType()));
                     instruction.setFileCode(insExcelDTO.getFileCode());
                     instruction.setUpdateTime(now);
+                    instruction.setCommitUserId(curUserId);
                     addInsList.add(instruction);
-                    SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-                    addLog.setInsStatus(instruction.getStatus());
-                    addLog.setDescription("excel-导入");
-                    addLog.setInsId(instruction.getId());
-                    addLog.setOperateType(OperateTypeEnum.ADD);
-                    addLog.setAfterInsInfo(JacksonUtil.toJsonString(instruction));
-                    addLog.setCreateTime(now);
-                    addLog.setInsId(instruction.getId());
-                    addLog.setCreateUserId(curUserId);
-                    instruction.setVerifyId(insExcelDTO.getVerifyId());
-                    instruction.saveApplyInfoList(insExcelDTO.getApplyInfoList());
+
+                    instruction.setVerifyId(insExcelDTO.getVerifyInfoList().get(0).getUserId());
+                    instruction.setVerifyInfo(JacksonUtil.toJsonString(insExcelDTO.getVerifyInfoList()));
+                    instruction.setApplyInfo(JacksonUtil.toJsonString(insExcelDTO.getApplyInfoList()));
+
+                    SInstructionUpdateLog addLog = instruction.newLog(now, curUserId, Boolean.FALSE);
+                    addLog.setOperateType(OperateType.ADD);
+                    addLog.setAfterInsInfo(JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction)));
+
                     addLogList.add(addLog);
                 });
             });
-            instructionGroupService.saveBatch(addGroupList);
-            instructionService.saveBatch(addInsList);
-            instructionUpdateLogService.saveBatch(addLogList);
+
+            if (CollectionUtil.isNotEmpty(addGroupList)) {
+                instructionGroupService.saveBatch(addGroupList);
+            }
+
+            if (CollectionUtil.isNotEmpty(addInsList)) {
+                instructionService.saveBatch(addInsList);
+                instructionUpdateLogService.saveBatch(addLogList);
+            }
         } catch (Exception e) {
             log.error("导入失败", e);
             return CommonResponse.error("导入失败");
@@ -416,109 +660,40 @@ public class InstructionController {
         }
         LocalDateTime now = LocalDateTime.now();
         // 批量状态设置
-        setUserOperateInfo(instructionList, dataDto.getSuccess(), curUserId);
+        setUserOperateInfo(instructionList, dataDto.getSuccess(), curUserId, now, dataDto.getDescription());
         List<BInstruction> batchUpdateInsList = new ArrayList<>();
         List<SInstructionUpdateLog> addLogList = new ArrayList<>();
         instructionList.forEach(bInstruction -> {
             switch (bInstruction.getStatus()) {
                 case VERIFY_FAIL:
                     log.info("校验失败...{} ", bInstruction.getId());
-                    normalOperate(batchUpdateInsList, addLogList, curUserId, now, bInstruction, InstructionAddStatusEnum.VERIFY_FAIL);
+                    normalOperate(curUserId, now, bInstruction, ApplyStatus.VERIFY_FAIL, batchUpdateInsList, addLogList);
                     break;
                 case APPLY:
                     log.info("校验成功...审核中{} ", bInstruction.getId());
-                    normalOperate(curUserId, now, bInstruction, InstructionAddStatusEnum.APPLY, batchUpdateInsList, addLogList);
+                    normalOperate(curUserId, now, bInstruction, ApplyStatus.APPLY, batchUpdateInsList, addLogList);
                     break;
                 case APPLY_FAIL:
                     log.info("审核失败...{} ", bInstruction.getId());
-                    normalOperate(curUserId, now, bInstruction, InstructionAddStatusEnum.APPLY_FAIL, batchUpdateInsList, addLogList);
+                    normalOperate(curUserId, now, bInstruction, ApplyStatus.APPLY_FAIL, batchUpdateInsList, addLogList);
                     break;
                 case APPLY_SUCCESS:
                     log.info("审核成功...{} ", bInstruction.getId());
-                    normalOperate(curUserId, now, bInstruction, InstructionAddStatusEnum.APPLY_SUCCESS, batchUpdateInsList, addLogList);
+                    normalOperate(curUserId, now, bInstruction, ApplyStatus.APPLY_SUCCESS, batchUpdateInsList, addLogList);
                     break;
                 default:
                     log.error("暂不支持{} ", bInstruction.getId());
                     break;
             }
         });
-        List<BInstruction> applyFinishList = instructionList.stream().filter(BInstruction::isApplyFinish).collect(Collectors.toList());
+
+        List<BInstruction> applyFinishList = instructionList.stream().filter(item -> ApplyStatus.APPLY_SUCCESS.equals(item.getStatus())).collect(Collectors.toList());
         if (CollectionUtil.isNotEmpty(applyFinishList)) {
-            List<BInstruction> updateInsList = applyFinishList.stream().filter(item -> OperateTypeEnum.UPDATE.equals(item.getOperateType())).collect(Collectors.toList());
-            List<BInstruction> addInsList = applyFinishList.stream().filter(item -> OperateTypeEnum.ADD.equals(item.getOperateType())).collect(Collectors.toList());
-            List<BInstruction> removeInsList = applyFinishList.stream().filter(item -> OperateTypeEnum.DELETE.equals(item.getOperateType())).collect(Collectors.toList());
-            List<BInstruction> disableInsList = applyFinishList.stream().filter(item -> OperateTypeEnum.DISABLE.equals(item.getOperateType())).collect(Collectors.toList());
-            List<Long> batchRemoveInsList = new ArrayList<>();
-
-            /* 删除 */
-            if (CollectionUtil.isNotEmpty(removeInsList)) {
-                removeInsList.forEach(instruction -> {
-                    batchRemoveInsList.add(instruction.getId());
-                    SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-                    addLog.setInsStatus(instruction.getStatus());
-                    addLog.setInsId(instruction.getId());
-                    addLog.setOperateType(OperateTypeEnum.DELETE);
-                    addLog.setCreateTime(now);
-                    addLog.setCreateUserId(curUserId);
-                    SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.BASIC_TELEMETRY_PLAN_REMOVE, "审批-删除指令", instruction.getId(), curUserId);
-                    ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
-                    addLogList.add(addLog);
-                });
-                /* 清除缓存信息 */
-                redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, removeInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
-            }
-            if (CollectionUtil.isNotEmpty(disableInsList)) {
-                disableInsList.forEach(instruction -> {
-                    instruction.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
-                    instruction.setIsDisable(Boolean.TRUE);
-                    batchUpdateInsList.add(instruction);
-                    SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-                    addLog.setInsStatus(instruction.getStatus());
-                    addLog.setInsId(instruction.getId());
-                    addLog.setOperateType(instruction.getOperateType());
-                    addLog.setCreateTime(now);
-                    addLog.setCreateUserId(curUserId);
-                    addLogList.add(addLog);
-                });
-                /* 清除缓存信息 */
-                redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, disableInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
-            }
-
-            if (CollectionUtil.isNotEmpty(updateInsList)) {
-                List<Long> updateIdList = updateInsList.stream().map(item -> item.getId()).collect(Collectors.toList());
-                Map<Long, SInstructionUpdateLog> updateLogMap = instructionUpdateLogService.getLastLogList(updateIdList, OperateTypeEnum.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId, item -> item));
-                updateInsList.forEach(instruction -> {
-                    SInstructionUpdateLog updateLog = updateLogMap.get(instruction.getId());
-                    BInstruction updateIns = JacksonUtil.parseObject(updateLog.getAfterInsInfo(), BInstruction.class);
-                    updateIns.setId(instruction.getId());
-                    updateIns.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
-                    updateIns.setUpdateTime(now);
-                    updateIns.setApplyInfoList(instruction.getApplyInfoList());
-                    SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-                    BeanUtil.copyProperties(updateLog, addLog);
-                    addLog.setInsStatus(updateIns.getStatus());
-                    addLog.setOperateType(instruction.getOperateType());
-                    addLog.setCreateTime(now);
-                    addLog.setInsId(updateIns.getId());
-                    addLog.setCreateUserId(curUserId);
-                    addLog.setId(null);
-                    batchUpdateInsList.add(updateIns);
-                    /* 添加缓存信息 */
-                    redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instruction.getId().toString(), JacksonUtil.toJsonString(instruction));
-                });
-            }
-            if (CollectionUtil.isNotEmpty(addInsList)) {
-                addInsList.forEach(instruction -> {
-                    /* 添加缓存信息 */
-                    redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instruction.getId().toString(), JacksonUtil.toJsonString(instruction));
-                });
-            }
-            if (CollectionUtil.isNotEmpty(batchRemoveInsList)) {
-                instructionService.removeByIds(batchRemoveInsList);
-            }
+            applySuccess(curUserId, now, applyFinishList);
         }
+
         if (CollectionUtil.isNotEmpty(batchUpdateInsList)) {
-            instructionService.updateBatchById(batchUpdateInsList);
+            instructionService.updateBatchApply(batchUpdateInsList);
         }
         addLogList.forEach(item -> {
             item.setDescription(dataDto.getDescription());
@@ -527,73 +702,211 @@ public class InstructionController {
         return CommonResponse.success();
     }
 
-    private void setUserOperateInfo(List<BInstruction> instructionList, Boolean success, Long curUserId) {
-        instructionList.forEach(bInstruction -> {
-            if (InstructionAddStatusEnum.APPLY.equals(bInstruction.getStatus())) {
-                InstructionAddStatusEnum statusEnum = success ? InstructionAddStatusEnum.APPLY_SUCCESS : InstructionAddStatusEnum.APPLY_FAIL;
-                bInstruction.changeApplyStatus(curUserId, statusEnum);
-                if (success && bInstruction.isApplyFinish()) {
-                    bInstruction.setStatus(InstructionAddStatusEnum.APPLY_SUCCESS);
-                } else if (!success) {
-                    bInstruction.setStatus(InstructionAddStatusEnum.APPLY_FAIL);
-                }
-            } else {
-                bInstruction.setStatus(success ? InstructionAddStatusEnum.APPLY : InstructionAddStatusEnum.VERIFY_FAIL);
-            }
-
+    public void changeApplyStatus(List<InstructionApplyInfoDTO> applyInfoDTOList, Long userId, ApplyStatus status
+            , LocalDateTime now, String desc) {
+        applyInfoDTOList.stream().filter(item -> item.getUserId().equals(userId)).forEach(item -> {
+            item.setStatus(status);
+            item.setApplyTime(now);
+            item.setDesc(desc);
         });
     }
 
-    @PostMapping("/disableIns")
-    @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<?> disableIns(@RequestParam("insList") List<Long> insList) {
-        List<BInstruction> instructionList = instructionService.lambdaQuery()
-                .in(BInstruction::getId, insList).eq(BInstruction::getStatus, InstructionAddStatusEnum.APPLY_SUCCESS.getStatus()).list();
-        if (CollectionUtil.isEmpty(instructionList)
-                || instructionList.size() != insList.size()) {
-            return CommonResponse.error("存在[正在审核]的指令！请重新选择");
+
+    public void applySuccess(Long curUserId, LocalDateTime now, List<BInstruction> applyFinishList) {
+
+        List<BInstruction> updateInsList = applyFinishList.stream().filter(item -> OperateType.UPDATE.equals(item.getOperateType())).collect(Collectors.toList());
+        List<BInstruction> addInsList = applyFinishList.stream().filter(item -> OperateType.ADD.equals(item.getOperateType())).collect(Collectors.toList());
+        List<BInstruction> removeInsList = applyFinishList.stream().filter(item -> OperateType.DELETE.equals(item.getOperateType())).collect(Collectors.toList());
+        List<BInstruction> disableInsList = applyFinishList.stream().filter(item -> OperateType.DISABLE.equals(item.getOperateType())).collect(Collectors.toList());
+        List<BInstruction> enableInsList = applyFinishList.stream().filter(item -> OperateType.ENABLE.equals(item.getOperateType())).collect(Collectors.toList());
+
+        /* 删除 */
+        if (CollectionUtil.isNotEmpty(removeInsList)) {
+            removeInsList.forEach(instruction -> {
+                SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.BASIC_INS_REMOVE, instruction, instruction.getId(), curUserId);
+                ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
+            });
+            instructionService.removeBatchByIds(removeInsList.stream().map(item -> item.getId()).collect(Collectors.toList()));
+            /* 清除缓存信息 */
+            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, removeInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
         }
-        SUser user = ExtendedStpUtil.getUserInfo(StpUtil.getLoginIdAsLong());
-        Long curUserId = user.getId();
-        LocalDateTime now = LocalDateTime.now();
-        String time = LocalDateTimeUtil.formatNormal(now);
-        List<SInstructionUpdateLog> addLogList = new ArrayList<>();
+
+        if (CollectionUtil.isNotEmpty(disableInsList)) {
+            instructionService.lambdaUpdate()
+                    .set(BInstruction::getIsDisable, Boolean.TRUE)
+                    .in(BInstruction::getId, disableInsList.stream().map(item -> item.getId()).collect(Collectors.toList()))
+                    .update();
+            /* 清除缓存信息 */
+            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, disableInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
+        }
+
+        if (CollectionUtil.isNotEmpty(enableInsList)) {
+            instructionService.lambdaUpdate()
+                    .set(BInstruction::getIsDisable, Boolean.FALSE)
+                    .in(BInstruction::getId, enableInsList.stream().map(item -> item.getId()).collect(Collectors.toList()))
+                    .update();
+            enableInsList.forEach(instruction -> {
+                /* 添加缓存信息 */
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instruction.getId().toString(), JacksonUtil.toJsonString(instruction));
+            });
+        }
+        if (CollectionUtil.isNotEmpty(updateInsList)) {
+            List<BInstruction> instructionList = instructionUpdateLogService
+                    .getLastVersionList(updateInsList.stream().map(item -> item.getVersionId()).collect(Collectors.toList()))
+                    .stream().map(item -> {
+                        BInstruction ins = JacksonUtil.parseObject(item.getAfterInsInfo(), BInstruction.class);
+                        ins.setId(item.getInsId());
+                        return ins;
+                    }).collect(Collectors.toList());
+            instructionService.updateBatchById(instructionList);
+            instructionList.forEach(instruction -> {
+                /* 添加缓存信息 */
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instruction.getId().toString(), JacksonUtil.toJsonString(instruction));
+            });
+        }
+        if (CollectionUtil.isNotEmpty(addInsList)) {
+            addInsList.forEach(instruction -> {
+                /* 添加缓存信息 */
+                redisService.hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, instruction.getId().toString(), JacksonUtil.toJsonString(instruction));
+            });
+        }
+
+    }
+
+    private void setUserOperateInfo(List<BInstruction> instructionList, Boolean success, Long curUserId, LocalDateTime now, String desc) {
         instructionList.forEach(instruction -> {
-            instruction.setStatus(InstructionAddStatusEnum.VERIFY);
-            instruction.setOperateType(OperateTypeEnum.DISABLE);
-            SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-            addLog.setInsStatus(instruction.getStatus());
-            addLog.setInsId(instruction.getId());
-            addLog.setOperateType(instruction.getOperateType());
-            addLog.setCreateTime(now);
-            addLog.setCreateUserId(curUserId);
-            addLogList.add(addLog);
+            instruction.initApplyInfo();
+            if (ApplyStatus.APPLY.equals(instruction.getStatus())) {
+                instruction.setStatus(success ? ApplyStatus.APPLY_SUCCESS : ApplyStatus.APPLY_FAIL);
+                changeApplyStatus(instruction.getApplyInfoList(), curUserId, instruction.getStatus(), now, desc);
+            } else {
+                instruction.setStatus(success ? ApplyStatus.APPLY : ApplyStatus.VERIFY_FAIL);
+                changeApplyStatus(instruction.getVerifyInfoList(), curUserId, instruction.getStatus(), now, desc);
+            }
+            instruction.setApplyInfo(JacksonUtil.toJsonString(instruction.getApplyInfoList()));
+            instruction.setVerifyInfo(JacksonUtil.toJsonString(instruction.getVerifyInfoList()));
+            instruction.setUpdateTime(now);
         });
-        instructionService.updateBatchById(instructionList);
-        instructionUpdateLogService.saveBatch(addLogList);
+    }
+
+    @PostMapping("/getOperateUser")
+    @SaCheckPermission(value = "insManagement:display")
+    public CommonResponse<Map<ApplyStatus, List<SelectVO>>> getOperateUser(@RequestBody GetOperateUser getOperateUser) {
+        BSatellite satellite = satelliteService.getById(getOperateUser.getSatelliteId());
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("文件名未读取到卫星标识");
+        }
+
+        if (StrUtil.isBlank(satellite.getChiefDesigner())) {
+            return CommonResponse.error("当前卫星未配置【主任设计师】");
+        }
+
+        BInstruction instruction = null;
+        if (!OperateType.ADD.equals(getOperateUser.getOperateType())) {
+            instruction = instructionService.lambdaQuery().select(BInstruction::getVerifyId).eq(BInstruction::getId, getOperateUser.getDataId()).one();
+            if (ObjectUtil.isNull(instruction)) {
+                return CommonResponse.error("指令ID不存在");
+            }
+        }
+
+        /**
+         * 创建     专业组    主任设计师（或签）
+         * 编辑     专业组（创建）/运管人员（或签）   主任设计师（或签）
+         * 禁用     专业组（创建）/主任设计师 （或签） 运管人员 （或签）
+         * 删除     主任设计师 （或签） 运管人员（或签）
+         */
+        Map<ApplyStatus, List<SelectVO>> retMap = new HashMap<>();
+        List<Long> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+        List<Long> ygUserList = userService.getUserByRoleName("运管人员", getOperateUser.getSatelliteId()).stream().map(item -> item.getId()).collect(Collectors.toList());
+
+        List<Long> applyUserList = new ArrayList<>();
+        List<Long> verifyUserList = new ArrayList<>();
+
+        switch (getOperateUser.getOperateType()) {
+            case ADD -> {
+                verifyUserList = userService.lambdaQuery().eq(SUser::getSource, "公司内部").eq(SUser::getStatus, UserStatusEnum.ENABLED).select(SUser::getId).list().stream().map(item -> item.getId()).collect(Collectors.toList());
+                applyUserList.addAll(chiefDesignerList);
+            }
+            case UPDATE -> {
+                verifyUserList.add(instruction.getVerifyId());
+                verifyUserList.addAll(ygUserList);
+                applyUserList.addAll(chiefDesignerList);
+            }
+            case DELETE -> {
+                verifyUserList.add(instruction.getVerifyId());
+                verifyUserList.addAll(chiefDesignerList);
+                applyUserList.addAll(ygUserList);
+            }
+            case DISABLE -> {
+                verifyUserList.addAll(chiefDesignerList);
+                applyUserList.addAll(ygUserList);
+            }
+        }
+
+        retMap.put(ApplyStatus.VERIFY, userService.lambdaQuery().select(SUser::getNickname, SUser::getId).in(SUser::getId, verifyUserList).list().stream().map(item -> new SelectVO(item.getNickname(), item.getId().toString())).collect(Collectors.toList()));
+
+        retMap.put(ApplyStatus.APPLY, userService.lambdaQuery().select(SUser::getNickname, SUser::getId).in(SUser::getId, applyUserList).list().stream().map(item -> new SelectVO(item.getNickname(), item.getId().toString())).collect(Collectors.toList()));
+
+        return CommonResponse.success(retMap);
+    }
+
+    @PostMapping("/changeStatus")
+    @SaCheckPermission(value = "insManagement:display")
+    public CommonResponse<?> changeStatus(@RequestBody UpdateInsUseStatusDTO useStatusDTO) {
+        OperateType operateType = useStatusDTO.isEnable() ? OperateType.ENABLE : OperateType.DISABLE;
+
+        BInstruction instruction = instructionService.lambdaQuery().in(BInstruction::getId, useStatusDTO.getDataId()).notIn(BInstruction::getStatus, Arrays.asList(ApplyStatus.VERIFY, ApplyStatus.APPLY)).one();
+        if (ObjectUtil.isNull(instruction)) {
+            return CommonResponse.error("不可修改状态的指令，请检查");
+        }
+
+        List<Long> ygUserList = userService.getUserByRoleName("运管人员", instruction.getSatelliteId()).stream().map(item -> item.getId()).collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(ygUserList)) {
+            return CommonResponse.error("当前卫星未配置【运管人员】");
+        }
+
+        BSatellite satellite = satelliteService.getById(instruction.getSatelliteId());
+        List<InstructionApplyInfoDTO> applyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.APPLY)).collect(Collectors.toList());
+        List<InstructionApplyInfoDTO> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.VERIFY)).collect(Collectors.toList());
+        chiefDesignerList.add(new InstructionApplyInfoDTO(instruction.getVerifyId(), ApplyStatus.VERIFY));
+
+        String appJson = JacksonUtil.toJsonString(applyList), chiefJson = JacksonUtil.toJsonString(chiefDesignerList);
+
+        /*  批量删除指令申请 */
+        Long curUserId = StpUtil.getLoginIdAsLong();
+        LocalDateTime now = LocalDateTime.now();
+
+        instruction.setVerifyInfo(chiefJson);
+        instruction.setApplyInfo(appJson);
+        instruction.setOperateType(operateType);
+        instruction.setStatus(ApplyStatus.VERIFY);
+        instruction.resetVersion();
+        instruction.setCommitUserId(curUserId);
+
+
+        SInstructionUpdateLog log = instruction.newLog(now, curUserId, Boolean.FALSE);
+        log.setDescription(operateType.getDesc() + "-申请");
+        log.setOperateType(operateType);
+        log.setBeforeInsInfo(JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction)));
+
+        instructionService.updateBatchVersion(Arrays.asList(instruction));
+        instructionUpdateLogService.save(log);
         return CommonResponse.success();
+
     }
 
-    private void normalOperate(Long curUserId, LocalDateTime now, BInstruction instruction, InstructionAddStatusEnum status, List<BInstruction> batchUpdateInsList, List<SInstructionUpdateLog> addLogList) {
-        BInstruction updateIns = new BInstruction();
-        updateIns.setId(instruction.getId());
-        updateIns.setStatus(status);
-        updateIns.saveApplyInfoList(instruction.getApplyInfoList());
-        updateIns.setUpdateTime(now);
-        batchUpdateInsList.add(updateIns);
-        SInstructionUpdateLog addLog = new SInstructionUpdateLog();
-        addLog.setInsStatus(updateIns.getStatus());
-        addLog.setOperateType(instruction.getOperateType());
-        addLog.setApplyInfo(instruction.applyInfoJson());
-        addLog.setCreateTime(now);
-        addLog.setInsId(updateIns.getId());
-        addLog.setCreateUserId(curUserId);
+
+    private void normalOperate(Long curUserId, LocalDateTime now, BInstruction instruction, ApplyStatus applyStatus, List<BInstruction> batchUpdateInsList, List<SInstructionUpdateLog> addLogList) {
+        instruction.setApplyInfo(JacksonUtil.toJsonString(instruction.getApplyInfoList()));
+        instruction.setVerifyInfo(JacksonUtil.toJsonString(instruction.getVerifyInfoList()));
+        batchUpdateInsList.add(instruction);
+        SInstructionUpdateLog addLog = instruction.newLog(now, curUserId, Boolean.FALSE);
         addLogList.add(addLog);
+        if (!ApplyStatus.APPLY.equals(applyStatus)) {
+            addLog.setComplete(Boolean.TRUE);
+        }
     }
 
-    private void normalOperate(List<BInstruction> batchUpdateInsList, List<SInstructionUpdateLog> addLogList, Long curUserId, LocalDateTime now, BInstruction instruction, InstructionAddStatusEnum status) {
-        normalOperate(curUserId, now, instruction, status, batchUpdateInsList, addLogList);
-    }
 
     /**
      * 获取指令列表
@@ -604,19 +917,30 @@ public class InstructionController {
     @SaCheckPermission(value = "insManagement:display")
     public CommonResponse<?> getList(@Valid @RequestBody QueryInsDTO query) {
         List<BInstruction> instructionGroupList = instructionService.lambdaQuery()
+                .select(BInstruction::getId,
+                        BInstruction::getCode,
+                        BInstruction::getFileCode,
+                        BInstruction::getName,
+                        BInstruction::getType,
+                        BInstruction::getContent,
+                        BInstruction::getStatus,
+                        BInstruction::getIsDisable,
+                        BInstruction::getUpdateTime,
+                        BInstruction::getSatelliteId,
+                        BInstruction::getGroupId,
+                        BInstruction::getVerifyId)
                 .eq(ObjectUtil.isNotNull(query.getSatelliteId()), BInstruction::getSatelliteId, query.getSatelliteId())
                 .in(CollectionUtil.isNotEmpty(query.getGroupIdList()), BInstruction::getGroupId, query.getGroupIdList())
                 .eq(ObjectUtil.isNotNull(query.getStatus()), BInstruction::getStatus, query.getStatus())
                 .eq(ObjectUtil.isNotNull(query.getType()), BInstruction::getType, query.getType())
                 .orderByAsc(BInstruction::getCode).list();
-
         if (CollectionUtil.isNotEmpty(instructionGroupList) && query.isShowDetail()) {
             Map<Long, String> groupMap = instructionGroupService.lambdaQuery().in(BInstructionGroup::getId, instructionGroupList.stream().map(item -> item.getGroupId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode));
             Map<Long, String> satelliteNameMap = satelliteService.lambdaQuery().in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream()
                     .collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
-            List<Long> updateIdList = instructionGroupList.stream().filter(item -> OperateTypeEnum.UPDATE.equals(item.getOperateType())).map(item -> item.getId()).collect(Collectors.toList());
+            List<Long> updateIdList = instructionGroupList.stream().filter(item -> OperateType.UPDATE.equals(item.getOperateType())).map(item -> item.getId()).collect(Collectors.toList());
             if (CollectionUtil.isNotEmpty(updateIdList)) {
-                Map<Long, SInstructionUpdateLog> updateLogMap = instructionUpdateLogService.getLastLogList(updateIdList, OperateTypeEnum.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId, item -> item));
+                Map<Long, SInstructionUpdateLog> updateLogMap = instructionUpdateLogService.getLastLogList(updateIdList, OperateType.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId, item -> item));
                 instructionGroupList.forEach(instruction -> {
                     instruction.setUpdateLog(updateLogMap.get(instruction.getId()));
                 });
@@ -632,65 +956,128 @@ public class InstructionController {
         return CommonResponse.success(instructionGroupList);
     }
 
-    /**
-     * 获取指令列表(指令管理)
-     *
-     * @return
-     */
+
     @PostMapping("/getManageList")
     @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<?> getManageList(@Valid @RequestBody QueryInsDTO query) {
+    public CommonResponse<?> getManageList(@Valid @RequestBody QueryApplyInsDTO query) {
         Long loginId = StpUtil.getLoginIdAsLong();
-        query.setLoginId(loginId);
-        List<BInstruction> instructionGroupList = instructionService.getManageList(query);
-        ;
+        query.setLoginIdStr(loginId);
+        List<Long> satelliteIdList = StrUtil.split(ExtendedStpUtil.getLoginInfo().getSatellites(), StrUtil.COMMA).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+        query.setSatelliteIdList(satelliteIdList);
+        Page<BInstruction> pageData = instructionService.getManageList(query);
+        List<BInstruction> instructionGroupList = pageData.getRecords();
         if (CollectionUtil.isNotEmpty(instructionGroupList)) {
-            Map<Long, String> groupMap = instructionGroupService.lambdaQuery().in(BInstructionGroup::getId, instructionGroupList.stream().map(item -> item.getGroupId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode));
-            Map<Long, String> satelliteNameMap = satelliteService.lambdaQuery().in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream()
-                    .collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
-            List<Long> updateIdList = instructionGroupList.stream().filter(item -> OperateTypeEnum.UPDATE.equals(item.getOperateType())).map(item -> item.getId()).collect(Collectors.toList());
-            if (CollectionUtil.isNotEmpty(updateIdList)) {
-                Map<Long, SInstructionUpdateLog> updateLogMap = instructionUpdateLogService.getLastLogList(updateIdList, OperateTypeEnum.UPDATE).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId, item -> item));
+            Map<Long, String> groupNameMap = instructionGroupService.getGroupMap(instructionGroupList.stream().map(item -> item.getId()).collect(Collectors.toSet()));
+            ;
+            Map<Long, String> satNameMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
+            instructionGroupList.forEach(item -> {
+                item.initApplyInfo();
+                item.setSatelliteName(satNameMap.get(item.getSatelliteId()));
+                item.setGroupInfo(groupNameMap.get(item.getId()));
+            });
+            List<Long> versionIdList = instructionGroupList.stream().filter(item -> OperateType.UPDATE.equals(item.getOperateType())).map(item -> item.getVersionId()).collect(Collectors.toList());
+            if (CollectionUtil.isNotEmpty(versionIdList)) {
+                Map<Long, SInstructionUpdateLog> updateLogMap = instructionUpdateLogService.getLastVersionList(versionIdList).stream().collect(Collectors.toMap(SInstructionUpdateLog::getInsId, item -> item));
                 instructionGroupList.forEach(instruction -> {
                     instruction.setUpdateLog(updateLogMap.get(instruction.getId()));
                 });
             }
-            instructionGroupList.forEach(instruction -> {
-                instruction.setGroupInfo(groupMap.get(instruction.getGroupId()));
-                instruction.setSatelliteName(satelliteNameMap.get(instruction.getSatelliteId()));
-                instruction.setStatusDesc(instruction.getStatus().getDesc());
-                instruction.setTypeDesc(instruction.getType().getDesc());
+        }
+        return CommonResponse.success(pageData);
+    }
+
+    @PostMapping("/myApplyList")
+    @SaCheckPermission(value = "insManagement:display")
+    public CommonResponse<?> myApplyList(@Valid @RequestBody QueryApplyCenterInsDTO query) {
+        Long loginId = StpUtil.getLoginIdAsLong();
+        query.setLoginId(loginId);
+
+        if (ObjectUtil.isNull(query.getEndTime())) {
+            query.setEndTime(LocalDateTime.now());
+        }
+        //默认查30天之内
+        if (ObjectUtil.isNull(query.getStartTime())) {
+            query.setStartTime(query.getEndTime().minusDays(7));
+        }
+        Page<InstructionApplyLog> pageData = instructionUpdateLogService.myApplyList(query);
+        List<InstructionApplyLog> instructionGroupList = pageData.getRecords();
+        if (CollectionUtil.isNotEmpty(instructionGroupList)) {
+            instructionGroupList.stream().sorted(Comparator.comparing(InstructionApplyLog::getEndTime));
+            List<Long> versionIdList = instructionGroupList.stream().map(item -> item.getVersionId()).collect(Collectors.toList());
+            Map<Long, InstructionApplyLog> updateLogMap = instructionUpdateLogService.lastApplyList(versionIdList).stream().collect(Collectors.toMap(InstructionApplyLog::getVersionId, item -> item));
+
+            instructionGroupList.forEach(instructionApplyLog -> {
+                instructionApplyLog.initCoreData();
+            });
+            Map<Long, String> insGroupMap =
+                    instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId).in(BInstructionGroup::getId,
+                                    instructionGroupList.stream().map(item -> item.getInsData().getGroupId()).collect(Collectors.toSet()))
+                            .list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode));
+            Map<Long, String> satNameMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
+            instructionGroupList.forEach(instructionApplyLog -> {
+                instructionApplyLog.setSatelliteName(satNameMap.get(instructionApplyLog.getSatelliteId()));
+                instructionApplyLog.setGroupInfo(insGroupMap.get(instructionApplyLog.getInsData().getGroupId()));
+                InstructionApplyLog applyLog = updateLogMap.get(instructionApplyLog.getVersionId());
+                if (ObjectUtil.isNotNull(applyLog)) {
+                    applyLog.initHistoryData(instructionApplyLog);
+                } else {
+                    instructionApplyLog.initHistoryData(instructionApplyLog);
+                }
             });
         }
-        return CommonResponse.success(instructionGroupList);
+        return CommonResponse.success(pageData);
+    }
+
+    @PostMapping("/getManageCount")
+    @SaCheckPermission(value = "insManagement:display")
+    public CommonResponse<?> getManageCount(@Valid @RequestBody QueryApplyInsDTO query) {
+        Long loginId = StpUtil.getLoginIdAsLong();
+        query.setLoginIdStr(loginId);
+        List<Long> satelliteIdList = StrUtil.split(ExtendedStpUtil.getLoginInfo().getSatellites(), StrUtil.COMMA).stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+        query.setSatelliteIdList(satelliteIdList);
+        return CommonResponse.success(instructionService.manageCount(query));
     }
 
     @PostMapping("/remove")
     @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<?> remove(@Param("insId") Long insId) {
-        BInstruction instruction = instructionService.getById(insId);
-        if (ObjectUtil.isNull(instruction)) {
-            return CommonResponse.error("指令ID错误！！！");
+    public CommonResponse<?> remove(@RequestBody BatchRemoveInsDTO removeInsDTO) {
+        List<BInstruction> instructionList = instructionService.lambdaQuery().in(BInstruction::getId, removeInsDTO.getDataList()).notIn(BInstruction::getStatus, Arrays.asList(ApplyStatus.VERIFY, ApplyStatus.APPLY)).list();
+        if (CollectionUtil.isEmpty(instructionList)
+                || instructionList.size() != removeInsDTO.getDataList().size()) {
+            return CommonResponse.error("存在不可删除的指令，请检查");
         }
-        if (InstructionAddStatusEnum.VERIFY.equals(instruction.getStatus())
-                || InstructionAddStatusEnum.APPLY.equals(instruction.getStatus())) {
-            return CommonResponse.error("存在未审批的指令，禁止删除");
+        List<Long> ygUserList = userService.getUserByRoleName("运管人员", removeInsDTO.getSatelliteId()).stream().map(item -> item.getId()).collect(Collectors.toList());
+        if (CollectionUtil.isEmpty(ygUserList)) {
+            return CommonResponse.error("当前卫星未配置【运管人员】");
         }
+
+        BSatellite satellite = satelliteService.getById(removeInsDTO.getSatelliteId());
+
+        List<InstructionApplyInfoDTO> applyList = ygUserList.stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.APPLY)).collect(Collectors.toList());
+        List<InstructionApplyInfoDTO> chiefDesignerList = StrUtil.split(satellite.getChiefDesigner(), StrUtil.COMMA).stream().map(item -> new InstructionApplyInfoDTO(Long.valueOf(item), ApplyStatus.VERIFY)).collect(Collectors.toList());
+
+        String appJson = JacksonUtil.toJsonString(applyList), chiefJson = JacksonUtil.toJsonString(chiefDesignerList);
+
         /*  批量删除指令申请 */
         Long curUserId = StpUtil.getLoginIdAsLong();
         LocalDateTime now = LocalDateTime.now();
-        SInstructionUpdateLog log = new SInstructionUpdateLog();
-        log.setInsId(insId);
-        log.setInsStatus(InstructionAddStatusEnum.VERIFY);
-        log.setOperateType(OperateTypeEnum.DELETE);
-        log.setCreateUserId(curUserId);
-        log.setCreateTime(now);
-        log.setDescription("删除申请");
-        instructionService.lambdaUpdate()
-                .set(BInstruction::getOperateType, OperateTypeEnum.DELETE)
-                .set(BInstruction::getStatus, InstructionAddStatusEnum.VERIFY)
-                .eq(BInstruction::getId, insId).update();
-        instructionUpdateLogService.save(log);
+        List<SInstructionUpdateLog> addLogs = new ArrayList<>();
+        instructionList.forEach(instruction -> {
+            instruction.setVerifyInfo(chiefJson);
+            instruction.setApplyInfo(appJson);
+            instruction.setCommitUserId(curUserId);
+            instruction.setOperateType(OperateType.DELETE);
+            instruction.setStatus(ApplyStatus.VERIFY);
+            instruction.resetVersion();
+            SInstructionUpdateLog log = instruction.newLog(now, curUserId, Boolean.FALSE);
+            log.setDescription("删除申请");
+            log.setBeforeInsInfo(JacksonUtil.toJsonString(instructionService.copyInsCoreData(instruction)));
+            log.setOperateType(OperateType.DELETE);
+            addLogs.add(log);
+        });
+
+        instructionService.updateBatchVersion(instructionList);
+        instructionUpdateLogService.saveBatch(addLogs);
         return CommonResponse.success();
     }
 
@@ -702,8 +1089,11 @@ public class InstructionController {
      */
     @PostMapping("/getInsLogList")
     @SaCheckPermission(value = "insManagement:display")
-    public CommonResponse<?> getInsLogList(@Param("insId") Long insId) {
-        List<SInstructionUpdateLog> instructionUpdateLogs = instructionUpdateLogService.lambdaQuery().eq(SInstructionUpdateLog::getInsId, insId).orderByAsc(SInstructionUpdateLog::getCreateTime).list();
+    public CommonResponse<List<InstructionLogVo>> getInsLogList(@Param("insId") Long insId) {
+        List<SInstructionUpdateLog> instructionUpdateLogs = instructionUpdateLogService.lambdaQuery()
+                .eq(SInstructionUpdateLog::getInsId, insId)
+//                .eq(SInstructionUpdateLog::getVersionId,instructionService.getById(insId).getVersionId())
+                .orderByAsc(SInstructionUpdateLog::getCreateTime).list();
         if (CollectionUtil.isNotEmpty(instructionUpdateLogs)) {
             Map<Long, SUser> userMap = userService.lambdaQuery().select(SUser::getId, SUser::getNickname, SUser::getUsername)
                     .in(SUser::getId, instructionUpdateLogs.stream().map(item -> item.getCreateUserId()).collect(Collectors.toSet())
@@ -711,10 +1101,24 @@ public class InstructionController {
             instructionUpdateLogs.forEach(item -> {
                 item.setUserInfo(userMap.get(item.getCreateUserId()));
             });
+            return CommonResponse.success(instructionUpdateLogs.stream().map(item -> {
+                InstructionLogVo vo = transInsLogVo(item);
+                vo.setUserInfo(userMap.get(item.getCreateUserId()));
+                return vo;
+            }).collect(Collectors.toList()));
         }
-        return CommonResponse.success(instructionUpdateLogs);
+        return CommonResponse.success();
     }
 
+    public InstructionLogVo transInsLogVo(SInstructionUpdateLog updateLog) {
+        InstructionLogVo vo = new InstructionLogVo(updateLog.getInsStatus(), updateLog.getOperateType(), updateLog.getBeforeInsInfo(), updateLog.getAfterInsInfo(), updateLog.getDescription(), updateLog.getCreateTime());
+        if (3 == vo.getInsStatus().getBeforeStatus()) {
+            vo.setApplyInfo(JacksonUtil.jsonToList(updateLog.getApplyInfo(), InstructionApplyInfoDTO.class));
+        } else {
+            vo.setApplyInfo(JacksonUtil.jsonToList(updateLog.getVerifyInfo(), InstructionApplyInfoDTO.class));
+        }
+        return vo;
+    }
 
     /* 指令关联查询 */
     @PostMapping

@@ -92,7 +92,7 @@ public class ReportQueryBO implements Serializable {
                 retList.add(new TimeRangeVO(startTime.plusDays((long) index * splitIdx), startTime.plusDays((index + splitIdx))));
             }
         } else if (ReportCycleTypeEnum.MONTH.equals(this.getCycleType())) {
-            long betweenSize = (Long.parseLong(LocalDateTimeUtil.format(this.getEndTime(), DatePattern.SIMPLE_MONTH_PATTERN)) - Long.parseLong(LocalDateTimeUtil.format(this.getStartTime(), DatePattern.SIMPLE_MONTH_PATTERN))) / splitIdx;
+            long betweenSize = LocalDateTimeUtil.between(this.getStartTime(), this.getEndTime(), ChronoUnit.MONTHS) / splitIdx;
             LocalDateTime startTime = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(this.getStartTime(), DatePattern.NORM_MONTH_PATTERN), DatePattern.NORM_MONTH_PATTERN);
             for (int index = 0; index <= betweenSize; index++) {
                 LocalDateTime checkEndTime = startTime.plusMonths((index + splitIdx));
@@ -107,4 +107,5 @@ public class ReportQueryBO implements Serializable {
         }
         return retList;
     }
+
 }

@@ -6,6 +6,7 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -25,4 +26,10 @@ public interface TDBFrameDataMapper {
             @Param("endSatelliteTime") Long endSatelliteTime,
             @Param("startInsertTime") Long startInsertTime,
             @Param("endInsertTime") Long endInsertTime);
+
+    List<BFrameData> queryByCost(@Param("satelliteId") Long satelliteId,
+                                 @Param("taskIds") Set<Long> taskIds,
+                                 @Param("type") TelemetryTypeEnum telemetryTypeEnum,
+                                 @Param("startTime") Long startTime,
+                                 @Param("endTime") Long endTime);
 }

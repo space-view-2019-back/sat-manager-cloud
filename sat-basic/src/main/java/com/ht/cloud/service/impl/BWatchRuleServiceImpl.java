@@ -1,36 +1,31 @@
 package com.ht.cloud.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.alibaba.fastjson.JSONArray;
-import com.alibaba.fastjson.JSONObject;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BWatchRuleMapper;
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
+import com.ht.cloud.model.dto.rule.OperateRuleDTO;
 import com.ht.cloud.model.dto.rule.QueryJudeRuleDTO;
-import com.ht.cloud.model.dto.rule.SaveJudeRuleConfigDTO;
+import com.ht.cloud.model.dto.rule.SaveWatchRuleConfigDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.QueryWatchVo;
+import com.ht.cloud.model.vo.rule.ErrorInfoVo;
 import com.ht.cloud.model.vo.rule.ErrorInsVo;
-import com.ht.cloud.model.vo.rule.RuleCaclExpVo;
+import com.ht.cloud.model.vo.rule.RuleCalcExpVo;
 import com.ht.cloud.model.vo.rule.RuleParamVo;
 import com.ht.cloud.service.*;
-import com.ht.cloud.utils.ArrayUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.RegexUtil;
-import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.utils.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -48,18 +43,24 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     @Autowired
     private BWatchRuleMapper watchRuleMapper;
     @Autowired
-    private IBInstructionService instructionService;
+    private ISWatchRuleLogService watchRuleLogService;
     @Autowired
     private ISUserService userService;
     @Autowired
     private IBErrorService errorService;
     @Autowired
     private IBErrorInstructionService errorInstructionService;
+
     @Autowired
-    private IRedisService redisService;
+    private IBWatchApplyCacheService watchApplyCacheService;
 
-    private char LEFT_PAR = '(', RIGHT_PAR = ')';
+    @Autowired
+    private IBSatelliteUnitService satelliteUnitService;
 
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    private static char LEFT_PAR = '(', RIGHT_PAR = ')';
 
     public void translateExp(StringBuffer sb, String exp) {
         if (LEFT_PAR == exp.charAt(0)) {
@@ -99,13 +100,12 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public String translateExp(String exp) {
-        StringBuffer sb = new StringBuffer();
-        translateExp(sb, exp);
-        return sb.toString();
+    public String transToChineseExp(RuleCalcExpVo expVo) {
+        StringBuffer buffer = new StringBuffer();
+        transToChineseExp(buffer, expVo);
+        return buffer.substring(1, buffer.length() - 1);
     }
 
-    private static String TIME_DESC_FMT = "，持续判断[%s]次";
 
     private String translateDtlExp(String exp) {
         StringBuilder sb = new StringBuilder();
@@ -128,8 +128,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 valArray[0] = StrUtil.join(",", valArray);
             }
             sb.append(paramVo.getParamCode()).append(StrUtil.EMPTY)
-                    .append(String.format(paramVo.getRuleType().getMessageFormat(), valArray))
-                    .append(String.format(TIME_DESC_FMT, paramVo.getResendCount()))
+                    .append(String.format(paramVo.getRuleType().getMsgFmt(), valArray))
                     .append(ObjectUtil.isNotEmpty(logic) ? logic.getDesc() : StrUtil.EMPTY);
             lastPost = pos + 2;
         }
@@ -138,14 +137,14 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
 
     @Override
-    public String transToExp(RuleCaclExpVo expVo) {
+    public String transToExp(RuleCalcExpVo expVo) {
         return transToExp(expVo, false);
     }
 
-    private String transToExp(RuleCaclExpVo expVo, boolean isSave) {
+    private String transToExp(RuleCalcExpVo expVo, boolean isSave) {
         StringBuffer buffer = new StringBuffer();
         transToExpIng(buffer, expVo, isSave);
-        return buffer.toString();
+        return buffer.substring(1, buffer.length() - 1);
     }
 
     private WatchTargetEnum getTarget(Integer type) {
@@ -154,178 +153,252 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
 
     @Override
     @Transactional
-    public CommonResponse<?> saveOrUpdateList(List<SaveJudeRuleConfigDTO> saveList, Long insertUserId) {
+    public CommonResponse<?> saveOrUpdateConfig(List<SaveWatchRuleConfigDTO> configDTOList, Long insertUserId) {
+        //审批信息要搞起
         List<BWatchRule> watchRuleList = new ArrayList<>();
+        List<BError> errorList = new ArrayList<>();
+        List<Long> removeErrorInsList = new ArrayList<>();
         List<BErrorInstruction> errorInstructionList = new ArrayList<>();
-        BError bError = null;
-        for (SaveJudeRuleConfigDTO item : saveList) {
-            BWatchRule ety = new BWatchRule();
-            BeanUtil.copyProperties(item, ety);
-            ety.setFailHandleConfig(JacksonUtil.toJsonString(item.getFailHandleConfig()));
-            ety.setSuccessHandleConfig(JacksonUtil.toJsonString(item.getSuccessHandleConfig()));
-            ety.setType(WatchTypeEnum.getEnum(item.getType()));
-            ety.setFormula(transToExp(item.getFormulaInfo(), true));
+        Long versionId = IdUtil.getSnowflakeNextId();
+        OperateType operateType = OperateType.ADD;
+        for (SaveWatchRuleConfigDTO configDTO : configDTOList) {
+            BWatchRule ety = configDTO.tranRule();
+
+            ety.setFormula(transToExp(configDTO.getFormulaInfo(), true));
             ety.setTarget(getTarget(ety.getType().getType()));
-            ety.setUpdateTime(LocalDateTime.now());
-            ety.setUpdateUserId(insertUserId);
+            ety.setApplyList(configDTO.getApplyList().stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.APPLY)).collect(Collectors.toList()));
+            ety.setVerifyList(configDTO.getApplyList().stream().map(item -> new InstructionApplyInfoDTO(item, ApplyStatus.VERIFY)).collect(Collectors.toList()));
+            ety.applyInfoToJson();
+            ety.setVersionId(versionId);
+            ety.setCommitUserId(insertUserId);
+            ety.setFormulaResult(configDTO.getFormulaResult());
+            ety.setFormula(transToExp(configDTO.getFormulaInfo(), true));
+            ety.setChineseFormula(transToChineseExp(configDTO.getFormulaInfo()));
+            ety.setValidCount(configDTO.getValidCount());
+            ety.setRuleTitle(configDTO.getRuleTitle());
+            ety.setTypeId(configDTO.getTypeId());
+            ety.setUnitId(configDTO.getUnitId());
+            if (ety.getFormulaResult()) {
+                ety.setSuccessHandleConfig(JacksonUtil.toJsonString(configDTO.getHandleConfig()));
+            } else {
+                ety.setFailHandleConfig(JacksonUtil.toJsonString(configDTO.getHandleConfig()));
+            }
+            watchRuleList.add(ety);
+            if (ObjectUtil.isNull(ety.getId())) {
+                ety.setId(IdUtil.getSnowflakeNextId());
+            } else {
+                operateType = OperateType.UPDATE;
+                BWatchRule dbRule = getById(ety.getId());
+                if (ObjectUtil.isNull(dbRule)) {
+                    return CommonResponse.error(" 配置不存在，请检查");
+                }
+                BWatchApplyCache bWatchApplyCache = watchApplyCacheService.getEditData(dbRule.getVersionId());
+                if (ObjectUtil.isNull(bWatchApplyCache) || bWatchApplyCache.getApplyStatus().unEdit()) {
+                    return CommonResponse.error(" 当前状态不可编辑，请检查");
+                }
+                if (ApplyStatus.UN_COMMIT.equals(bWatchApplyCache.getApplyStatus())) {
+                    ety.setVersionId(dbRule.getVersionId());
+                }
+                if (ObjectUtil.isNotNull(ety.getUnitId())) {
+                    ety.setUnitInfo(satelliteUnitService.getById(ety.getUnitId()).getDevice());
+                }
+                BSatellite satellite = satelliteService.getById(dbRule.getSatelliteId());
+                if (ObjectUtil.isNull(satellite) || !satellite.getStatus()) {
+                    return CommonResponse.error(" 卫星不可用，请检查");
+                }
+            }
             if (WatchTargetEnum.DIRECT_INS_COM.equals(ety.getTarget())
                     || WatchTargetEnum.INDIRECT_INS_COM.equals(ety.getTarget())
                     || WatchTargetEnum.PROGRAM_DATA_BLOCK_COM.equals(ety.getTarget())
                     || WatchTargetEnum.PROGRAM_INS_BLOCK_COM.equals(ety.getTarget())
-                    || WatchTargetEnum.DIRECT_INS_PRI.equals(ety.getTarget())
-            ) {
-                long checkCount = lambdaQuery()
-                        .eq(BWatchRule::getSatelliteId, item.getSatelliteId())
+                    || WatchTargetEnum.DIRECT_INS_PRI.equals(ety.getTarget())) {
+                if (lambdaQuery()
+                        .eq(BWatchRule::getSatelliteId, configDTO.getSatelliteId())
                         .eq(BWatchRule::getType, ety.getType())
-                        .ne(ObjectUtil.isNotNull(item.getId()), BWatchRule::getId, item.getId())
-                        .count();
-                if (checkCount > 0) {
+                        .ne(ObjectUtil.isNotNull(configDTO.getId()), BWatchRule::getId, configDTO.getId())
+                        .count() > 0) {
                     return CommonResponse.error(ety.getTarget().getDesc() + " 配置已存在，请勿重复添加");
                 }
             }
             // 指令判断规则，需要特殊处理
-            if (WatchTypeEnum.ERROR_RULE.getType().equals(item.getType())) {
-                if (ObjectUtil.isEmpty(item.getErrorInfo())) {
+            if (WatchTypeEnum.ERROR_RULE.getType().equals(configDTO.getType())) {
+                if (ObjectUtil.isEmpty(configDTO.getErrorInfo())) {
                     return CommonResponse.error("缺少故障信息");
                 }
-                bError = new BError();
-                BeanUtil.copyProperties(item.getErrorInfo(), bError);
-                if (StrUtil.hasBlank(bError.getCode(), bError.getName()
-                        , bError.getMainSystem(), bError.getRelatedSystem())) {
+                ErrorInfoVo errorInfoVo = configDTO.getErrorInfo();
+                if (StrUtil.hasBlank(errorInfoVo.getCode(), errorInfoVo.getName()
+                        , errorInfoVo.getMainSystem(), errorInfoVo.getRelatedSystem())) {
                     return CommonResponse.error("故障信息不完整");
                 }
-                if (ObjectUtil.isEmpty(bError.getPriority())
-                        || bError.getPriority() > 9 || bError.getPriority() < 0) {
+                if (ObjectUtil.isEmpty(errorInfoVo.getPriority())
+                        || errorInfoVo.getPriority() > 9 || errorInfoVo.getPriority() < 0) {
                     return CommonResponse.error("优先级别为1~9");
                 }
-                bError.setInsertTime(LocalDateTime.now());
-                bError.setSatelliteId(item.getSatelliteId());
-                if (ObjectUtil.isNotEmpty(bError.getId())) {
-                    BError dbError = errorService.lambdaQuery().select(BError::getInsertTime, BError::getLastOccurrenceTime).eq(BError::getId, bError.getId()).one();
-                    bError.setInsertTime(dbError.getInsertTime());
-                    bError.setLastOccurrenceTime(dbError.getLastOccurrenceTime());
+                BError bError = configDTO.getErrorInfo().transError();
+                if (ObjectUtil.isEmpty(bError.getId())) {
+                    bError.setInsertTime(LocalDateTime.now());
+                    bError.setSatelliteId(configDTO.getSatelliteId());
                 }
-                errorService.saveOrUpdate(bError);
+                errorList.add(bError);
                 // ErrorIns 和 watchrule 直接全部移除
-                List<Long> removeErrorInsList = errorInstructionService.lambdaQuery().select(BErrorInstruction::getId).eq(BErrorInstruction::getErrorId, bError.getId()).list().stream().map(removeItem -> removeItem.getId()).collect(Collectors.toList());
-                if (CollectionUtil.isNotEmpty(removeErrorInsList)) {
+                List<Long> curRemoveErrorInsList = errorInstructionService.lambdaQuery().select(BErrorInstruction::getId).eq(BErrorInstruction::getErrorId, bError.getId()).list().stream().map(removeItem -> removeItem.getId()).collect(Collectors.toList());
+                if (CollectionUtil.isNotEmpty(curRemoveErrorInsList)) {
+                    removeErrorInsList.addAll(curRemoveErrorInsList);
                     errorInstructionService.lambdaUpdate().in(BErrorInstruction::getId, removeErrorInsList).remove();
                     removeErrorInsList.add(bError.getId());
                     lambdaUpdate().in(BWatchRule::getTypeId, removeErrorInsList).remove();
                 }
-                analysisErrorIns(item, ety.getSuccessHandleConfig(), errorInstructionList, watchRuleList);
-                ety.setSuccessHandleConfig(item.getSuccessHandleConfig().toString());
+                analysisErrorIns(configDTO, ety.getSuccessHandleConfig(), errorInstructionList, watchRuleList);
+                ety.setSuccessHandleConfig(JacksonUtil.toJsonString(configDTO.getHandleConfig()));
                 ety.setTypeId(bError.getId());
                 ety.setRuleDesc(WatchTargetEnum.ERROR_RULE.getDesc() + "_" + bError.getName());
                 watchRuleList.forEach(rule -> {
                     rule.setTarget(getTarget(rule.getType().getType()));
                 });
-            }
-            if (WatchTypeEnum.DIRECT_INS_PRI_BEFORE.getType().equals(item.getType())
-                    || WatchTypeEnum.DIRECT_INS_PRI_AFTER.getType().equals(item.getType())) {
-                Object valObj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, item.getTypeId().toString());
-                if (ObjectUtil.isNotEmpty(valObj)) {
-                    ety.setRuleDesc(WatchTargetEnum.DIRECT_INS_PRI.getDesc() + "_" + JacksonUtil.parseObject(valObj.toString(), BInstruction.class).getName());
+                if (CollectionUtil.isNotEmpty(errorInstructionList)) {
+                    for (BErrorInstruction item : errorInstructionList) {
+                        item.setErrorId(bError.getId());
+                    }
+                    errorInstructionService.saveOrUpdateBatch(errorInstructionList);
                 }
+
             }
-            watchRuleList.add(ety);
         }
+
+        BWatchRule watchRule = watchRuleList.get(0);
+
+        BWatchApplyCache watchApplyCache = BWatchApplyCache.newApplyCache(watchRule);
+        watchApplyCache.setOperateType(operateType);
+        watchApplyCache.setApplyStatus(ApplyStatus.VERIFY);
+        watchApplyCache.setRuleId(watchRule.getId());
+        watchApplyCache.setDataType(watchRule.getTarget().getDataType());
+        watchApplyCache.setApplyInfo(watchRule.getApplyInfo());
+        watchApplyCache.setVerifyInfo(watchRule.getVerifyInfo());
+        watchApplyCache.setCreateTime(LocalDateTime.now());
+        watchApplyCache.setUpdateTime(LocalDateTime.now());
+
+        SWatchRuleLog log = watchApplyCache.newLog(watchApplyCache.getUpdateTime(), insertUserId);
+        log.setDescription(watchApplyCache.getOperateType().getDesc() + "-申请");
+        log.setOperateType(watchApplyCache.getOperateType());
+        log.setRuleId(watchRule.getId());
+        log.setDataType(watchRule.getTarget().getDataType());
+
         saveOrUpdateBatch(watchRuleList);
-        if (CollectionUtil.isNotEmpty(errorInstructionList)) {
-            for (BErrorInstruction item : errorInstructionList) {
-                item.setErrorId(bError.getId());
-            }
-            errorInstructionService.saveOrUpdateBatch(errorInstructionList);
+        if (CollectionUtil.isNotEmpty(errorList)) {
+            errorService.saveBatch(errorList);
+            log.setDataInfo(errorList.get(0).transLogData());
+        } else {
+            log.setDataInfo(watchApplyCache.getTitleInfo());
         }
+        watchRuleLogService.save(log);
+        watchApplyCacheService.save(watchApplyCache);
         return CommonResponse.success();
     }
 
     @Override
-    public List<QueryWatchVo> queryList(QueryJudeRuleDTO dto) {
+    public Page<QueryWatchVo> queryList(QueryJudeRuleDTO dto) {
+        Page<BWatchRule> page = watchRuleMapper.queryList(dto);
+        if (CollectionUtil.isNotEmpty(page.getRecords())) {
+            Page<QueryWatchVo> retPage = new Page(page.getCurrent(), page.getSize(), page.getTotal());
+            retPage.setRecords(queryListGroup(page.getRecords()));
+            return retPage;
+        }
+        return new Page<>();
+    }
+
+    public List<QueryWatchVo> queryListGroup(List<BWatchRule> queryList) {
+        if (CollectionUtil.isEmpty(queryList)) {
+            return new ArrayList<>();
+        }
         Map<Long, String> userMap = new HashMap<>();
-        List<BWatchRule> queryList = watchRuleMapper.queryList(dto);
         queryList.forEach(item -> {
             item.setFormula(idTrans(item.getFormula()));
+            item.initApplyInfo();
         });
-        Set<Long> userIdSet = queryList.stream().filter(item -> ObjectUtil.isNotEmpty(item.getUpdateUserId())).map(item -> item.getUpdateUserId()).collect(Collectors.toSet());
+        List<BWatchApplyCache> watchApplyCacheList =
+                watchApplyCacheService.lambdaQuery().select(BWatchApplyCache::getUpdateTime, BWatchApplyCache::getVersionId, BWatchApplyCache::getApplyInfo, BWatchApplyCache::getVerifyInfo
+                                , BWatchApplyCache::getApplyStatus, BWatchApplyCache::getOperateType)
+                        .in(BWatchApplyCache::getVersionId,
+                                queryList.stream().map(item -> item.getVersionId()).collect(Collectors.toList())
+                        ).list();
+        Set<Long> userIdSet = watchApplyCacheList.stream().map(item -> item.getCommitUserId()).collect(Collectors.toSet());
         if (CollectionUtil.isNotEmpty(userIdSet)) {
             userMap.putAll(userService.lambdaQuery().in(SUser::getId, userIdSet).list().stream().collect(Collectors.toMap(e -> e.getId(), e -> e.getNickname())));
         }
+        Map<Long, BWatchApplyCache> applyCacheMap = watchApplyCacheList.stream().collect(Collectors.toMap(BWatchApplyCache::getVersionId, e -> e));
+
         Set<Long> queryErrorId = queryList.stream().filter(item -> WatchTargetEnum.ERROR_RULE.equals(item.getTarget()))
                 .map(item -> item.getTypeId()).collect(Collectors.toSet());
         Map<Long, BError> queryErrorMap = new HashMap<>();
+
         if (CollectionUtil.isNotEmpty(queryErrorId)) {
             queryErrorMap.putAll(errorService.lambdaQuery().in(BError::getId, queryErrorId).list().stream().collect(Collectors.toMap(BError::getId, e -> e)));
         }
-        Map<String, List<BWatchRule>> groupMap = queryList.stream().collect(Collectors.groupingBy(e -> getGroupKey(e)));
+//        Map<String, List<BWatchRule>> groupMap = queryList.stream().collect(Collectors.groupingBy(e -> getGroupKey(e)));
+        Map<Long, List<BWatchRule>> groupMap = queryList.stream().collect(Collectors.groupingBy(BWatchRule::getVersionId));
         List<QueryWatchVo> retList = new ArrayList<>();
-        groupMap.keySet().stream().forEach(key -> {
-            BWatchRule firstRule = groupMap.get(key).get(0);
+        groupMap.forEach((versionId, watchRuleList) -> {
+            BWatchRule firstRule = watchRuleList.get(0);
+            BWatchApplyCache watchApplyCache = applyCacheMap.get(versionId);
             QueryWatchVo addVo = QueryWatchVo.builder()
-                    .updateTime(firstRule.getUpdateTime())
-                    .updateUser(userMap.getOrDefault(firstRule.getUpdateUserId(), "无"))
+                    .updateTime(watchApplyCache.getUpdateTime())
+                    .dataId(firstRule.getVersionId())
+                    .target(firstRule.getTarget())
+                    .disable(firstRule.isDisable())
+                    .desc(firstRule.getRuleDesc())
+                    .unitId(firstRule.getUnitId())
+                    .formulaResult(firstRule.getFormulaResult())
+                    .versionId(firstRule.getVersionId())
+                    .satelliteId(firstRule.getSatelliteId())
+                    .updateUser(userMap.getOrDefault(watchApplyCache.getCommitUserId(), "无"))
                     .build();
+            addVo.setApplyCache(watchApplyCache);
+            addVo.getApplyCache().initApplyInfo();
+            addVo.setWatchMap(watchRuleList.stream().collect(Collectors.toMap(e -> e.getType().getType(), e -> e)));
             retList.add(addVo);
-            String[] itemInfo = key.split("_");
-            WatchTargetEnum watchTargetEnum = WatchTargetEnum.getEnum(Integer.valueOf(itemInfo[0]));
-            if (watchTargetEnum.equals(WatchTargetEnum.TELEMETRY_PARAM)
-                    || watchTargetEnum.equals(WatchTargetEnum.CUSTOM_PARAM)) {
-                groupMap.get(key).forEach((curInfo) -> {
-                    Map<Integer, BWatchRule> map = new HashMap<>();
-                    map.put(curInfo.getType().getType(), curInfo);
-                    addVo.setTarget(curInfo.getTarget());
-                    addVo.setDesc(curInfo.getRuleDesc());
-                    addVo.setWatchMap(map);
-                });
-            } else {
-                if (WatchTargetEnum.ERROR_RULE.equals(watchTargetEnum)) {
-                    Long checkId = Long.valueOf(itemInfo[1]);
-                    addVo.setErrorInfo(queryErrorMap.get(checkId));
-                }
-                addVo.setTarget(watchTargetEnum);
-                addVo.setDesc(groupMap.get(key).get(0).getRuleDesc());
-                addVo.setWatchMap(groupMap.get(key).stream().collect(Collectors.toMap(e -> e.getType().getType(), e -> e)));
-            }
+//            String[] itemInfo = key.split("_");
+//            WatchTargetEnum watchTargetEnum = WatchTargetEnum.getEnum(Integer.valueOf(itemInfo[0]));
+//            if (watchTargetEnum.equals(WatchTargetEnum.TELEMETRY_PARAM)
+//                    || watchTargetEnum.equals(WatchTargetEnum.CUSTOM_PARAM)) {
+//                groupMap.get(key).forEach((curInfo) -> {
+//                    Map<Integer, BWatchRule> map = new HashMap<>();
+//                    map.put(curInfo.getType().getType(), curInfo);
+//                    addVo.setTarget(curInfo.getTarget());
+//                    addVo.setDesc(curInfo.getRuleDesc());
+//                    addVo.setWatchMap(map);
+//                });
+//            } else {
+//                if (WatchTargetEnum.ERROR_RULE.equals(watchTargetEnum)) {
+//                    Long checkId = Long.valueOf(itemInfo[1]);
+//                    addVo.setErrorInfo(queryErrorMap.get(checkId));
+//                }
+//                addVo.setTarget(watchTargetEnum);
+//                addVo.setDesc(groupMap.get(key).get(0).getRuleDesc());
+//                addVo.setWatchMap(groupMap.get(key).stream().collect(Collectors.toMap(e -> e.getType().getType(), e -> e)));
+//            }
         });
+        Collections.sort(retList, Comparator.comparing(QueryWatchVo::getVersionId).reversed());
         return retList;
     }
 
-    private String getGroupKey(BWatchRule watchRule) {
-        String groupKey = watchRule.getTarget().getType() + "_", dtlKey = String.valueOf(watchRule.getTypeId());
-        if (ObjectUtil.isEmpty(watchRule.getTypeId())) {
-            dtlKey = WatchTargetEnum.TELEMETRY_PARAM.equals(watchRule.getTarget()) ? String.valueOf(watchRule.getId()) : String.valueOf(watchRule.getTarget().getType());
-        }
-        return groupKey + dtlKey;
-    }
 
     @Override
     public CommonResponse<?> removeEty(List<Long> removeIds) {
-        List<BWatchRule> watchRuleList = lambdaQuery().in(BWatchRule::getId, removeIds).list();
+        List<BWatchRule> watchRuleList = lambdaQuery().select(BWatchRule::getTarget, BWatchRule::getTypeId).in(BWatchRule::getId, removeIds).list();
         if (CollectionUtil.isEmpty(watchRuleList)) {
             return CommonResponse.success();
         }
-        AtomicBoolean isErrorIns = new AtomicBoolean(false);
-        watchRuleList.forEach(item -> {
-            if (WatchTargetEnum.ERROR_RULE.equals(item.getTarget())) {
-                isErrorIns.set(true);
-                return;
-            }
-        });
-        if (isErrorIns.get()) {
-            // 需要递归移除
-            List<Long> removeErrorInsList = errorInstructionService.lambdaQuery().select(BErrorInstruction::getId).eq(BErrorInstruction::getErrorId, removeIds.get(0)).list().stream().map(removeItem -> removeItem.getId()).collect(Collectors.toList());
-            if (CollectionUtil.isNotEmpty(removeErrorInsList)) {
-                errorInstructionService.lambdaUpdate().in(BErrorInstruction::getId, removeErrorInsList).remove();
-                lambdaUpdate().in(BWatchRule::getTypeId, removeErrorInsList).remove();
-            }
+        Set<Long> errorIdSet = watchRuleList.stream().filter(item -> WatchTargetEnum.ERROR_RULE.equals(item.getTarget())).map(item -> item.getTypeId()).collect(Collectors.toSet());
+        if (CollectionUtil.isNotEmpty(errorIdSet)) {
+            errorInstructionService.lambdaUpdate().in(BErrorInstruction::getErrorId, errorIdSet).remove();
         }
         lambdaUpdate().in(BWatchRule::getId, removeIds).remove();
         return CommonResponse.success();
     }
 
-    private RuleCaclExpVo getEmptyExpVo() {
-        RuleCaclExpVo empty = RuleCaclExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
-        RuleCaclExpVo dtl = RuleCaclExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
+    private RuleCalcExpVo getEmptyExpVo() {
+        RuleCalcExpVo empty = RuleCalcExpVo.builder().fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("branch").build();
+        RuleCalcExpVo dtl = RuleCalcExpVo.builder().form(RuleParamVo.builder().build()).fakeId(IdUtil.getSnowflake(0, 0).nextId()).isLast(true).type("condition").build();
         empty.getChildren().add(dtl);
         return empty;
     }
@@ -404,8 +477,33 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     }
 
     @Override
-    public RuleCaclExpVo analysisExp(String exp, Long satelliteId) {
-        RuleCaclExpVo expVo = RuleCaclExpVo.builder()
+    public List<BWatchApplyCache> getOperateList(OperateRuleDTO dataDto) {
+        return watchRuleMapper.getOperateList(dataDto);
+    }
+
+    @Override
+    public void updateBatchApply(List<BWatchApplyCache> batchUpdateInsList) {
+        watchRuleMapper.updateBatchApply(batchUpdateInsList, Boolean.FALSE);
+    }
+
+    @Override
+    public void resetVersion(Long ruleId, Long versionId) {
+        lambdaUpdate().eq(BWatchRule::getId, ruleId).set(BWatchRule::getVersionId, versionId).update();
+    }
+
+    @Override
+    public Long unHandleCount(String loginId) {
+        return watchRuleMapper.unHandleCount(loginId);
+    }
+
+    @Override
+    public List<QueryWatchVo> assignRuleList(Long unitId) {
+        return queryListGroup(watchRuleMapper.assignRuleList(unitId));
+    }
+
+    @Override
+    public RuleCalcExpVo analysisExp(String exp, Long satelliteId) {
+        RuleCalcExpVo expVo = RuleCalcExpVo.builder()
                 .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                 .isLast(true)
                 .type(RuleNoteTypeEnum.BRANCH.getCode()).build();
@@ -416,10 +514,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
     private String idTrans(String exp) {
         Map<String, BParam> transMap = new HashMap<>();
         RegexUtil.getSnowflakeIds(exp).stream().collect(Collectors.toSet()).forEach(item -> {
-            String redisKey = RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM;
-            Object redisVal = redisService.hGet(redisKey, item);
-            if (ObjectUtil.isNotEmpty(redisVal)) {
-                BParam param = JacksonUtil.parseObject(redisVal.toString(), BParam.class);
+            BParam param = CacheService.getParamCache(item);
+            if (ObjectUtil.isNotEmpty(param)) {
                 transMap.put(item, param);
             }
         });
@@ -429,7 +525,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return exp;
     }
 
-    private void analysisExpIng(RuleCaclExpVo expVo, Long satelliteId, String exp) {
+    private void analysisExpIng(RuleCalcExpVo expVo, Long satelliteId, String exp) {
         if (LEFT_PAR == exp.charAt(0)) {
             int leftCount = 0, rightCount = 0, charCount = 0, startIndex = 1;
             boolean hasLogic = false;
@@ -454,7 +550,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     } else if (hasLogic) {
                         endIndex = charCount;
                     }
-                    RuleCaclExpVo addExpVo = RuleCaclExpVo.builder().form(null).fakeId(IdUtil.getSnowflake(0, 0).nextId())
+                    RuleCalcExpVo addExpVo = RuleCalcExpVo.builder().form(null).fakeId(IdUtil.getSnowflake(0, 0).nextId())
                             .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                             .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null).type(RuleNoteTypeEnum.BRANCH.getCode()).build();
                     analysisExpIng(addExpVo, satelliteId, exp.substring(startIndex, endIndex));
@@ -473,8 +569,8 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
      * @param exp
      * @return
      */
-    private List<RuleCaclExpVo> analysisDtlExp(String exp, Long satelliteId) {
-        List<RuleCaclExpVo> ret = new ArrayList<>();
+    private List<RuleCalcExpVo> analysisDtlExp(String exp, Long satelliteId) {
+        List<RuleCalcExpVo> ret = new ArrayList<>();
         List<Integer> posList = RegexUtil.getPosList("[&|]{2}", exp);
         int lastPost = 0, posSize = posList.size() + 1;
         for (int index = 0; index < posSize; index++) {
@@ -488,7 +584,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 pos = exp.length();
             }
             RuleParamVo paramVo = analysisParamExp(exp.substring(lastPost, pos), satelliteId, false);
-            ret.add(RuleCaclExpVo.builder().form(paramVo)
+            ret.add(RuleCalcExpVo.builder().form(paramVo)
                     .fakeId(IdUtil.getSnowflake(0, 0).nextId())
                     .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                     .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null)
@@ -498,30 +594,30 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         return ret;
     }
 
-    private void analysisErrorIns(SaveJudeRuleConfigDTO ruleDto, String config, List<BErrorInstruction> errorInstructions, List<BWatchRule> watchRules) {
-        if (StrUtil.isNotBlank(config)) {
-            JSONArray confgJson = JSONArray.parseArray(config);
-            for (int index = 0; index < confgJson.size(); index++) {
-                JSONObject configObj = confgJson.getJSONObject(index);
-                if (configObj.getBoolean("selected")) {
-                    if ("自动处置".equals(configObj.getString("title"))) {
-                        JSONObject autoConfig = configObj.getJSONArray("children").getJSONObject(0);
-                        String configInfo = autoConfig.getString("config");
-                        List<ErrorInsVo> errorInsVos = JacksonUtil.parseObject(configInfo, new TypeReference<List<ErrorInsVo>>() {
-                        });
-                        List<BErrorInstruction> analysisList = analysisErrorInsJson(errorInsVos, null, ruleDto.getTypeId(), ruleDto.getSatelliteId(), false);
-                        analysisList.forEach(item -> {
-                            if (CollectionUtil.isNotEmpty(item.getWatchRuleList())) {
-                                watchRules.addAll(item.getWatchRuleList());
-                            }
-                        });
-                        errorInstructions.addAll(analysisList);
-                        autoConfig.getJSONArray("config").clear();
-                    }
-                }
-            }
-            ruleDto.setSuccessHandleConfig(JacksonUtil.toJsonString(confgJson));
-        }
+    private void analysisErrorIns(SaveWatchRuleConfigDTO ruleDto, String config, List<BErrorInstruction> errorInstructions, List<BWatchRule> watchRules) {
+//        if (StrUtil.isNotBlank(config)) {
+//            JSONArray confgJson = JSONArray.parseArray(config);
+//            for (int index = 0; index < confgJson.size(); index++) {
+//                JSONObject configObj = confgJson.getJSONObject(index);
+//                if (configObj.getBoolean("selected")) {
+//                    if ("自动处置".equals(configObj.getString("title"))) {
+//                        JSONObject autoConfig = configObj.getJSONArray("children").getJSONObject(0);
+//                        String configInfo = autoConfig.getString("config");
+//                        List<ErrorInsVo> errorInsVos = JacksonUtil.parseObject(configInfo, new TypeReference<List<ErrorInsVo>>() {
+//                        });
+//                        List<BErrorInstruction> analysisList = analysisErrorInsJson(errorInsVos, null, ruleDto.getTypeId(), ruleDto.getSatelliteId(), false);
+//                        analysisList.forEach(item -> {
+//                            if (CollectionUtil.isNotEmpty(item.getWatchRuleList())) {
+//                                watchRules.addAll(item.getWatchRuleList());
+//                            }
+//                        });
+//                        errorInstructions.addAll(analysisList);
+//                        autoConfig.getJSONArray("config").clear();
+//                    }
+//                }
+//            }
+//            ruleDto.setSuccessHandleConfig(JacksonUtil.toJsonString(confgJson));
+//        }
     }
 
     private List<BErrorInstruction> analysisErrorInsJson(List<ErrorInsVo> errorInsVos, Long parentId, Long errorId, Long satelliteId, boolean isGroup) {
@@ -581,25 +677,27 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                         .typeId(errorIns.getId())
                         .formula(formula)
                         .satelliteId(satelliteId)
-                        .status(true).build()
+                        .disable(false).build()
         );
     }
 
     /**
-     * incr(1,xs001,1,2)
+     * incr(xs001,1,2)
      *
      * @param exp
      * @return
      */
     private RuleParamVo analysisParamExp(String exp, Long satelliteId, boolean showVal) {
-        ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(exp.split("\\(")[0]);
-        String paramCodeInfo = exp.split(",")[1]
-                + (ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY : "_" + satelliteId);
-        paramCodeInfo = paramCodeInfo.replace(")", "");
-        String[] expVals = exp.split(","), vals = new String[expVals.length - 2];
-        Integer resendCount = Integer.valueOf(expVals[0].split("\\(")[1]);
-        Object redisVal = redisService.hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_PARAM, paramCodeInfo);
-        BParam param = JacksonUtil.parseObject(redisVal.toString(), BParam.class);
+        String[] expInfos = exp.split("\\(");
+        ParamJudgeTypeEnum typeEnum = ParamJudgeTypeEnum.getEnum(expInfos[0].trim());
+        String[] expVals = expInfos[1].replaceAll("\\)", "").split(","), vals = new String[expVals.length - 1];
+        String paramCodeInfo = expVals[0];
+        try {
+            Long.parseLong(expVals[0]);
+        } catch (Exception e) {
+            paramCodeInfo += (ObjectUtil.isEmpty(satelliteId) ? StrUtil.EMPTY : "_" + satelliteId);
+        }
+        BParam param = CacheService.getParamCache(paramCodeInfo);
         Map<String, String> valMap = new HashMap<>();
         if ((ParamJudgeTypeEnum.IN.equals(typeEnum)
                 || ParamJudgeTypeEnum.NOT_IN.equals(typeEnum))
@@ -611,21 +709,21 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 valMap.put(descInfo[0], descInfo[1]);
             }
         }
-        for (int index = 2; index < expVals.length; index++) {
+        for (int index = 1; index < expVals.length; index++) {
             String val = expVals[index].replace(")", "").trim();
-            vals[index - 2] = val;
+            vals[index - 1] = val;
             if (showVal) {
-                vals[index - 2] = valMap.getOrDefault(val, val);
+                vals[index - 1] = valMap.getOrDefault(val, val);
             }
         }
-        return RuleParamVo.builder().resendCount(resendCount).values(vals)
+        return RuleParamVo.builder().values(vals)
                 .paramCode(param.getParaCode())
                 .paramId(param.getId())
                 .ruleType(typeEnum)
                 .build();
     }
 
-    private void transToExpIng(StringBuffer buffer, RuleCaclExpVo expVo, boolean isSave) {
+    private static void transToExpIng(StringBuffer buffer, RuleCalcExpVo expVo, boolean isSave) {
         boolean isBranch = RuleNoteTypeEnum.BRANCH.getCode().equals(expVo.getType());
         if (isBranch) {
             buffer.append(LEFT_PAR);
@@ -646,8 +744,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                     // 避免传入错误数据
                     valStr = "," + ArrayUtil.join(paramVo.getValues(), ",");
                 }
-                buffer.append(ruleType.getCode()).append("(").append(paramVo.getResendCount()).append(",")
-                        .append(isSave ? paramVo.getParamId() : paramVo.getParamCode()).append(valStr).append(")");
+                buffer.append(ruleType.getCode()).append("(").append(isSave ? paramVo.getParamId() : paramVo.getParamCode()).append(valStr).append(")");
                 if (StrUtil.isNotBlank(item.getLogic())) {
                     buffer.append(RuleCalcEnum.getEnumByCode(item.getLogic()).getCalc());
                 }
@@ -658,6 +755,55 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
         }
         if (StrUtil.isNotBlank(expVo.getLogic())) {
             buffer.append(RuleCalcEnum.getEnumByCode(expVo.getLogic()).getCalc());
+        }
+    }
+
+    private static void transToChineseExp(StringBuffer buffer, RuleCalcExpVo expVo) {
+        boolean isBranch = RuleNoteTypeEnum.BRANCH.getCode().equals(expVo.getType());
+        if (isBranch) {
+            buffer.append(LEFT_PAR);
+        }
+        if (CollectionUtil.isNotEmpty(expVo.getChildren())) {
+            expVo.getChildren().forEach(item -> {
+                if (CollectionUtil.isNotEmpty(item.getChildren())) {
+                    transToChineseExp(buffer, item);
+                    return;
+                }
+                RuleParamVo paramVo = item.getForm();
+                ParamJudgeTypeEnum ruleType = paramVo.getRuleType();
+                String valStr = StrUtil.EMPTY;
+                if (CollectionUtil.isNotEmpty(ruleType.getComponents())) {
+                    if (StrUtil.hasBlank(paramVo.getValues())
+                            || paramVo.getValues().length < ruleType.getComponents().size()) {
+                        throw new RuntimeException(String.format("表达式： %s-%s 错误", paramVo.getParamCode(), ruleType.getDesc()));
+                    }
+                    // 避免传入错误数据
+                    valStr = ArrayUtil.join(paramVo.getValues(), StrUtil.COMMA);
+                }
+                switch (ruleType) {
+                    case NOT_IN, IN -> {
+                        valStr = CollectionUtil.join(
+                                Arrays.stream(paramVo.getValues()).map(val ->
+                                        String.format("%s`-%s`", val, ServiceUtil.util.getParamDescMap().get(paramVo.getParamId()).getOrDefault(Integer.valueOf(val), "未知"))
+                                ).collect(Collectors.toList()), StrUtil.COMMA);
+                    }
+                    case RANGE_CHANGE -> {
+                        valStr = Boolean.FALSE.toString().equals(paramVo.getValues()[0]) ? "递增" : "递减";
+                        valStr += (",最大变化值" + paramVo.getValues()[1]);
+                    }
+                }
+                BParam param = CacheService.getParamCache(paramVo.getParamId().toString());
+                buffer.append(ruleType.transMessage(param.getParaCode() + "_" + param.getParaName(), valStr));
+                if (StrUtil.isNotBlank(item.getLogic())) {
+                    buffer.append(RuleCalcEnum.getEnumByCode(item.getLogic()).getDesc());
+                }
+            });
+        }
+        if (isBranch) {
+            buffer.append(RIGHT_PAR);
+        }
+        if (StrUtil.isNotBlank(expVo.getLogic())) {
+            buffer.append(RuleCalcEnum.getEnumByCode(expVo.getLogic()).getDesc());
         }
     }
 }

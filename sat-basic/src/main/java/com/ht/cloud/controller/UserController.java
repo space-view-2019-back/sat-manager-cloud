@@ -434,7 +434,7 @@ public class UserController {
         user.setMenuResources(menuResources);
 
         /*设置权限参数*/
-        redisService.hSet(RedisGlobalConstant.HASH_SMC_BASIC_USER_RESOURCE_CODE, userId.toString(), menuResources.stream().map(item -> item.getResourceCode()).collect(Collectors.toSet()).stream().collect(Collectors.toList()));
+        redisService.hSet(RedisGlobalConstant.HASH_SMC_BASIC_USER_RESOURCE_CODE, userId.toString(), menuResources.stream().map(SMenuResource::getResourceCode).collect(Collectors.toSet()).stream().collect(Collectors.toList()));
 
 
         log.info("获取用户资源 耗时 {} ms", timeInterval.intervalMs());
@@ -712,7 +712,7 @@ public class UserController {
         List<SelectVO> ret = new ArrayList<>();
         List<String> srcList = userService.getUserSourceList();
         if (CollectionUtil.isNotEmpty(srcList)) {
-            srcList.forEach(item -> {
+            srcList.stream().filter(item -> StrUtil.isNotBlank(item)).forEach(item -> {
                 ret.add(new SelectVO(item, item));
             });
         }
@@ -1183,7 +1183,7 @@ public class UserController {
         SUser user = getUserDetail(request).getInfo();
         /* 生成 key-卫星id value-key为包名称，value-为包中包含的所有遥测参数 的Map */
         LinkedHashMap<Long, Map<String, Object>> result = new LinkedHashMap<>();
-        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.parseLong(item)).collect(Collectors.toList());
+        List<Long> userSatList = StrUtil.split(user.getSatellites(), ",").stream().map(Long::parseLong).collect(Collectors.toList());
         if (CollectionUtil.isEmpty(userSatList)
                 || (ObjectUtil.isNotEmpty(satelliteId) && !userSatList.contains(satelliteId))) {
             return CommonResponse.error("用户不存在已授权参数！");
@@ -1199,7 +1199,7 @@ public class UserController {
                 return;
             }
             UserCacheSatellite userCacheSatellite = JacksonUtil.parseObject(redisObj.toString(), UserCacheSatellite.class);
-            LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap();
+            LinkedHashMap<String, Object> sortResultMap = new LinkedHashMap<>();
             List<String> showPackageList = new ArrayList<>();
             Map<Long, String> paramIdMapping = new HashMap<>();
 
@@ -1322,7 +1322,7 @@ public class UserController {
     @GetMapping(value = "/getAllUser")
     @SaCheckPermission(value = {"satelliteManagement:display", "healthMonitor:display"})
     public CommonResponse<?> getAllUser() {
-        Map<Long, String> retMap = userService.list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
+        Map<Long, String> retMap = userService.lambdaQuery().eq(SUser::getSource, "公司内部").list().stream().collect(Collectors.toMap(SUser::getId, SUser::getNickname));
         return CommonResponse.success(retMap);
     }
 
@@ -1341,7 +1341,7 @@ public class UserController {
     @PostMapping(value = "/getUserMessage")
     @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
     public CommonResponse<?> getUserMessage(@Valid @RequestBody QueryUserMessageDTO query) {
-        LocalDateTime endTime = LocalDateTime.now(), startTime = LocalDateTimeUtil.beginOfDay(endTime.minusDays(1));
+        LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(1);
         query.setStartTime(startTime);
         query.setEndTime(endTime);
         query.setUserId(StpUtil.getLoginIdAsLong());

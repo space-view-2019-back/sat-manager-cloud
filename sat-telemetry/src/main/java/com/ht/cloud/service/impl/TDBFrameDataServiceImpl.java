@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -53,5 +54,10 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
                     DateUtil.getUnixTime(startInsertTime), DateUtil.getUnixTime(endInsertTime));
         }
         return null;
+    }
+
+    @Override
+    public List<BFrameData> queryByCost(Long satelliteId, Set<Long> taskIds, LocalDateTime startTime, LocalDateTime endTime) {
+        return frameDataMapper.queryByCost(satelliteId, taskIds, TelemetryTypeEnum.MIXED, DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
     }
 }
