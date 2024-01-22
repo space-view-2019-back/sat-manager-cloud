@@ -7,7 +7,6 @@ import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.watch.ResetWatchRule;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.dto.ins.UpdateInsUseStatusDTO;
 import com.ht.cloud.model.dto.rule.*;
 import com.ht.cloud.model.dto.watch.QueryApplyCenterWatchDTO;
 import com.ht.cloud.model.entity.BError;
@@ -270,9 +269,9 @@ public class WatchRuleController {
 
     @PostMapping("/changeStatus")
     @SaCheckPermission(value = "faultManagement:display")
-    public CommonResponse<?> changeStatus(@RequestBody UpdateInsUseStatusDTO useStatusDTO) {
+    public CommonResponse<?> changeStatus(@RequestBody UpdateWatchRuleStatusDTO useStatusDTO) {
         OperateType operateType = useStatusDTO.isEnable() ? OperateType.ENABLE : OperateType.DISABLE;
-        BWatchApplyCache data = watchApplyCacheService.getEditData(useStatusDTO.getDataId());
+        BWatchApplyCache data = watchApplyCacheService.getEditData(useStatusDTO.getVersionId());
         if (ObjectUtil.isNull(data)) {
             return CommonResponse.error("不可修改状态，请检查");
         }
