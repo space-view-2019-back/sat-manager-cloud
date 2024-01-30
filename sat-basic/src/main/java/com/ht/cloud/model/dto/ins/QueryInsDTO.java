@@ -29,6 +29,8 @@ public class QueryInsDTO {
      */
     private Long satelliteId;
 
+    private String insData;
+
     private List<Long> satelliteIdList;
 
     private boolean showDetail = false;
