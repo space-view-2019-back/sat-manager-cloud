@@ -262,7 +262,7 @@ public class NormalInstruction extends BaseInstruction {
         Map<Long, Integer> customCfgMap = JacksonUtil.jsonToMap(ServiceUtil.util.enumerateService.getOneByLabel("INS_TEMPLATE_CUSTOM_BLOCK_CFG").getValue(), Long.class, Integer.class);
         Integer offsetByte = customCfgMap.get(satelliteId);
         if (ObjectUtil.isNull(offsetByte)) {
-            generateDefaultDataBlock(typeIdContentMap);
+           return generateDefaultDataBlock(typeIdContentMap);
         }
         return this.generateSysDataBlock(offsetByte, typeIdContentMap);
     }
