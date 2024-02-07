@@ -12,6 +12,7 @@ import com.ht.cloud.netty.decoder.MessageDecoder;
 import com.ht.cloud.netty.handler.BaseHandler;
 import com.ht.cloud.netty.handler.instruction.BaseInstructionHandler;
 import com.ht.cloud.netty.handler.receive.TelemetryReceiveHandler;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -62,17 +63,23 @@ public class NettyServer {
     // 发送消息给下游设备
     public void writeMsg(String sendData) {
         Set<String> keySet = channelMap.keySet();
+        if (CollectionUtil.isEmpty(keySet)) {
+            log.error("未发现客户端链接");
+            return;
+        }
         Set<String> removeSet = new HashSet<>();
         for (String key : keySet) {
             try {
                 Channel channel = channelMap.get(key);
                 if (!channel.isActive()) {
                     removeSet.add(key);
+                    log.error("链路失效{}", channel);
                     continue;
                 }
                 ByteBuf byteBuf = Unpooled.buffer();
                 byteBuf.writeBytes(HexUtil.hexToBytes(sendData));
                 channel.writeAndFlush(byteBuf);
+                log.info("发送至客户端{}", channel);
             } catch (Exception e) {
                 log.error(e.getMessage(), e);
             }
