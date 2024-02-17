@@ -22,7 +22,7 @@
         <module>sat-data-migrate</module>
         <module>sat-customized-23</module>
         <module>sat-image-processor</module>
-        <module>sat-orekit</module>
+        <module>sat-space-dynamics</module>
         <module>sat-data-monitor</module>
         <module>sat-data-forward</module>
         <module>sat-ait</module>
@@ -49,7 +49,6 @@
         <!-- common -->
         <sat-common.version>1.0-SNAPSHOT</sat-common.version>
         <common-core.version>1.0-SNAPSHOT</common-core.version>
-        <common-orekit.version>1.0-SNAPSHOT</common-orekit.version>
         <common-documents.version>1.0-SNAPSHOT</common-documents.version>
         <common-rocketmq.version>1.0-SNAPSHOT</common-rocketmq.version>
 
@@ -69,7 +68,7 @@
         <postgresql-connector.version>42.6.0</postgresql-connector.version>
 
         <!-- orekit -->
-        <orekit.version>11.3.3</orekit.version>
+        <orekit.version>12.0.1</orekit.version>
         <rugged.version>3.0</rugged.version>
 
         <!-- documents -->
@@ -89,7 +88,6 @@
         <caffeine.version>3.1.8</caffeine.version>
         <jmh.version>1.36</jmh.version>
         <jsch.version>0.1.55</jsch.version>
-        <hipparchus.version>2.3</hipparchus.version>
         <commons-math3.version>3.6.1</commons-math3.version>
         <jakarta.validation-api.version>3.0.2</jakarta.validation-api.version>
     </properties>
@@ -152,11 +150,6 @@
                 <groupId>com.ht.cloud</groupId>
                 <artifactId>common-core</artifactId>
                 <version>${common-core.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.ht.cloud</groupId>
-                <artifactId>common-orekit</artifactId>
-                <version>${common-orekit.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.ht.cloud</groupId>
@@ -332,13 +325,6 @@
                 <groupId>com.jcraft</groupId>
                 <artifactId>jsch</artifactId>
                 <version>${jsch.version}</version>
-            </dependency>
-            <!-- 数学和统计计算库 -->
-            <dependency>
-                <groupId>org.hipparchus</groupId>
-                <artifactId>hipparchus</artifactId>
-                <version>${hipparchus.version}</version>
-                <type>pom</type>
             </dependency>
             <!-- Orekit相关依赖 -->
             <dependency>

@@ -128,11 +128,13 @@ public class SatelliteStationController {
      * @param satelliteId 卫星id
      * @param functions   地面站需要拥有的功能，例如：测控、数传、测控|数传
      */
-    //!!!!!!!!!!!!!!!!!!!
     @RequestMapping("/getStationBySatelliteIdAndFunction")
     public CommonResponse<List<BStation>> getStationBySatelliteIdAndFunction(Long satelliteId, String functions) {
         /* 获取卫星有权限的地面站id */
-        Set<Long> satelliteStationId = satelliteStationService.lambdaQuery().eq(RSatelliteStation::getSatelliteId, satelliteId).list()
+        Set<Long> satelliteStationId = satelliteStationService
+                .lambdaQuery()
+                .eq(RSatelliteStation::getSatelliteId, satelliteId)
+                .list()
                 .stream().map(RSatelliteStation::getStationId).collect(Collectors.toSet());
 
         /* 获取当前已启用的地面站 */
@@ -173,7 +175,7 @@ public class SatelliteStationController {
             BStation station = JacksonUtil.parseObject(JacksonUtil.toJsonString(tempStation), BStation.class);
             BProvider provider = idBProviderMap.get(station.getProviderId());
             station.setProvider(provider);
-            station.setStationDetails(new ArrayList<RStationDetail>() {{
+            station.setStationDetails(new ArrayList<>() {{
                 add(stationDetail);
             }});
             station.setMaxElevation(stationDetail.getMaxElevation());
@@ -181,7 +183,7 @@ public class SatelliteStationController {
             station.setTaskType(stationDetail.getFunction());
             targetStations.add(station);
         }
-        Collections.sort(targetStations, Comparator.comparing(BStation::getName, Comparator.nullsLast(String::compareTo)));
+        targetStations.sort(Comparator.comparing(BStation::getName, Comparator.nullsLast(String::compareTo)));
         return CommonResponse.success(targetStations);
     }
 }
