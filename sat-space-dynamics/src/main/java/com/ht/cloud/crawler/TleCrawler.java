@@ -135,12 +135,12 @@ public class TleCrawler {
         }
 
         if (tle.equals(satIdBTleMap.get(satelliteId))) {
-            log.info("[{}]最新TLE数据从[celestrak]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
+            // log.info("[{}]最新TLE数据从[celestrak]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
             return null;
         }
 
         satIdBTleMap.put(satelliteId, tle);
-        log.info("[{}]最新TLE数据从[celestrak]爬取成功！", satellite.getCnName());
+        log.info("[{}]最新TLE数据从[celestrak]爬取成功！TleTime为[{}]", satellite.getCnName(), tle.getTleTime());
         return tle;
     }
 
@@ -215,11 +215,11 @@ public class TleCrawler {
                 tle.setTleTime(OrekitUtil.getTleTime(tleLine1, tleLine2));
 
                 if (tle.equals(satIdBTleMap.get(satelliteId))) {
-                    log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satelliteCnName);
+                    // log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satelliteCnName);
                 } else {
                     tleList.add(tle);
                     satIdBTleMap.put(satelliteId, tle);
-                    log.info("[{}]最新TLE数据从[space-track]爬取成功！", satelliteCnName);
+                    log.info("[{}]最新TLE数据从[space-track]爬取成功！TleTime为[{}]", satelliteCnName, tle.getTleTime());
                 }
             });
         }
