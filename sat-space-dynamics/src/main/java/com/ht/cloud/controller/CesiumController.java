@@ -25,6 +25,7 @@ import java.awt.*;
 import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 
 /**
@@ -58,6 +59,7 @@ public class CesiumController {
         // 获取当前时间传入卫星最近的两行数
         List<BTle> tles = satellites.stream()
                 .map(satellite -> CacheManager.getClosestTle(satellite.getId(), startTime))
+                .filter(Objects::nonNull)
                 .toList();
 
         /* 获得CZML文件 */

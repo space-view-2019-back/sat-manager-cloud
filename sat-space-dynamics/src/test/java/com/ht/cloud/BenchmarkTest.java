@@ -48,7 +48,7 @@ public class BenchmarkTest {
         tle.setTleLine1("1 48840U 21050A   21255.77103516 -.00000073  00000-0  00000+0 0  9997");
         tle.setTleLine2("2 48840  97.5063 325.5982 0010495 312.2947 165.8383 15.23923616 14251");
 
-        List<double[][]> analysis = VisibleAreaAnalysisUtil.analysisImpr(
+        List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
                 0.0,
                 1.2708, 0.2,
                 tle,

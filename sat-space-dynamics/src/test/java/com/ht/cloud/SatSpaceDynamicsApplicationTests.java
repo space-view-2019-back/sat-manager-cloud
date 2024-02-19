@@ -5,9 +5,10 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.controller.OrekitController;
-import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.geo.AreaVisibleDetail;
 import com.ht.cloud.model.bo.geo.GeoJson;
 import com.ht.cloud.model.bo.geo.Location;
+import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
@@ -33,7 +34,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -180,16 +183,9 @@ public class SatSpaceDynamicsApplicationTests {
 
     @Test
     public void test() {
-        OrekitController.AnalyseConditions condition = new OrekitController.AnalyseConditions();
-
-        condition.setSatelliteIds(Arrays.asList(9L));
-
-        HashMap<Long, Double> satelliteIdYawAngleMap = new HashMap<Long, Double>() {{
-            // put(9L, -30.0);
-            put(9L, 30.0);
-        }};
-        condition.setSatelliteIdYawAngleMap(satelliteIdYawAngleMap);
-
+        ImagingAnalysisConditionDTO condition = new ImagingAnalysisConditionDTO();
+        condition.setSatelliteId(9L);
+        condition.setYawAngle(30.0);
         double[][] arr = {
                 {2.83026871225402e+001, 1.18670807197674e+002},
                 {2.77412086192606e+001, 1.17087437818426e+002},
@@ -216,8 +212,8 @@ public class SatSpaceDynamicsApplicationTests {
 
         JacksonUtil.toJsonString(condition);
         // CommonResponse<?> commonResponse = orekitController.analyseAreaVisibility(condition);
-        CommonResponse<?> commonResponse = orekitController.analyseAreaVisibilityWidely(condition);
-        System.out.println(commonResponse);
+        List<AreaVisibleDetail> areaVisibleDetails = orekitController.analyseAreaVisibilityWidely(condition);
+        System.out.println(areaVisibleDetails);
     }
 
     @Test

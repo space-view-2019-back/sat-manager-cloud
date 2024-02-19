@@ -1,10 +1,8 @@
 package com.ht.cloud.controller;
 
-import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.comparator.CompareUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.exceptions.InvalidEventException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
@@ -13,12 +11,13 @@ import com.ht.cloud.model.bo.geo.AreaVisibleDetail;
 import com.ht.cloud.model.bo.geo.GeoJson;
 import com.ht.cloud.model.bo.geo.Location;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
+import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.*;
-import lombok.Data;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -132,82 +131,38 @@ public class OrekitController {
      * 成像区域可见性分析
      */
     @PostMapping("/analyseAreaVisibility")
-    public CommonResponse<?> analyseAreaVisibility(@RequestBody AnalyseConditions condition) {
-        List<Long> satelliteIds = condition.getSatelliteIds();
-        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
-        GeoJson target = condition.getTarget();
-        Map<Long, Double> satelliteIdYawAngleMap = condition.getSatelliteIdYawAngleMap();
-
-        if (CollectionUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.error("传入的卫星id为空！");
-        }
-
-        if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
-            return CommonResponse.error("预计开始时间或预计结束时间为空！");
-        }
-
-        if (target.getFeatures().isEmpty()) {
-            return CommonResponse.error("成像可见性分析目标点为空！");
-        }
-
+    public CommonResponse<?> analyseAreaVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         /* 卫星数据校验 */
-        for (Long satelliteId : satelliteIds) {
-            BSatellite satellite = CacheManager.getSatellite(satelliteId);
-            String satelliteCnName = satellite.getCnName();
-            Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
-            if (ObjectUtil.isNull(yawAngle)) {
-                return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
-            }
-            Double verticalAngle = satellite.getVerticalAngle();
-            Double horizontalAngle = satellite.getHorizontalAngle();
-            if (ObjectUtil.isNull(horizontalAngle) || ObjectUtil.isNull(verticalAngle)) {
-                return CommonResponse.error(String.format("%s卫星视场横向角或视场纵向角为空！", satelliteCnName));
-            }
+        Long satelliteId = condition.getSatelliteId();
+        BSatellite satellite = CacheManager.getSatellite(satelliteId);
+        String satelliteCnName = satellite.getCnName();
+        BSatellite.FovConfig fovConfig = satellite.getFovConfig();
+        if (ObjectUtil.isNull(fovConfig)) {
+            return CommonResponse.error(String.format("[%s]相机视场配置为空！", satelliteCnName));
         }
 
         /* 成像可见性分析 */
-        CountDownLatch countDownLatch = new CountDownLatch(satelliteIds.size());
         Map<Long, List<AreaVisibleDetail>> satIdVisibleDetailsMap = new HashMap<>();
-        final String[] errorMessage = {""};
-        for (Long satelliteId : satelliteIds) {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
-                    BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
-                    if (closestTle == null) {
-                        throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
-                    }
-                    Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
-                    BSatellite satellite = CacheManager.getSatellite(satelliteId);
-                    Double verticalAngle = satellite.getVerticalAngle();
-                    Double horizontalAngle = satellite.getHorizontalAngle();
-                    List<AreaVisibleDetail> visibleDetails = AreaVisibilityAnalysisUtil.analysis(yawAngle,
-                            verticalAngle, horizontalAngle,
-                            target, closestTle,
-                            scheduledStartTime, scheduledEndTime);
-                    visibleDetails.stream().forEach(e -> e.setSatelliteId(satelliteId));
-                    satIdVisibleDetailsMap.put(satelliteId, visibleDetails);
-                } catch (InvalidEventException e) {
-                    errorMessage[0] = e.getMessage();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                } finally {
-                    countDownLatch.countDown();
-                }
-            });
-        }
-
         try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
+            LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
+            LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+            LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+            BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
+            if (closestTle == null) {
+                throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+            }
+            Double yawAngle = condition.getYawAngle();
+            List<AreaVisibleDetail> visibleDetails = AreaVisibilityAnalysisUtil.analysis(
+                    yawAngle, fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
+                    condition.getTarget(), closestTle,
+                    scheduledStartTime, scheduledEndTime);
+            visibleDetails.forEach(e -> e.setSatelliteId(satelliteId));
+            satIdVisibleDetailsMap.put(satelliteId, visibleDetails);
+        } catch (InvalidEventException e) {
+            return CommonResponse.error(e.getMessage());
+        } catch (Exception e) {
             e.printStackTrace();
         }
-
-        if (StrUtil.isNotEmpty(errorMessage[0])) {
-            return CommonResponse.error(errorMessage[0]);
-        }
-
         return CommonResponse.success(satIdVisibleDetailsMap);
     }
 
@@ -215,240 +170,121 @@ public class OrekitController {
      * 成像区域可见性分析批量
      */
     @PostMapping("/analyseAreaVisibilityWidelyBatch")
-    public CommonResponse<?> analyseAreaVisibilityWidelyBatch(@RequestBody List<AnalyseConditions> conditions) {
+    public CommonResponse<?> analyseAreaVisibilityWidelyBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
         int size = conditions.size();
-        Map<String, Map<Long, List<AreaVisibleDetail>>> targetSatVisibleDetailMap = new HashMap<>();
+        Map<String, List<AreaVisibleDetail>> targetVisibleDetailMap = new HashMap<>();
         CountDownLatch countDownLatch = new CountDownLatch(size);
         final String[] errorMsg = {null};
-        for (AnalyseConditions condition : conditions) {
+        for (ImagingAnalysisConditionDTO condition : conditions) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                CommonResponse<?> response = analyseAreaVisibilityWidely(condition);
-                if (response.isStatus()) {
-                    targetSatVisibleDetailMap.put(condition.getKey(), (Map<Long, List<AreaVisibleDetail>>) response.getInfo());
-                } else {
-                    errorMsg[0] = response.getMsg();
-                }
-                countDownLatch.countDown();
-            });
-        }
-
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        if (StrUtil.isNotBlank(errorMsg[0])) {
-            return CommonResponse.error(errorMsg[0]);
-        }
-
-        return CommonResponse.success(targetSatVisibleDetailMap);
-    }
-
-    /**
-     * 成像区域可见性分析
-     */
-    @PostMapping("/analyseAreaVisibilityWidely")
-    public CommonResponse<?> analyseAreaVisibilityWidely(@RequestBody AnalyseConditions condition) {
-        TimeInterval timer = DateUtil.timer();
-        List<Long> satelliteIds = condition.getSatelliteIds();
-        GeoJson target = condition.getTarget();
-        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
-
-        /* 入参校验 */
-        if (CollectionUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.error("传入的卫星id为空！");
-        }
-        if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
-            return CommonResponse.error("预计开始时间或预计结束时间为空！");
-        }
-        if (CollectionUtil.isEmpty(target.getFeatures())) {
-            return CommonResponse.error("成像可见性分析目标点为空！");
-        }
-
-        /* 卫星数据库成像配置与轨道校验 */
-        for (Long id : satelliteIds) {
-            BSatellite satellite = CacheManager.getSatellite(id);
-            Double horizontalAngle = satellite.getHorizontalAngle();
-            Double verticalAngle = satellite.getVerticalAngle();
-            Double maxYawAngle = satellite.getMaxYawAngle();
-            if (ObjectUtil.isNull(horizontalAngle)) {
-                return CommonResponse.error(String.format("%s卫星未配置视场纵向角度", satellite.getCnName()));
-            }
-            if (ObjectUtil.isNull(verticalAngle)) {
-                return CommonResponse.error(String.format("%s卫星未配置视场横向角度", satellite.getCnName()));
-            }
-            if (ObjectUtil.isNull(maxYawAngle)) {
-                return CommonResponse.error(String.format("%s卫星未配置视场最大侧摆角", satellite.getCnName()));
-            }
-        }
-
-        /* 成像可见性分析 */
-        CountDownLatch countDownLatch = new CountDownLatch(satelliteIds.size());
-        Map<Long, List<AreaVisibleDetail>> satIdVisibleDetailsMap = new HashMap<>();
-        final String[] errorMessage = {""};
-        for (Long satelliteId : satelliteIds) {
-            ExecutorService fixedThreadPool = Executors.newFixedThreadPool(30);
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BSatellite satellite = CacheManager.getSatellite(satelliteId);
-                List<AreaVisibleDetail> visibleDetails = Collections.synchronizedList(new ArrayList<>());
-                List<LocalDateTime[]> splitByInterval = DateUtil.splitByHour(scheduledStartTime, scheduledEndTime, 12);
-                CountDownLatch dayCountDownLatch = new CountDownLatch(splitByInterval.size());
-
-                for (int splitIndex = 0; splitIndex < splitByInterval.size(); splitIndex++) {
-                    int finalSplitIndex = splitIndex;
-                    fixedThreadPool.execute(() -> {
-                        try {
-                            LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
-                            BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
-                            if (closestTle == null) {
-                                throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
-                            }
-
-                            visibleDetails.addAll(AreaVisibilityAnalysisUtil.smartAnalysisWidely(
-                                    satellite.getMaxYawAngle(),
-                                    satellite.getVerticalAngle(),
-                                    satellite.getHorizontalAngle(),
-                                    target,
-                                    closestTle,
-                                    splitByInterval.get(finalSplitIndex)[0].minusMinutes(10),
-                                    splitByInterval.get(finalSplitIndex)[1].plusMinutes(10)));
-                        } catch (Exception e) {
-                            errorMessage[0] = e.getMessage();
-                        }
-                        dayCountDownLatch.countDown();
-                    });
-                }
                 try {
-                    dayCountDownLatch.await();
-                } catch (InterruptedException e) {
-                    errorMessage[0] = e.getMessage();
-                }
-
-                /* 根据预计开始时间排序，并设置其卫星id */
-                try {
-                    for (AreaVisibleDetail visibleDetail : visibleDetails) {
-                        if (visibleDetail.getStartTime() == null) {
-                            System.out.println(visibleDetail);
-                        }
-                    }
-                    List<AreaVisibleDetail> sortedVisibleDetails = visibleDetails.stream()
-                            .sorted(Comparator.comparing(AreaVisibleDetail::getStartTime))
-                            .collect(Collectors.toList());
-                    sortedVisibleDetails.forEach(e -> e.setSatelliteId(satelliteId));
-
-                    satIdVisibleDetailsMap.put(satelliteId, sortedVisibleDetails);
-                    countDownLatch.countDown();
+                    List<AreaVisibleDetail> areaVisibleDetails = analyseAreaVisibilityWidely(condition);
+                    targetVisibleDetailMap.put(condition.getKey(), areaVisibleDetails);
                 } catch (Exception e) {
                     e.printStackTrace();
-                    errorMessage[0] = e.getMessage();
-                }
-            });
-        }
-
-        try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-
-        log.info("粗分析结束，耗时{}", timer.intervalMs());
-        if (StrUtil.isNotEmpty(errorMessage[0])) {
-            return CommonResponse.error(errorMessage[0]);
-        }
-
-        return CommonResponse.success(satIdVisibleDetailsMap);
-    }
-
-    /**
-     * 获取某时间段内卫星视场轨迹
-     */
-    @PostMapping("/analyseFovTrack")
-    public CommonResponse<?> analyseFovTrack(@RequestBody AnalyseConditions condition) {
-        List<Long> satelliteIds = condition.getSatelliteIds();
-        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
-        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
-        Map<Long, Double> satelliteIdYawAngleMap = condition.getSatelliteIdYawAngleMap();
-
-        if (CollectionUtil.isEmpty(satelliteIds)) {
-            return CommonResponse.error("传入的卫星id为空！");
-        }
-
-        if (ObjectUtil.isNull(scheduledStartTime) || ObjectUtil.isNull(scheduledEndTime)) {
-            return CommonResponse.error("预计开始时间或预计结束时间为空！");
-        }
-
-        Integer intervalSecond = condition.getIntervalSecond();
-        if (ObjectUtil.isNull(intervalSecond)) {
-            return CommonResponse.error("分析间隔时间为空！");
-        }
-
-        /* 卫星数据校验 */
-        for (Long satelliteId : satelliteIds) {
-            BSatellite satellite = CacheManager.getSatellite(satelliteId);
-            String satelliteCnName = satellite.getCnName();
-            Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
-            if (ObjectUtil.isNull(yawAngle)) {
-                return CommonResponse.error(String.format("%s卫星侧摆角为空！", satelliteCnName));
-            }
-            Double verticalAngle = satellite.getVerticalAngle();
-            Double horizontalAngle = satellite.getHorizontalAngle();
-            if (ObjectUtil.isNull(horizontalAngle) || ObjectUtil.isNull(verticalAngle)) {
-                return CommonResponse.error(String.format("%s卫星视场横向角或视场纵向角为空！", satelliteCnName));
-            }
-        }
-
-        /* 卫星可见轨迹分析 */
-        CountDownLatch countDownLatch = new CountDownLatch(satelliteIds.size());
-        Map<Long, GeoJson> satIdVisibleDetailsMap = new HashMap<>();
-        final String[] errorMessage = {""};
-        for (Long satelliteId : satelliteIds) {
-            LocalDateTime finalScheduledStartTime = scheduledStartTime;
-            LocalDateTime finalScheduledEndTime = scheduledEndTime;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                try {
-                    LocalDateTime middleTime = DateUtil.getMiddleTime(finalScheduledStartTime, finalScheduledEndTime);
-                    BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
-                    if (closestTle == null) {
-                        throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
-                    }
-
-                    Double yawAngle = satelliteIdYawAngleMap.get(satelliteId);
-                    BSatellite satellite = CacheManager.getSatellite(satelliteId);
-                    Double verticalAngle = satellite.getVerticalAngle();
-                    Double horizontalAngle = satellite.getHorizontalAngle();
-
-                    List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(yawAngle, verticalAngle, horizontalAngle, closestTle, finalScheduledStartTime, finalScheduledEndTime, intervalSecond);
-                    satIdVisibleDetailsMap.put(satelliteId, GeoJson.constructGeoJson(1, AreaUtil.concat(analysis)));
-                } catch (Exception e) {
-                    e.printStackTrace();
+                    errorMsg[0] = MessageFormat.format("{0}分析失败，原因为：{1}", JacksonUtil.toJsonString(condition), e.getMessage());
                 } finally {
                     countDownLatch.countDown();
                 }
             });
         }
 
+        ThreadUtil.safeAwait(countDownLatch, 60, TimeUnit.SECONDS);
+        if (StrUtil.isNotBlank(errorMsg[0])) {
+            return CommonResponse.error(errorMsg[0]);
+        }
+        return CommonResponse.success(targetVisibleDetailMap);
+    }
+
+    /**
+     * 成像区域可见性分析
+     */
+    public List<AreaVisibleDetail> analyseAreaVisibilityWidely(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
+        TimeInterval timer = DateUtil.timer();
+        GeoJson target = condition.getTarget();
+        LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusMinutes(10);
+        LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusMinutes(10);
+
+        /* 卫星数据库成像配置与轨道校验 */
+        Long satelliteId = condition.getSatelliteId();
+        BSatellite satellite = CacheManager.getSatellite(satelliteId);
+        BSatellite.FovConfig fovConfig = satellite.getFovConfig();
+        if (ObjectUtil.isNull(fovConfig)) {
+            throw new RuntimeException(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
+        }
+
+        /* 成像可见性分析 */
+        List<AreaVisibleDetail> visibleDetails = new ArrayList<>();
         try {
-            countDownLatch.await();
-        } catch (InterruptedException e) {
+            LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+            BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
+            if (closestTle == null) {
+                throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+            }
+
+            visibleDetails.addAll(AreaVisibilityAnalysisUtil.smartAnalysisWidely(
+                    fovConfig.getMaxYawAngle(),
+                    fovConfig.getVerticalHalfAngle(),
+                    fovConfig.getHorizontalHalfAngle(),
+                    target,
+                    closestTle,
+                    scheduledStartTime,
+                    scheduledEndTime));
+        } catch (Exception e) {
             e.printStackTrace();
+            throw new RuntimeException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
+        }
+        log.info("粗分析结束，耗时{}", timer.intervalMs());
+        return visibleDetails;
+    }
+
+    /**
+     * 获取某时间段内卫星视场轨迹
+     */
+    @PostMapping("/analyseFovTrack")
+    public CommonResponse<?> analyseFovTrack(@RequestBody ImagingAnalysisConditionDTO condition) {
+        /* 卫星数据校验 */
+        Long satelliteId = condition.getSatelliteId();
+        BSatellite satellite = CacheManager.getSatellite(satelliteId);
+        String satelliteCnName = satellite.getCnName();
+        BSatellite.FovConfig fovConfig = satellite.getFovConfig();
+        if (ObjectUtil.isNull(fovConfig)) {
+            return CommonResponse.error(String.format("[%s]相机视场配置为空！", satelliteCnName));
         }
 
-        if (StrUtil.isNotEmpty(errorMessage[0])) {
-            return CommonResponse.error(errorMessage[0]);
+        /* 卫星可见轨迹分析 */
+        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+        LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+        BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
+        if (closestTle == null) {
+            throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
         }
-
-        return CommonResponse.success(satIdVisibleDetailsMap);
+        try {
+            List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
+                    condition.getYawAngle(),
+                    fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
+                    closestTle, scheduledStartTime, scheduledEndTime,
+                    5);
+            return CommonResponse.success(GeoJson.constructGeoJson(1, AreaUtil.concat(analysis)));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("卫星视场获取失败，原因为：" + e.getMessage());
+        }
     }
 
     /**
      * 分析卫星对目标区域的可见侧摆角范围
      */
     @PostMapping("/analysisLateralSwingAngleRange")
-    public CommonResponse<?> analysisLateralSwingAngleRange(@RequestBody AnalyseCondition condition) {
+    public CommonResponse<?> analysisLateralSwingAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         Long satelliteId = condition.getSatelliteId();
         BSatellite satellite = CacheManager.getSatellite(satelliteId);
+        BSatellite.FovConfig fovConfig = satellite.getFovConfig();
+        if (ObjectUtil.isNull(fovConfig)) {
+            return CommonResponse.error(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
+        }
+
         double[][] coordinate = condition.getTarget().getFeatures().get(0).getGeometry().getCoordinates()[0];
 
         /* 生成targetLocation */
@@ -462,7 +298,9 @@ public class OrekitController {
         LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusMinutes(5);
         LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusMinutes(5);
 
-        List<Integer> visibleYawAngles = Collections.synchronizedList(new ArrayList<>());
+        Double verticalHalfAngle = fovConfig.getVerticalHalfAngle();
+        Double horizontalHalfAngle = fovConfig.getHorizontalHalfAngle();
+        List<Integer> visibleYawAngles = Collections.synchronizedList(new ArrayList<>(100));
         ExecutorService fixedThreadPool = Executors.newFixedThreadPool(25);
         CountDownLatch countDownLatch = new CountDownLatch(100);
         for (int yawAngle = -50; yawAngle <= 50; yawAngle++) {
@@ -475,17 +313,10 @@ public class OrekitController {
                         throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
                     }
 
-                    Double verticalAngle = satellite.getVerticalAngle();
-                    Double horizontalAngle = satellite.getHorizontalAngle();
-
                     /* 分析各侧摆角的卫星视场轨迹 */
                     List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
-                            (double) finalYawAngle,
-                            verticalAngle,
-                            horizontalAngle,
-                            closestTle,
-                            scheduledStartTime,
-                            scheduledEndTime,
+                            (double) finalYawAngle, verticalHalfAngle, horizontalHalfAngle,
+                            closestTle, scheduledStartTime, scheduledEndTime,
                             5);
                     double[][] visibleArea = AreaUtil.concat(analysis);
 
@@ -518,62 +349,7 @@ public class OrekitController {
 
         List<Integer> sortedVisibleYawAngles = visibleYawAngles.stream()
                 .sorted(Comparator.comparing(e -> e))
-                .collect(Collectors.toList());
-        return CommonResponse.success(ArrayUtil.getContinuousRange(sortedVisibleYawAngles.toArray(new Integer[sortedVisibleYawAngles.size()])));
-    }
-
-    @Data
-    public static class AnalyseCondition {
-
-        /**
-         * 前端target对应的唯一id
-         */
-        private String key;
-
-        private Long satelliteId;
-
-        private Double yawAngle;
-
-        private GeoJson target;
-
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime scheduledStartTime;
-
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime scheduledEndTime;
-
-        /**
-         * 每次分析的间隔时长
-         */
-        private Integer intervalSecond;
-
-    }
-
-
-    @Data
-    public static class AnalyseConditions {
-
-        /**
-         * 前端target对应的唯一id
-         */
-        private String key;
-
-        private List<Long> satelliteIds;
-
-        private Map<Long, Double> satelliteIdYawAngleMap;
-
-        private GeoJson target;
-
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime scheduledStartTime;
-
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
-        private LocalDateTime scheduledEndTime;
-
-        /**
-         * 每次分析的间隔时长
-         */
-        private Integer intervalSecond;
-
+                .toList();
+        return CommonResponse.success(ArrayUtil.getContinuousRange(sortedVisibleYawAngles.toArray(new Integer[0])));
     }
 }

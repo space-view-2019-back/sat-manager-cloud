@@ -44,90 +44,20 @@ public class VisibleAreaAnalysisUtil {
     /**
      * 分析可见区域，并返回覆盖的地理坐标点列表。
      *
-     * @param yawAngle        飞行偏转角度（偏航角）
-     * @param verticalAngle   垂直方向的视场角度
-     * @param horizontalAngle 水平方向的视场角度
-     * @param bTle            卫星的两行轨道根数
-     * @param startTime       分析开始时间（UTC+8）
-     * @param endTime         分析结束时间（UTC+8）
-     * @param intervalSecond  时间间隔（秒）
+     * @param yawAngle            飞行偏转角度（偏航角）
+     * @param verticalHalfAngle   垂直半视场角
+     * @param horizontalHalfAngle 水平半视场角
+     * @param bTle                卫星的两行轨道根数
+     * @param startTime           分析开始时间（UTC+8）
+     * @param endTime             分析结束时间（UTC+8）
+     * @param intervalSeconds     时间间隔（秒）
      * @return 包含地理坐标点数组的列表，每个数组表示一个时间点的可见区域
      */
     public static List<double[][]> analysis(Double yawAngle,
-                                            Double verticalAngle, Double horizontalAngle,
+                                            Double verticalHalfAngle, Double horizontalHalfAngle,
                                             BTle bTle,
                                             LocalDateTime startTime, LocalDateTime endTime,
-                                            Integer intervalSecond) {
-        // 解析卫星轨道参数
-        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(new TLE(bTle.getTleLine1(), bTle.getTleLine2()));
-        AbsoluteDate absoluteStartDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
-        Orbit initialOrbit = tlePropagator.propagate(absoluteStartDate).getOrbit();
-
-        // 创建一个轨道传播器对象，用于模拟和计算给定初始轨道参数的轨道演化。它使用了地球的物理参数和引力场系数来进行精确的轨道传播
-        Propagator propagator = new EcksteinHechlerPropagator(
-                initialOrbit,
-                Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS, // 地球赤道半径
-                Constants.EIGEN5C_EARTH_MU, // 地球标准引力参数
-                Constants.EIGEN5C_EARTH_C20, // 地球的重力场系数
-                Constants.EIGEN5C_EARTH_C30, // 地球的重力场系数
-                Constants.EIGEN5C_EARTH_C40, // 地球的重力场系数
-                Constants.EIGEN5C_EARTH_C50, // 地球的重力场系数
-                Constants.EIGEN5C_EARTH_C60); // 地球的重力场系数
-
-        // 创建地球模型
-        OneAxisEllipsoid earth = new OneAxisEllipsoid(
-                Constants.WGS84_EARTH_EQUATORIAL_RADIUS, // 地球赤道半径
-                Constants.WGS84_EARTH_FLATTENING, // 地球的扁率
-                FramesFactory.getITRF(IERSConventions.IERS_2010, true) // 获取了一个地球的参考框架，使用了IERS 2010规范
-        );
-
-        // 设置卫星姿态与侧摆角
-        propagator.setAttitudeProvider(
-                new LofOffset(initialOrbit.getFrame(),
-                        LOFType.VVLH,
-                        RotationOrder.XYZ,
-                        FastMath.toRadians(yawAngle), // 飞行方向偏转，侧摆角
-                        0.0,
-                        0.0));
-
-        // 设置成像视场
-        FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
-                0.0);
-
-        List<double[][]> coverages = new ArrayList<>();
-        // 从开始时间到结束时间逐步推演卫星位置并计算可见区域
-        while (startTime.isBefore(endTime)) {
-            SpacecraftState spacecraftState = propagator.propagate(absoluteStartDate);
-            coverages.add(getFootPrint(fov, spacecraftState, earth));
-            startTime = startTime.plusSeconds(intervalSecond);
-        }
-
-        // 补全最后一个时间点的数据
-        SpacecraftState spacecraftState = propagator.propagate(AbsoluteDateUtil.utc8ToAbsoluteDate(endTime));
-        coverages.add(getFootPrint(fov, spacecraftState, earth));
-
-        return coverages;
-    }
-
-    /**
-     * 分析可见区域，并返回覆盖的地理坐标点列表。
-     *
-     * @param yawAngle        飞行偏转角度（偏航角）
-     * @param verticalAngle   垂直方向的视场角度
-     * @param horizontalAngle 水平方向的视场角度
-     * @param bTle            卫星的两行轨道根数
-     * @param startTime       分析开始时间（UTC+8）
-     * @param endTime         分析结束时间（UTC+8）
-     * @param intervalSeconds 时间间隔（秒）
-     * @return 包含地理坐标点数组的列表，每个数组表示一个时间点的可见区域
-     */
-    public static List<double[][]> analysisImpr(Double yawAngle,
-                                                Double verticalAngle, Double horizontalAngle,
-                                                BTle bTle,
-                                                LocalDateTime startTime, LocalDateTime endTime,
-                                                Integer intervalSeconds) {
+                                            Integer intervalSeconds) {
         // 解析卫星轨道参数
         AbsoluteDate startAbsoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
         AbsoluteDate endAbsoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(endTime);
@@ -163,8 +93,8 @@ public class VisibleAreaAnalysisUtil {
 
         // 设置成像视场
         FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
+                Vector3D.PLUS_I, FastMath.toRadians(verticalHalfAngle),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
                 0.0);
 
         List<double[][]> coverages = new ArrayList<>();

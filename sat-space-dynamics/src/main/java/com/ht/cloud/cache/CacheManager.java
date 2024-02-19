@@ -4,6 +4,7 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
+import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
@@ -97,6 +98,18 @@ public class CacheManager implements CommandLineRunner {
     }
 
     /**
+     * 根据卫星ID和规划的起始时间和结束时间获取最接近该时间范围中心的TLE对象。
+     *
+     * @param satelliteId 卫星ID
+     * @param startTime   规划任务的起始时间
+     * @param endTime     规划任务的结束时间
+     * @return 最接近规划时间范围中心的TLE对象，如果没有找到则返回null
+     */
+    public static BTle getClosestTle(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
+        return getClosestTle(satelliteId, DateUtil.getMiddleTime(startTime, endTime));
+    }
+
+    /**
      * 根据卫星ID和指定时间点获取最接近该时间点的TLE对象。
      *
      * @param satelliteId 卫星ID
@@ -108,7 +121,7 @@ public class CacheManager implements CommandLineRunner {
         TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleCache.get(satelliteId);
 
         if (tleMap == null) {
-            log.info("没有找到指定卫星ID的TLE数据");
+            log.info("没有找到指定卫星ID[{}]的TLE数据", satelliteId);
             return null;
         }
 
@@ -119,7 +132,7 @@ public class CacheManager implements CommandLineRunner {
 
         // 如果两个键都不存在，表示没有找到接近的TLE
         if (floorKey == null && ceilingKey == null) {
-            log.info("没有找到接近指定时间点的TLE");
+            log.info("没有找到接近指定时间点[{}]的TLE", targetTime);
             return null;
         }
 

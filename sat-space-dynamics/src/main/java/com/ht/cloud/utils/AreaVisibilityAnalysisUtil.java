@@ -54,16 +54,20 @@ public class AreaVisibilityAnalysisUtil {
     /**
      * 区域目标分析（粗分析）
      *
-     * @param target    成像目标的GeoJson
-     * @param bTle      两行数
-     * @param startTime 预计开始时间（UTC+8）
-     * @param endTime   预计结束时间（UTC+8）
+     * @param maxYawAngle         最大侧摆角
+     * @param verticalHalfAngle   垂直半视场角
+     * @param horizontalHalfAngle 水平半视场角
+     * @param target              成像目标的GeoJson
+     * @param bTle                两行数
+     * @param startTime           预计开始时间（UTC+8）
+     * @param endTime             预计结束时间（UTC+8）
      */
-    public static List<AreaVisibleDetail> smartAnalysisWidely(Double yawAngle
-            , Double verticalAngle, Double horizontalAngle, GeoJson target, BTle bTle
-            , LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
-        verticalAngle = verticalAngle + yawAngle * 2;
-        List<AreaVisibleDetail> roughDetails = roughAnalysis(verticalAngle, horizontalAngle, target, bTle, startTime, endTime);
+    public static List<AreaVisibleDetail> smartAnalysisWidely(
+            Double maxYawAngle, Double verticalHalfAngle, Double horizontalHalfAngle,
+            GeoJson target, BTle bTle,
+            LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
+        verticalHalfAngle = verticalHalfAngle + maxYawAngle;
+        List<AreaVisibleDetail> roughDetails = roughAnalysis(verticalHalfAngle, horizontalHalfAngle, target, bTle, startTime, endTime);
         return roughDetails
                 .stream()
                 .sorted(Comparator.comparing(AreaVisibleDetail::getStartTime))
@@ -74,12 +78,14 @@ public class AreaVisibilityAnalysisUtil {
     /**
      * 区域目标分析（粗分析）
      *
-     * @param target    成像目标的GeoJson
-     * @param bTle      两行数
-     * @param startTime 预计开始时间（UTC+8）
-     * @param endTime   预计结束时间（UTC+8）
+     * @param verticalHalfAngle   垂直半视场角
+     * @param horizontalHalfAngle 水平半视场角
+     * @param target              成像目标的GeoJson
+     * @param bTle                两行数
+     * @param startTime           预计开始时间（UTC+8）
+     * @param endTime             预计结束时间（UTC+8）
      */
-    public static List<AreaVisibleDetail> roughAnalysis(Double verticalAngle, Double horizontalAngle,
+    public static List<AreaVisibleDetail> roughAnalysis(Double verticalHalfAngle, Double horizontalHalfAngle,
                                                         GeoJson target, BTle bTle,
                                                         LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
         if (target.getFeatures().isEmpty()) {
@@ -117,8 +123,8 @@ public class AreaVisibilityAnalysisUtil {
 
         /* 设定成像视场 */
         FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
+                Vector3D.PLUS_I, FastMath.toRadians(verticalHalfAngle),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
                 0.0);
 
         final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 4000.0)
@@ -163,15 +169,15 @@ public class AreaVisibilityAnalysisUtil {
     }
 
     /**
-     * @param yawAngle        侧摆角
-     * @param verticalAngle   视场横向角度
-     * @param horizontalAngle 视场纵向角度
-     * @param target          成像目标的GeoJson
-     * @param bTle            两行数
-     * @param startTime       预计开始时间（UTC+8）
-     * @param endTime         预计结束时间（UTC+8）
+     * @param yawAngle            侧摆角
+     * @param verticalHalfAngle   垂直半视场角
+     * @param horizontalHalfAngle 水平半视场角
+     * @param target              成像目标的GeoJson
+     * @param bTle                两行数
+     * @param startTime           预计开始时间（UTC+8）
+     * @param endTime             预计结束时间（UTC+8）
      */
-    public static List<AreaVisibleDetail> analysis(Double yawAngle, Double verticalAngle, Double horizontalAngle
+    public static List<AreaVisibleDetail> analysis(Double yawAngle, Double verticalHalfAngle, Double horizontalHalfAngle
             , GeoJson target, BTle bTle, LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException {
         if (target.getFeatures().isEmpty()) {
             throw new RuntimeException("成像目标点为空！");
@@ -208,8 +214,8 @@ public class AreaVisibilityAnalysisUtil {
 
         /* 设定成像视场 */
         FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
-                Vector3D.PLUS_I, FastMath.toRadians(verticalAngle / 2.0),
-                Vector3D.PLUS_J, FastMath.toRadians(horizontalAngle / 2.0),
+                Vector3D.PLUS_I, FastMath.toRadians(verticalHalfAngle),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
                 0.0);
 
         final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, earth, polygonsSet, 1000.0)
@@ -380,6 +386,7 @@ public class AreaVisibilityAnalysisUtil {
     }
 
     public static void main(String[] args) {
+        OrekitUtil.init();
         BTle tle = new BTle();
         tle.setTleLine1("1 48840U 21050A   21255.77103516 -.00000073  00000-0  00000+0 0  9997");
         tle.setTleLine2("2 48840  97.5063 325.5982 0010495 312.2947 165.8383 15.23923616 14251");
@@ -479,6 +486,7 @@ public class AreaVisibilityAnalysisUtil {
                 }
         };
         GeoJson target = GeoJson.constructGeoJson(1, area);
+        String geoJson = target.getGeoJson();
 
         List<AreaVisibleDetail> analysis;
         try {

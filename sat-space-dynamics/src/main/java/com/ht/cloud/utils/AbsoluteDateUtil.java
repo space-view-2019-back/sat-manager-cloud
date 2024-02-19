@@ -57,18 +57,29 @@ public class AbsoluteDateUtil {
     }
 
     /**
+     * 将AbsoluteDate转换为UTC时区的LocalDateTime，考虑时区。
+     *
+     * @param absoluteDate 需要转换的AbsoluteDate
+     * @param zoneId       时区ID
+     * @return 对应的UTC时区的LocalDateTime
+     */
+    public static LocalDateTime toLocaldateTime(AbsoluteDate absoluteDate, ZoneId zoneId) {
+        // 将AbsoluteDate转换为Instant
+        Instant instant = absoluteDate.toDate(TimeScalesFactory.getUTC()).toInstant();
+        // 将Instant转换为指定时区的ZonedDateTime
+        ZonedDateTime zonedDateTime = instant.atZone(zoneId);
+        // 将ZonedDateTime转换为LocalDateTime
+        return zonedDateTime.toLocalDateTime();
+    }
+
+    /**
      * 将AbsoluteDate转换为UTC时区的LocalDateTime。
      *
      * @param absoluteDate 需要转换的AbsoluteDate
      * @return 对应的UTC时区的LocalDateTime
      */
     public static LocalDateTime toUTCLocaldateTime(AbsoluteDate absoluteDate) {
-        // 将AbsoluteDate转换为Instant
-        Instant instant = absoluteDate.toDate(TimeScalesFactory.getUTC()).toInstant();
-        // 将Instant转换为UTC时区的ZonedDateTime
-        ZonedDateTime zonedDateTime = instant.atZone(UTC_ZONE_ID);
-        // 将ZonedDateTime转换为LocalDateTime
-        return zonedDateTime.toLocalDateTime();
+        return toLocaldateTime(absoluteDate, UTC_ZONE_ID);
     }
 
     /**
@@ -78,11 +89,6 @@ public class AbsoluteDateUtil {
      * @return 对应的UTC+8时区的LocalDateTime
      */
     public static LocalDateTime toUTC8LocaldateTime(AbsoluteDate absoluteDate) {
-        // 将AbsoluteDate转换为Instant
-        Instant instant = absoluteDate.toDate(TimeScalesFactory.getUTC()).toInstant();
-        // 将Instant转换为UTC+8时区的ZonedDateTime
-        ZonedDateTime zonedDateTime = instant.atZone(UTC8_ZONE_ID);
-        // 将ZonedDateTime转换为LocalDateTime
-        return zonedDateTime.toLocalDateTime();
+        return toLocaldateTime(absoluteDate, UTC8_ZONE_ID);
     }
 }

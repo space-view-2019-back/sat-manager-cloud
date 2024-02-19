@@ -1,12 +1,10 @@
 package com.ht.cloud.model.entity;
 
-import com.baomidou.mybatisplus.annotation.EnumValue;
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.ht.cloud.handlers.JacksonTypeHandler;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.HexUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -32,6 +30,7 @@ import java.util.regex.Pattern;
  * @since 2021-04-01
  */
 @Data
+@TableName(autoResultMap = true)
 public class BSatellite implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -146,21 +145,6 @@ public class BSatellite implements Serializable {
     private String healthDesc;
 
     /**
-     * 视场横向角度
-     */
-    private Double horizontalAngle;
-
-    /**
-     * 视场纵向角度
-     */
-    private Double verticalAngle;
-
-    /**
-     * 视场最大侧摆角（正负）
-     */
-    private Double maxYawAngle;
-
-    /**
      * 卫星识别码
      */
     private String signCode;
@@ -252,6 +236,11 @@ public class BSatellite implements Serializable {
      */
     private Long operationsManager;
 
+    /**
+     * 卫星成像视场配置（Field of View, FOV）
+     */
+    @TableField(typeHandler = JacksonTypeHandler.class)
+    private FovConfig fovConfig;
 
     /*====================自定义参数=========================*/
 
@@ -566,11 +555,64 @@ public class BSatellite implements Serializable {
          */
         private String satelliteInfoBinRegex;
 
-
         /**
          * 星时基准时间（UTC+8）
          */
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
         private LocalDateTime satelliteTimeBaseTime;
+    }
+
+    @Data
+    public static class FovConfig {
+        /**
+         * 视场传感器类型
+         */
+        private SensorTypeEnum sensorType;
+
+        /**
+         * 最大侧摆角，单位：角度
+         */
+        private Double maxYawAngle;
+
+        /* =================矩形视场================= */
+        /**
+         * 垂直半视场角（Vertical Half Field of View）
+         * 设备（如相机或传感器）的中心线向上（或向下）到视场边缘的最大角度。它是垂直视场角度的一半，用于描述设备在垂直方向上能够覆盖的一半视场范围。
+         * 单位：角度
+         */
+        private Double verticalHalfAngle;
+
+        /**
+         * 水平半视场角（Horizontal Half Field of View）
+         * 设备的中心线向左（或向右）到视场边缘的最大角度。它是水平视场角度的一半，用于描述设备在水平方向上能够覆盖的一半视场范围。
+         * 单位：角度
+         */
+        private Double horizontalHalfAngle;
+
+        @AllArgsConstructor
+        public enum SensorTypeEnum {
+            RECTANGULAR("RECTANGULAR"), // 矩形
+            CIRCLE("CIRCLE"); // 圆形
+
+            @Setter
+            @EnumValue
+            private String type;
+
+            @JsonCreator
+            public static SensorTypeEnum getEnumByType(String type) {
+                SensorTypeEnum[] enums = SensorTypeEnum.values();
+                for (SensorTypeEnum temp : enums) {
+                    if (temp.type.equals(type)) {
+                        return temp;
+                    }
+                }
+                return null;
+            }
+
+            @JsonValue
+            public String getType() {
+                return type;
+            }
+        }
     }
 }
