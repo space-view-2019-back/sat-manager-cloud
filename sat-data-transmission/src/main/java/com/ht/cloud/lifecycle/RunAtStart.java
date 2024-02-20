@@ -21,6 +21,7 @@ import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import com.obs.services.model.ObsObject;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,7 +119,7 @@ public class RunAtStart implements ApplicationRunner {
                 datName = obsObjInfo[2];
                 satName = obsObjInfo[1].toUpperCase();
             }
-            if (!datName.matches("[A-Za-z0-9]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{5}_[0-9]{4}.dat")
+            if (!datName.matches("[A-Za-z0-9-]{3,8}_[A-Z0-9]{8}_SC_[0-9]{8}_[0-9]{6}_[0-9]{3,5}_[0-9]{4}.dat")
                     && !datName.matches(".*.R0.dat")) {
                 continue;
             }
@@ -134,12 +135,14 @@ public class RunAtStart implements ApplicationRunner {
                 } else {
                     BTaskData taskData = taskDataService.lambdaQuery().eq(BTaskData::getSatelliteId, satInfo.getId()).eq(BTaskData::getType, TaskDataTypeEnum.DATA_TRANSMISSION_TASK_FILE)
                             .orderByDesc(BTaskData::getInsertTime).last(SystemGlobalConstant.LAST_ONE).one();
-                    String lastTime = DateUtil.format(taskData.getInsertTime(), "yyyyMMddHHmmss");
-                    checkTime = Long.valueOf(lastTime);
-                    redisService.set(redisKey, lastTime);
+                    if (ObjectUtil.isNotNull(taskData)) {
+                        String lastTime = DateUtil.format(taskData.getInsertTime(), "yyyyMMddHHmmss");
+                        checkTime = Long.valueOf(lastTime);
+                        redisService.set(redisKey, lastTime);
+                    }
                 }
                 // 缓存时间之前，不需要入库
-                if (checkTime >= obsTime) {
+                if (ObjectUtil.isNotNull(checkTime) && checkTime >= obsTime) {
                     continue;
                 }
                 try {
@@ -214,8 +217,27 @@ public class RunAtStart implements ApplicationRunner {
                         .get(0);
             }
         } else {
+            taskStartTime = LocalDateTime.now();
             curTask = new BDataTransmissionTask();
             curTask.setId(IdUtil.getSnowflakeNextId());
+            curTask.setSatelliteId(satellite.getId());
+            curTask.setDescription("");
+            curTask.setCode(satellite.getEnName().toUpperCase() + "_" + DateUtil.format(taskStartTime, "yyMMddHHmm"));
+            curTask.setDescription("OBS-数传文件解析自动创建的圈次");
+            curTask.setScheduledStartTime(taskStartTime);
+            curTask.setScheduledEndTime(taskStartTime.plusMinutes(30));
+            curTask.setScheduledDuration(1800);
+            curTask.setActualStartTime(taskStartTime);
+            curTask.setActualEndTime(taskStartTime.plusMinutes(30));
+            curTask.setActualDuration(1800);
+            curTask.setMaxElevation(0.0F);
+            curTask.setMinElevation(0.0F);
+            curTask.setUpdateTime(LocalDateTime.now());
+            curTask.setCreateTime(curTask.getUpdateTime());
+            curTask.setDatFileParseFlag(0);
+            curTask.setInstructionSendFlag(0);
+            curTask.setDatFilePath(StrUtil.EMPTY);
+            this.dataTransmissionTaskService.save(curTask);
         }
         try {
             List<TaskDataHandleTypeDTO> dbHandleTypes = JacksonUtil.parseObject(satellite.getHandleDataConfig(), new TypeReference<List<TaskDataHandleTypeDTO>>() {
