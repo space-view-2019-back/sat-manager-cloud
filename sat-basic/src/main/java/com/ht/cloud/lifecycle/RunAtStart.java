@@ -416,7 +416,7 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 定时更新天气
      */
-    @Scheduled(cron = "0 0/5 * * * ?")
+    @Scheduled(cron = "0 0/30 * * * ?")
     public void refreshWeather() {
         weatherController.refreshWeatherInfo();
     }
