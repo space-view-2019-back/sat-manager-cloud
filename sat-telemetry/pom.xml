@@ -25,12 +25,6 @@
             <artifactId>common-core</artifactId>
         </dependency>
 
-        <!-- common-orekit -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>common-orekit</artifactId>
-        </dependency>
-
         <!-- common-documents -->
         <dependency>
             <groupId>com.ht.cloud</groupId>

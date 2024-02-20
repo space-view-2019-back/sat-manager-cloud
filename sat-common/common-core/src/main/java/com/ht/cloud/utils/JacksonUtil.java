@@ -18,8 +18,13 @@ import java.util.Set;
  * @author: JiachengLai
  * @create: 2020-10-22
  **/
-
 public class JacksonUtil {
+    /**
+     * 将对象转换为 JSON 字符串。
+     *
+     * @param o 要序列化的对象
+     * @return 对象的 JSON 字符串表示，如果处理失败返回空字符串
+     */
     public static String toJsonString(Object o) {
         String json = "";
         try {
@@ -30,6 +35,27 @@ public class JacksonUtil {
         return json;
     }
 
+    /**
+     * 将对象转换为 JSON 字符串。
+     *
+     * @param o 要序列化的对象
+     * @return 对象的 JSON 字符串表示，如果处理失败则抛出异常
+     */
+    public static String toJsonStringStrictly(Object o) {
+        try {
+            return ObjectMapperSingleton.getInstance().writeValueAsString(o);
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 从 JSON 字符串解析为指定类型的对象。
+     *
+     * @param json  JSON 字符串
+     * @param clazz 目标对象的类类型
+     * @return 解析后的对象，如果解析失败则返回 null
+     */
     public static <T> T parseObject(String json, Class<T> clazz) {
         if (StrUtil.isEmpty(json)) {
             return null;
@@ -42,6 +68,28 @@ public class JacksonUtil {
         return null;
     }
 
+    /**
+     * 从 JSON 字符串解析为指定类型的对象。
+     *
+     * @param json  JSON 字符串
+     * @param clazz 目标对象的类类型
+     * @return 解析后的对象，如果解析失败则抛出异常
+     */
+    public static <T> T parseObjectStrictly(String json, Class<T> clazz) {
+        try {
+            return ObjectMapperSingleton.getInstance().readValue(json, clazz);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * 从对象的字符串表示解析为指定类型的对象。
+     *
+     * @param json  对象的字符串表示
+     * @param clazz 目标对象的类类型
+     * @return 解析后的对象，如果解析失败则返回 null
+     */
     public static <T> T parseObject(Object json, Class<T> clazz) {
         if (ObjectUtil.isNull(json)) {
             return null;
@@ -49,6 +97,13 @@ public class JacksonUtil {
         return parseObject(json.toString(), clazz);
     }
 
+    /**
+     * 从 JSON 字符串解析为指定类型的对象，使用 TypeReference 指定复杂类型。
+     *
+     * @param json         JSON 字符串
+     * @param valueTypeRef 类型引用，用于指定复杂类型
+     * @return 解析后的对象，如果解析失败则返回 null
+     */
     public static <T> T parseObject(String json, TypeReference<T> valueTypeRef) {
         try {
             return ObjectMapperSingleton.getInstance().readValue(json, valueTypeRef);
@@ -59,7 +114,11 @@ public class JacksonUtil {
     }
 
     /**
-     * json 转 List<T>
+     * 将 JSON 对象转换为 List 集合。
+     *
+     * @param json  JSON 对象
+     * @param clazz List 中元素的类型
+     * @return 解析后的 List 集合，如果解析失败则返回 null
      */
     public static <T> List<T> jsonToList(Object json, Class<T> clazz) {
         if (ObjectUtil.isNull(json)) {
@@ -69,7 +128,11 @@ public class JacksonUtil {
     }
 
     /**
-     * json 转 Set<T>
+     * 将 JSON 字符串转换为 Set 集合。
+     *
+     * @param json  JSON 字符串
+     * @param clazz Set 中元素的类型
+     * @return 解析后的 Set 集合，如果解析失败则返回 null
      */
     public static <T> Set<T> jsonToSet(String json, Class<T> clazz) {
         Set<T> set = null;
@@ -84,7 +147,11 @@ public class JacksonUtil {
     }
 
     /**
-     * json 转 List<T>
+     * 将 JSON 字符串转换为 List 集合。
+     *
+     * @param json  JSON 字符串
+     * @param clazz List 中元素的类型
+     * @return 解析后的 List 集合，如果解析失败则返回 null
      */
     public static <T> List<T> jsonToList(String json, Class<T> clazz) {
         List<T> list = null;
@@ -99,7 +166,12 @@ public class JacksonUtil {
     }
 
     /**
-     * json 转 Map<K, V>
+     * 将 JSON 字符串转换为 Map 集合。
+     *
+     * @param json       JSON 字符串
+     * @param keyClazz   Map 键的类型
+     * @param valueClazz Map 值的类型
+     * @return 解析后的 Map 集合，如果解析失败则返回 null
      */
     public static <K, V> Map<K, V> jsonToMap(String json, Class<K> keyClazz, Class<V> valueClazz) {
         Map<K, V> map = null;

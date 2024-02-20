@@ -22,7 +22,7 @@ import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.model.vo.VxeTableVO;
 import com.ht.cloud.model.vo.param.ParamJoinParamVO;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.feign.SatOrekitFeignService;
+import com.ht.cloud.service.feign.SatSpaceDynamicsFeignService;
 import com.ht.cloud.utils.*;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -58,7 +58,7 @@ public class ParamController {
     private IRUserPermissionService userPermissionService;
 
     @Autowired
-    private SatOrekitFeignService satOrekitFeignService;
+    private SatSpaceDynamicsFeignService satSpaceDynamicsFeignService;
 
     @Autowired
     private IRedisService redisService;
@@ -255,7 +255,7 @@ public class ParamController {
                 retList.add(new SelectVO(temp.getDesc(), temp.getType().toString()));
             }
         }
-        CommonResponse<Integer> response = satOrekitFeignService.getOrbitalPeriod(satelliteId, DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
+        CommonResponse<Integer> response = satSpaceDynamicsFeignService.getOrbitalPeriod(satelliteId, DateUtil.formatByDefault(startTime), DateUtil.formatByDefault(endTime));
         log.info("返回数据==》》》{}", JacksonUtil.toJsonString(response));
         if (response.isStatus()) {
             retList.add(new SelectVO(String.format(ReportCycleTypeEnum.ORBIT.getDesc(), response.getInfo()), ReportCycleTypeEnum.ORBIT.getType().toString()));
@@ -280,7 +280,7 @@ public class ParamController {
         try {
             if (ReportCycleTypeEnum.ORBIT.equals(queryBO.getCycleType())) {
                 /* 确认周期没问题 */
-                CommonResponse<Integer> response = satOrekitFeignService.getOrbitalPeriod(queryBO.getSatelliteId(), DateUtil.formatByDefault(queryBO.getStartTime()), DateUtil.formatByDefault(queryBO.getEndTime()));
+                CommonResponse<Integer> response = satSpaceDynamicsFeignService.getOrbitalPeriod(queryBO.getSatelliteId(), DateUtil.formatByDefault(queryBO.getStartTime()), DateUtil.formatByDefault(queryBO.getEndTime()));
                 if (!response.isStatus()) {
                     log.error("{} 未查询到当前轨道数据", queryBO.getSatelliteId());
                     return CommonResponse.success();

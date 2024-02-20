@@ -7,6 +7,7 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -511,5 +512,20 @@ public class DateUtil extends cn.hutool.core.date.DateUtil {
         long endMillis = end.getTime();
         long differenceMillis = endMillis - startMillis;
         return differenceMillis / MILLISECONDS_IN_A_DAY;
+    }
+
+    /**
+     * 获取两个时间的中间时刻。
+     *
+     * @param startTime 开始时间，类型为LocalDateTime
+     * @param endTime   结束时间，类型为LocalDateTime
+     * @return 两个时间的中间时刻，类型为LocalDateTime
+     */
+    public static LocalDateTime getMiddleTime(LocalDateTime startTime, LocalDateTime endTime) {
+        // 计算开始时间和结束时间之间的总持续时间
+        long totalDurationSeconds = startTime.until(endTime, ChronoUnit.SECONDS);
+
+        // 将一半的持续时间加到开始时间上以找到中间时刻
+        return startTime.plusSeconds(totalDurationSeconds / 2);
     }
 }
