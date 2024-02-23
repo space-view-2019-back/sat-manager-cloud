@@ -30,7 +30,6 @@ import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.support.MessageBuilder;
 
 import java.io.*;
 import java.sql.Timestamp;
@@ -370,17 +369,14 @@ public class DataHandleThread extends Thread {
                 });
                 log.info("数据推数至MQ {}", packageDataList.size());
                 TimeInterval timeInterval = DateUtil.timer();
-                /* 将BPackageData置入数据同步队列 */
-                SpringUtil.getBean(RocketMQService.class)
-                        .syncBatchSendOrderly(
-                                RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
-                                packageDataList.stream()
-                                        .map(e -> {
-                                            e.setBPackage(null);
-                                            e.setParamDataList(null);
-                                            return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
-                                        })
-                                        .toList());
+                RocketMQService rocketMQService = SpringUtil.getBean(RocketMQService.class);
+                for (BPackageData packageData : packageDataList) {
+                    /* 将BPackageData置入数据同步队列 */
+                    rocketMQService.asyncSendOrderly(
+                            RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
+                            JacksonUtil.toJsonString(packageData));
+                }
+
                 log.info("数据保存完成,耗时 {} s", timeInterval.intervalSecond());
             }
         }
