@@ -3,6 +3,8 @@ package com.ht.cloud.util;
 import cn.hutool.core.date.DateUtil;
 
 import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Calendar;
 import java.util.TimeZone;
 
@@ -15,28 +17,22 @@ import java.util.TimeZone;
  **/
 public class SatelliteTimeUtil {
 
+    private static Instant BDS_TIME = Instant.parse("2006-01-01T00:00:00Z");
+    private static Instant STAR_TIME = Instant.parse("2020-01-01T00:00:00Z");
+    private static Instant GPS_TIME = Instant.parse("1980-01-06T00:00:00Z");
+    private static ZoneId UTC_8 = ZoneId.of("Asia/Shanghai");
+
+
     /**
      * 计算GPS类型时间并返回Timestamp。
      *
-     * @param gpsWeek   GPS时间周
-     * @param gpsUs     GPS时间微秒
+     * @param gpsWeek GPS时间周
+     * @param gpsUs   GPS时间微秒
      * @return 计算后的GPS时间，以Timestamp类型表示
      */
     public static Timestamp calculateGpsTime(long gpsWeek, long gpsUs) {
-        // 定义GPS周的秒数
-        final double secondsPerWeek = 604800.0; // 一周有604800秒
-
-        // 计算GPS时间的总秒数
-        double totalSeconds = (gpsWeek * secondsPerWeek);
-
-        // GPS起始时间是1980年1月6日，将其转换为毫秒
-        long gpsEpochMillis = 315964800000L; // 1980年1月6日的毫秒数
-
-        // 计算GPS类型时间的毫秒值
-        long gpsTimeMillis = (long) (gpsEpochMillis + (totalSeconds * 1000.0) + gpsUs /10000);
-
-        // 转换为北京时间，增加8小时
-        return new Timestamp(gpsTimeMillis + 28800000);
+        Instant utcTime = GPS_TIME.plusSeconds(gpsWeek * 7 * 24 * 60 * 60 + gpsUs / 10000 / 1000);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
     /**
@@ -72,21 +68,12 @@ public class SatelliteTimeUtil {
      * 计算BDT（BeiDou Time）类型时间并返回Timestamp对象。
      *
      * @param bdsWeek    BDS时间周
-     * @param bdsSeconds BDS时间秒
+     * @param bdsUs     BDS时间微秒
      * @return Timestamp对象表示的BDT时间
      */
-    public static Timestamp calculateBDTTime(int bdsWeek, long bdsSeconds) {
-        // BDT时间基准日期（1980-01-06）的毫秒表示
-        long bdtBaseMillis = Timestamp.valueOf("1980-01-06 00:00:00").getTime();
-
-        // 计算总毫秒数
-        long totalMillis = ((long) bdsWeek * 7 * 24 * 60 * 60 * 1000) + (bdsSeconds * 1000);
-
-        // 计算BDT时间的毫秒表示
-        long bdtMillis = bdtBaseMillis + totalMillis;
-
-        // 转换为北京时间，增加8小时
-        return new Timestamp(bdtMillis + 28800000);
+    public static Timestamp calculateBDTTime(int bdsWeek, long bdsUs) {
+        Instant utcTime = BDS_TIME.plusSeconds(bdsWeek * 7 * 24 * 60 * 60 + bdsUs / 10000 / 1000);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
     /**
@@ -97,16 +84,8 @@ public class SatelliteTimeUtil {
      * @return 对应的北京时间Timestamp
      */
     public static Timestamp calcStarAttitudeDataTime(int sec, int us) {
-        // 定义基准时间：2020年1月1日0时0分0秒
-        Calendar baseTime = Calendar.getInstance();
-        baseTime.set(2020, Calendar.JANUARY, 1, 0, 0, 0);
-        baseTime.set(Calendar.MILLISECOND, 0);
-
-        // 将累计秒和微秒加到基准时间上
-        long timeInMillis = baseTime.getTimeInMillis() + sec * 1000L + us / 1000;
-
-        // 转换为北京时间，增加8小时
-        return new Timestamp(timeInMillis + 28800000);
+        Instant utcTime = STAR_TIME.plusSeconds(sec + us / 1000);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
     /**
@@ -116,16 +95,8 @@ public class SatelliteTimeUtil {
      * @return 对应的北京时间Timestamp
      */
     public static Timestamp calcStarGyroDataTime(int sec, int secs) {
-        // 定义基准时间：2020年1月1日0时0分0秒
-        Calendar baseTime = Calendar.getInstance();
-        baseTime.set(2020, Calendar.JANUARY, 1, 0, 0, 0);
-        baseTime.set(Calendar.MILLISECOND, 0);
-
-        // 将累计秒和微秒加到基准时间上
-        long timeInMillis = baseTime.getTimeInMillis() + sec * 1000L + secs * 1000 / 22118400;
-
-        // 转换为北京时间，增加8小时
-        return new Timestamp(timeInMillis + 28800000);
+        Instant utcTime = STAR_TIME.plusSeconds(sec + secs * 1000 / 22118400);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
     /**
@@ -143,4 +114,5 @@ public class SatelliteTimeUtil {
         }
         return 1980; // GLONASS时间的起始年份
     }
+
 }
