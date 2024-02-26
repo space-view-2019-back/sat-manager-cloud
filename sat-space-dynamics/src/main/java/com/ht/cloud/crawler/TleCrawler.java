@@ -2,11 +2,11 @@ package com.ht.cloud.crawler;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
-import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -125,7 +125,7 @@ public class TleCrawler {
         tle.setTleLine2(split[2]);
         tle.setInsertTime(LocalDateTime.now());
         tle.setSatelliteId(satelliteId);
-        tle.setTleTime(OrekitUtil.getTleTime(split[1], split[2]));
+        tle.setTleTime(new TLE(tle).getTleTime());
 
         /* 校验TLE是否合规 有时候会出现爬取到错误数据现象 */
         String tempCatId = getCatIdByTle(split[1]);
@@ -212,7 +212,7 @@ public class TleCrawler {
                 tle.setTleLine2(tleLine2);
                 tle.setInsertTime(LocalDateTime.now());
                 tle.setSatelliteId(satelliteId);
-                tle.setTleTime(OrekitUtil.getTleTime(tleLine1, tleLine2));
+                tle.setTleTime(new TLE(tle).getTleTime());
 
                 if (tle.equals(satIdBTleMap.get(satelliteId))) {
                     // log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satelliteCnName);

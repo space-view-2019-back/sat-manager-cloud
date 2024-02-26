@@ -1,7 +1,6 @@
 package com.ht.cloud.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.model.bo.geo.GeoJson;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -32,10 +31,10 @@ public class ImagingAnalysisConditionDTO {
     private Double yawAngle;
 
     /**
-     * 成像目标点或目标区域
+     * 成像目标点或目标区域的GeoJson
      */
     @NotNull(message = "分析目标不能为空！")
-    private GeoJson target;
+    private String target;
 
     /**
      * 规划开始时间

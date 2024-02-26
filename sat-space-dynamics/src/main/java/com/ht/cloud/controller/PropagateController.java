@@ -2,13 +2,13 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.AscendingNodeUtil;
-import com.ht.cloud.utils.OrekitUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -49,12 +49,15 @@ public class PropagateController {
         }
 
         /* 寻找最近两行 */
-        BTle bTle = tleService.getLatest(satelliteId, taskStartTime);
+        BTle tle = CacheManager.getClosestTle(satelliteId, taskStartTime);
+        if (ObjectUtil.isNull(tle)) {
+            throw new RuntimeException(String.format("卫星[%s]找不到最近两行数！", satelliteId));
+        }
 
         /* 寻找两行时间最近的升交点赤经 */
-        LocalDateTime tleTime = OrekitUtil.getTleTime(bTle);
+        LocalDateTime tleTime = tle.getTleTime();
         LocalDateTime startTime = tleTime.minusMinutes(100);
-        List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(bTle, startTime, tleTime);
+        List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(tle, startTime, tleTime);
         if (CollectionUtil.isEmpty(ascendingNodeTimes)) {
             throw new RuntimeException(String.format("过升交点时间推导失败！start：[%s]，end：[%s]", startTime, tleTime));
         }
@@ -62,8 +65,8 @@ public class PropagateController {
         /* 计算给定时间的轨道周期 */
         // 设置基准时间、基准周期、轨道周期纳秒
         LocalDateTime baseTime = ascendingNodeTimes.get(0);
-        int basePeriodNum = bTle.getTotalOrbitalPeriod();
-        Long orbitalPeriodNanoSec = bTle.getOrbitalPeriod();
+        int basePeriodNum = tle.getTotalOrbitalPeriod();
+        Long orbitalPeriodNanoSec = tle.getOrbitalPeriod();
         int propagatePeriodNum = propagatePeriodNumber(taskStartTime, baseTime, basePeriodNum, orbitalPeriodNanoSec) + periodNumOffset;
         log.info("推导卫星[{}]轨道周期成功！时间[{}]的任务对应的轨道周期为[{}]！", satellite.getCnName(), taskStartTime, propagatePeriodNum);
 
@@ -72,6 +75,7 @@ public class PropagateController {
 
     /**
      * 获取时间段的平均推到周期
+     *
      * @param satelliteId
      * @param startTime
      * @param endTime
@@ -87,7 +91,7 @@ public class PropagateController {
         if (ObjectUtil.isNull(satellite)) {
             return CommonResponse.error("当前卫星不存在两行数");
         }
-        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId,satelliteId).between(BTle::getTleTime, startTime, endTime).list();
+        List<BTle> tleList = tleService.lambdaQuery().eq(BTle::getSatelliteId, satelliteId).between(BTle::getTleTime, startTime, endTime).list();
         if (CollectionUtil.isEmpty(tleList)) {
             return CommonResponse.error("当前卫星不存在两行数");
         }
@@ -95,7 +99,7 @@ public class PropagateController {
         tleList.forEach(bTle -> {
             orbitalPeriodTotal.getAndAdd(bTle.getOrbitalPeriod());
         });
-        //计算出平均周期的纳秒值并转化为分钟
+        // 计算出平均周期的纳秒值并转化为分钟
         return CommonResponse.success(TimeUnit.NANOSECONDS.toMinutes((orbitalPeriodTotal.get() / tleList.size())));
     }
 

@@ -2,7 +2,6 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.model.bo.geo.Location;
 import com.ht.cloud.model.bo.geo.PointSolarInfo;
-import com.ht.cloud.model.entity.BTle;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.orekit.bodies.CelestialBody;
@@ -177,6 +176,21 @@ public class OrekitUtil implements CommandLineRunner {
         return earth.transform(position, earthFrame, date);
     }
 
+    // 使用WGS84地球模型参数创建地球模型的单一实例
+    private static final OneAxisEllipsoid SIMPLE_EOP_EARTH_MODEL = new OneAxisEllipsoid(
+            Constants.WGS84_EARTH_EQUATORIAL_RADIUS,
+            Constants.WGS84_EARTH_FLATTENING,
+            FramesFactory.getITRF(IERSConventions.IERS_2010, true));
+
+    /**
+     * 获取地球模型的实例。
+     *
+     * @return OneAxisEllipsoid类型的地球模型实例
+     */
+    public static OneAxisEllipsoid getSimpleEopEarthModel() {
+        return SIMPLE_EOP_EARTH_MODEL;
+    }
+
     /**
      * 获取指定时间星下点太阳高度角
      */
@@ -189,43 +203,4 @@ public class OrekitUtil implements CommandLineRunner {
         PointSolarInfo solarInfo = getSolarInfo(time, location);
         System.out.println();
     }
-
-    /**
-     * 获取两行数时间
-     *
-     * @param tleLine1 两行数行1
-     * @param tleLine2 两行数行2
-     * @return 两行时间（UTC+8）
-     */
-    public static LocalDateTime getTleTime(String tleLine1, String tleLine2) {
-        return getTleTime(new TLE(tleLine1, tleLine2));
-    }
-
-    /**
-     * 获取两行数时间
-     *
-     * @param bTle 两行数对象
-     * @return 两行时间（UTC+8）
-     */
-    public static LocalDateTime getTleTime(BTle bTle) {
-        return getTleTime(bTle.getTleLine1(), bTle.getTleLine2());
-    }
-
-    /**
-     * 获取两行数时间
-     *
-     * @param tle 两行数对象(Orekit)
-     * @return 两行时间（UTC+8）
-     */
-    public static LocalDateTime getTleTime(TLE tle) {
-        return DateUtil.utcTimeToBeijingTime(AbsoluteDateUtil.toUTCLocaldateTime(tle.getDate()));
-    }
-
-    /**
-     * BTle转OrekitTLE
-     */
-    public static TLE getTLE(BTle tle) {
-        return new TLE(tle.getTleLine1(), tle.getTleLine2());
-    }
-
 }
