@@ -554,7 +554,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                             .isLast(ObjectUtil.isNotEmpty(logic) ? false : true)
                             .logic(ObjectUtil.isNotEmpty(logic) ? logic.getCode() : null).type(RuleNoteTypeEnum.BRANCH.getCode()).build();
                     analysisExpIng(addExpVo, satelliteId, exp.substring(startIndex, endIndex));
-                    startIndex = charCount + 2;
+                    startIndex = charCount + 3;
                     expVo.getChildren().add(addExpVo);
                     leftCount = 0;
                     rightCount = 0;
