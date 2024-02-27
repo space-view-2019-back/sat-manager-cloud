@@ -225,26 +225,37 @@ public class OrekitController {
         }
 
         /* 成像可见性分析 */
-        List<ImagingVisibilityResult> visibleDetails = new ArrayList<>();
-        try {
-            LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
-            BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
-            if (closestTle == null) {
-                throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
-            }
-
-            visibleDetails.addAll(AreaVisibilityAnalysisUtil.analysisAllYawAngle(
-                    fovConfig.getMaxYawAngle(),
-                    fovConfig.getVerticalHalfAngle(),
-                    fovConfig.getHorizontalHalfAngle(),
-                    condition.getTarget(),
-                    closestTle,
-                    scheduledStartTime,
-                    scheduledEndTime));
-        } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
+        List<ImagingVisibilityResult> visibleDetails = Collections.synchronizedList(new ArrayList<>());
+        LocalDateTime tleMiddleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+        BTle closestTle = CacheManager.getClosestTle(satelliteId, tleMiddleTime);
+        if (closestTle == null) {
+            throw new RuntimeException(String.format("[%s]找不到对应的两行数！", satellite.getCnName()));
         }
+        int orbitalPeriodSec = (int) Math.ceil(DateUtil.nanosToSeconds(closestTle.getOrbitalPeriod()));
+        List<LocalDateTime[]> splits = DateUtil.splitBySecond(scheduledStartTime, scheduledEndTime, orbitalPeriodSec);
+        CountDownLatch countDownLatch = new CountDownLatch(splits.size());
+        for (LocalDateTime[] split : splits) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                try {
+                    LocalDateTime middleTime = DateUtil.getMiddleTime(split[0], split[1]);
+                    BTle middleTle = CacheManager.getClosestTle(satelliteId, middleTime);
+                    visibleDetails.addAll(AreaVisibilityAnalysisUtil.analysisAllYawAngle(
+                            fovConfig.getMaxYawAngle(),
+                            fovConfig.getVerticalHalfAngle(),
+                            fovConfig.getHorizontalHalfAngle(),
+                            condition.getTarget(),
+                            middleTle,
+                            split[0],
+                            split[1]));
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    throw new RuntimeException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
+                } finally {
+                    countDownLatch.countDown();
+                }
+            });
+        }
+        ThreadUtil.safeAwait(countDownLatch, 240, TimeUnit.SECONDS);
         log.info("粗分析结束，耗时{}ms", timer.intervalMs());
         return visibleDetails;
     }
