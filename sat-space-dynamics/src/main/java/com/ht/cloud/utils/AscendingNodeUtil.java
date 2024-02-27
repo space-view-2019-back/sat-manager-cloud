@@ -1,8 +1,9 @@
 package com.ht.cloud.utils;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BTle;
-import com.ht.cloud.service.IBTleService;
 import lombok.extern.slf4j.Slf4j;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
@@ -34,8 +35,8 @@ public class AscendingNodeUtil {
      */
     public static List<LocalDateTime> propagateAscendingNodeTimes(Long satelliteId, LocalDateTime startTime, LocalDateTime endTime) {
         /* 寻找最近的TLE */
-        BTle bTle = SpringUtil.getBean(IBTleService.class).getLatest(satelliteId, startTime);
-        return propagateAscendingNodeTimes(bTle, startTime, endTime);
+        BTle tle = CacheManager.getClosestTle(satelliteId, startTime, endTime);
+        return propagateAscendingNodeTimes(tle, startTime, endTime);
     }
 
     /**
@@ -57,7 +58,7 @@ public class AscendingNodeUtil {
 
         /* 推导过升交点时间 */
         final Frame earthFrame = FramesFactory.getITRF(IERSConventions.IERS_2010, true);
-        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(OrekitUtil.getTLE(bTle));
+        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
         tlePropagator.addEventDetector(new NodeDetector(earthFrame));
         List<LocalDateTime> pastAscendingNodeTimes = new ArrayList<>();
         while (startTime.isBefore(endTime)) {

@@ -7,8 +7,8 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.exceptions.InvalidEventException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.bo.geo.AreaVisibleDetail;
 import com.ht.cloud.model.bo.geo.GeoJson;
+import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
 import com.ht.cloud.model.bo.geo.Location;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
@@ -17,14 +17,22 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.geojson.GeoJsonUtil;
+import com.ht.cloud.utils.imaging.AreaVisibilityAnalysisUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.geotools.api.feature.simple.SimpleFeature;
+import org.geotools.feature.FeatureCollection;
+import org.geotools.feature.FeatureIterator;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Polygon;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -98,26 +106,31 @@ public class OrekitController {
         for (int i = 0; i < stationNum; i++) {
             int finalI = i;
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                BStation station = stations.get(finalI);
-                String taskType = station.getTaskType();
+                try {
+                    BStation station = stations.get(finalI);
+                    String taskType = station.getTaskType();
 
-                /* 可见性分析 */
-                List<StationVisibilityResult> planList = new StationVisibilityAnalysisUtil().analysisStation(closestTle, station, startTime, endTime);
+                    /* 可见性分析 */
+                    List<StationVisibilityResult> planList = new StationVisibilityAnalysisUtil().analysisStation(closestTle, station, startTime, endTime);
 
-                /* 去除因超出可见性分析时间，而缺少开始时间、结束时间的任务 */
-                Iterator<StationVisibilityResult> planIterator = planList.iterator();
-                while (planIterator.hasNext()) {
-                    StationVisibilityResult next = planIterator.next();
-                    if (next.getStartTime() == null || next.getEndTime() == null) {
-                        planIterator.remove();
+                    /* 去除因超出可见性分析时间，而缺少开始时间、结束时间的任务 */
+                    Iterator<StationVisibilityResult> planIterator = planList.iterator();
+                    while (planIterator.hasNext()) {
+                        StationVisibilityResult next = planIterator.next();
+                        if (next.getStartTime() == null || next.getEndTime() == null) {
+                            planIterator.remove();
+                        }
+                        next.setTaskType(taskType);
+                        next.setMinElevation(station.getMinElevation());
+                        CommonResponse<Integer> response = propagateController.propagatePeriodNumber(satelliteId, next.getStartTime());
+                        next.setPeriodNum(response.getInfo().toString());
                     }
-                    next.setTaskType(taskType);
-                    next.setMinElevation(station.getMinElevation());
-                    CommonResponse<Integer> response = propagateController.propagatePeriodNumber(satelliteId, next.getStartTime());
-                    next.setPeriodNum(response.getInfo().toString());
+                    stationVisibilityResults.addAll(planList);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                } finally {
+                    latch.countDown();
                 }
-                stationVisibilityResults.addAll(planList);
-                latch.countDown();
             });
         }
         ThreadUtil.safeAwait(latch, 60, TimeUnit.SECONDS);
@@ -142,7 +155,7 @@ public class OrekitController {
         }
 
         /* 成像可见性分析 */
-        Map<Long, List<AreaVisibleDetail>> satIdVisibleDetailsMap = new HashMap<>();
+        Map<Long, List<ImagingVisibilityResult>> satIdVisibleDetailsMap = new HashMap<>();
         try {
             LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
             LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
@@ -152,11 +165,10 @@ public class OrekitController {
                 throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
             }
             Double yawAngle = condition.getYawAngle();
-            List<AreaVisibleDetail> visibleDetails = AreaVisibilityAnalysisUtil.analysis(
+            List<ImagingVisibilityResult> visibleDetails = AreaVisibilityAnalysisUtil.analysis(
                     yawAngle, fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
                     condition.getTarget(), closestTle,
                     scheduledStartTime, scheduledEndTime);
-            visibleDetails.forEach(e -> e.setSatelliteId(satelliteId));
             satIdVisibleDetailsMap.put(satelliteId, visibleDetails);
         } catch (InvalidEventException e) {
             return CommonResponse.error(e.getMessage());
@@ -169,17 +181,17 @@ public class OrekitController {
     /**
      * 成像区域可见性分析批量
      */
-    @PostMapping("/analyseAreaVisibilityWidelyBatch")
-    public CommonResponse<?> analyseAreaVisibilityWidelyBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
+    @PostMapping("/analyseAllYawAngleVisibilityBatch")
+    public CommonResponse<?> analyseAllYawAngleVisibilityBatch(@Valid @RequestBody List<ImagingAnalysisConditionDTO> conditions) {
         int size = conditions.size();
-        Map<String, List<AreaVisibleDetail>> targetVisibleDetailMap = new HashMap<>();
+        Map<String, List<ImagingVisibilityResult>> targetVisibleDetailMap = new HashMap<>();
         CountDownLatch countDownLatch = new CountDownLatch(size);
         final String[] errorMsg = {null};
         for (ImagingAnalysisConditionDTO condition : conditions) {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    List<AreaVisibleDetail> areaVisibleDetails = analyseAreaVisibilityWidely(condition);
-                    targetVisibleDetailMap.put(condition.getKey(), areaVisibleDetails);
+                    List<ImagingVisibilityResult> imagingVisibilityResults = analyseAllYawAngleVisibility(condition);
+                    targetVisibleDetailMap.put(condition.getKey(), imagingVisibilityResults);
                 } catch (Exception e) {
                     e.printStackTrace();
                     errorMsg[0] = MessageFormat.format("{0}分析失败，原因为：{1}", JacksonUtil.toJsonString(condition), e.getMessage());
@@ -189,7 +201,7 @@ public class OrekitController {
             });
         }
 
-        ThreadUtil.safeAwait(countDownLatch, 60, TimeUnit.SECONDS);
+        ThreadUtil.safeAwait(countDownLatch);
         if (StrUtil.isNotBlank(errorMsg[0])) {
             return CommonResponse.error(errorMsg[0]);
         }
@@ -199,11 +211,10 @@ public class OrekitController {
     /**
      * 成像区域可见性分析
      */
-    public List<AreaVisibleDetail> analyseAreaVisibilityWidely(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
+    public List<ImagingVisibilityResult> analyseAllYawAngleVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
         TimeInterval timer = DateUtil.timer();
-        GeoJson target = condition.getTarget();
-        LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusMinutes(10);
-        LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusMinutes(10);
+        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
 
         /* 卫星数据库成像配置与轨道校验 */
         Long satelliteId = condition.getSatelliteId();
@@ -214,7 +225,7 @@ public class OrekitController {
         }
 
         /* 成像可见性分析 */
-        List<AreaVisibleDetail> visibleDetails = new ArrayList<>();
+        List<ImagingVisibilityResult> visibleDetails = new ArrayList<>();
         try {
             LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
             BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
@@ -222,11 +233,11 @@ public class OrekitController {
                 throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
             }
 
-            visibleDetails.addAll(AreaVisibilityAnalysisUtil.smartAnalysisWidely(
+            visibleDetails.addAll(AreaVisibilityAnalysisUtil.analysisAllYawAngle(
                     fovConfig.getMaxYawAngle(),
                     fovConfig.getVerticalHalfAngle(),
                     fovConfig.getHorizontalHalfAngle(),
-                    target,
+                    condition.getTarget(),
                     closestTle,
                     scheduledStartTime,
                     scheduledEndTime));
@@ -234,7 +245,7 @@ public class OrekitController {
             e.printStackTrace();
             throw new RuntimeException(String.format("成像任务规划失败，原因为：%s", e.getMessage()));
         }
-        log.info("粗分析结束，耗时{}", timer.intervalMs());
+        log.info("粗分析结束，耗时{}ms", timer.intervalMs());
         return visibleDetails;
     }
 
@@ -277,7 +288,7 @@ public class OrekitController {
      * 分析卫星对目标区域的可见侧摆角范围
      */
     @PostMapping("/analysisLateralSwingAngleRange")
-    public CommonResponse<?> analysisLateralSwingAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
+    public CommonResponse<?> analysisLateralSwingAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) throws IOException {
         Long satelliteId = condition.getSatelliteId();
         BSatellite satellite = CacheManager.getSatellite(satelliteId);
         BSatellite.FovConfig fovConfig = satellite.getFovConfig();
@@ -285,16 +296,21 @@ public class OrekitController {
             return CommonResponse.error(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
         }
 
-        double[][] coordinate = condition.getTarget().getFeatures().get(0).getGeometry().getCoordinates()[0];
-
-        /* 生成targetLocation */
-        List<Location> targetLocations = Arrays
-                .stream(coordinate)
-                .map(position -> new Location(position[0], position[1]))
-                .collect(Collectors.toList());
+        List<Location> targetLocations = new ArrayList<>();
+        FeatureCollection<?, SimpleFeature> featureCollection = GeoJsonUtil.readFeatureCollection(condition.getTarget());
+        FeatureIterator<SimpleFeature> featureIterator = featureCollection.features();
+        while (featureIterator.hasNext()) {
+            SimpleFeature feature = featureIterator.next();
+            if (feature.getDefaultGeometry() instanceof Polygon polygon) {
+                // coordinates[i].x为经度，coordinates[i].y为纬度
+                Coordinate[] coordinates = polygon.getExteriorRing().getCoordinates();
+                targetLocations = Arrays.stream(coordinates).map(coordinate -> new Location(coordinate.x, coordinate.y)).toList();
+            }
+        }
+        targetLocations = new ArrayList<>(targetLocations);
         targetLocations.remove(targetLocations.size() - 1);
 
-        /* 时间扩充范围 */
+        // 时间扩充范围
         LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusMinutes(5);
         LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusMinutes(5);
 
@@ -305,6 +321,7 @@ public class OrekitController {
         CountDownLatch countDownLatch = new CountDownLatch(100);
         for (int yawAngle = -50; yawAngle <= 50; yawAngle++) {
             int finalYawAngle = yawAngle;
+            List<Location> finalTargetLocations = targetLocations;
             fixedThreadPool.execute(() -> {
                 try {
                     LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
@@ -313,22 +330,22 @@ public class OrekitController {
                         throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
                     }
 
-                    /* 分析各侧摆角的卫星视场轨迹 */
+                    // 分析各侧摆角的卫星视场轨迹
                     List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
                             (double) finalYawAngle, verticalHalfAngle, horizontalHalfAngle,
                             closestTle, scheduledStartTime, scheduledEndTime,
                             5);
                     double[][] visibleArea = AreaUtil.concat(analysis);
 
-                    /* 转LocationList */
+                    // 转LocationList
                     List<Location> visibleAreaLocations = Arrays
                             .stream(visibleArea)
                             .map(position -> new Location(position[0], position[1]))
                             .collect(Collectors.toList());
                     visibleAreaLocations.remove(visibleAreaLocations.size() - 1);
 
-                    /* 计算是否存在重合 */
-                    boolean isCoincide = AreaUtil.isCoincide(targetLocations, visibleAreaLocations);
+                    // 计算是否存在重合
+                    boolean isCoincide = AreaUtil.isCoincide(finalTargetLocations, visibleAreaLocations);
                     if (isCoincide) {
                         // System.out.println(condition.getTarget().getGeoJson());
                         // System.out.println(GeoJson.constructGeoJson(1, visibleArea).getGeoJson());

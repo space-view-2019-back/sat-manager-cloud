@@ -4,16 +4,15 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
-import com.ht.cloud.controller.OrekitController;
-import com.ht.cloud.model.bo.geo.AreaVisibleDetail;
-import com.ht.cloud.model.bo.geo.GeoJson;
+import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.geo.Location;
-import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTleService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.AbsoluteDateUtil;
+import com.ht.cloud.utils.AscendingNodeUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.OrekitUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
@@ -49,12 +48,6 @@ import java.util.Map;
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatSpaceDynamicsApplicationTests {
-
-    @Autowired
-    private OrekitController orekitController;
-
-    @Autowired
-    private IBTleService tleService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -106,10 +99,10 @@ public class SatSpaceDynamicsApplicationTests {
             int num = Integer.parseInt(data.get("圈号").toString());
 
             /* 寻找最近两行 */
-            BTle bTle = tleService.getLatest(satelliteId, scheduleStartTime);
+            BTle bTle = CacheManager.getClosestTle(satelliteId, scheduleStartTime);
 
             /* 寻找两行时间最近的升交点赤经 */
-            LocalDateTime tleTime = OrekitUtil.getTleTime(bTle);
+            LocalDateTime tleTime = bTle.getTleTime();
             LocalDateTime startTime = tleTime.minusMinutes(100);
             List<LocalDateTime> ascendingNodeTimes = AscendingNodeUtil.propagateAscendingNodeTimes(bTle, startTime, tleTime);
             if (CollectionUtil.isEmpty(ascendingNodeTimes)) {
@@ -179,41 +172,6 @@ public class SatSpaceDynamicsApplicationTests {
         }
         log.info("推导完毕，推测轨道周期为[{}]", guessPeriodNum);
         return guessPeriodNum;
-    }
-
-    @Test
-    public void test() {
-        ImagingAnalysisConditionDTO condition = new ImagingAnalysisConditionDTO();
-        condition.setSatelliteId(9L);
-        condition.setYawAngle(30.0);
-        double[][] arr = {
-                {2.83026871225402e+001, 1.18670807197674e+002},
-                {2.77412086192606e+001, 1.17087437818426e+002},
-                {2.71797301159809e+001, 1.17020060398032e+002},
-                {2.67866951636851e+001, 1.16649484585868e+002},
-                {2.61578392400119e+001, 1.16514729745080e+002},
-                {2.49113569627311e+001, 1.15964480811866e+002},
-                {2.46755359913536e+001, 1.16817928136851e+002},
-                {2.36199564051878e+001, 1.17143585668754e+002},
-                {2.70562048452594e+001, 1.20254176576923e+002},
-                {2.75615354982111e+001, 1.20602293248956e+002},
-                {2.76289129186046e+001, 1.19591631943053e+002},
-                {2.74043215172928e+001, 1.19333351831544e+002},
-                {2.74829285077519e+001, 1.18917857739117e+002},
-                {2.78984226001789e+001, 1.18726955048002e+002},
-                {2.82914575524747e+001, 1.18693266337806e+002},
-                {2.83026871225402e+001, 1.18670807197674e+002}
-        };
-        GeoJson target = GeoJson.constructGeoJson(2, arr);
-        condition.setTarget(target);
-
-        condition.setScheduledStartTime(DateUtil.toLocalDateTime("2022-01-15 10:00:00"));
-        condition.setScheduledEndTime(DateUtil.toLocalDateTime("2022-01-23 00:00:00"));
-
-        JacksonUtil.toJsonString(condition);
-        // CommonResponse<?> commonResponse = orekitController.analyseAreaVisibility(condition);
-        List<AreaVisibleDetail> areaVisibleDetails = orekitController.analyseAreaVisibilityWidely(condition);
-        System.out.println(areaVisibleDetails);
     }
 
     @Test
