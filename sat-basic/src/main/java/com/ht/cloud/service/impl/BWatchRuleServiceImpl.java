@@ -788,7 +788,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                                 ).collect(Collectors.toList()), StrUtil.COMMA);
                     }
                     case RANGE_CHANGE -> {
-                        valStr = Boolean.FALSE.toString().equals(paramVo.getValues()[0]) ? "递增" : "递减";
+                        valStr = Boolean.TRUE.toString().equals(paramVo.getValues()[0]) ? "递增" : "递减";
                         valStr += (",最大变化值" + paramVo.getValues()[1]);
                     }
                 }
