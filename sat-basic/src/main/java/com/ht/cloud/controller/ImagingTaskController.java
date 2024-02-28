@@ -125,7 +125,7 @@ public class ImagingTaskController {
         /* 设置任务圈号 */
         Integer periodNumOffset = satellite.getPeriodNumOffset();
         if (ObjectUtil.isNotNull(periodNumOffset)) {
-            String backendUrl = String.format("%s/sat-orekit/propagate/propagatePeriodNumber", enumerateService.getValue("BACKEND_URL"));
+            String backendUrl = String.format("%s/sat-space-dynamics/propagate/propagatePeriodNumber", enumerateService.getValue("BACKEND_URL"));
             Map<String, String> paramsMap = new HashMap<String, String>() {{
                 put("satelliteId", satelliteId.toString());
                 put("taskStartTime", DateUtil.formatByDefault(scheduledStartTime));

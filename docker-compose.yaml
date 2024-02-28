@@ -63,10 +63,10 @@ services:
       options:
         max-size: "300m"
 
-  sat-orekit:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-orekit:latest
+  sat-space-dynamics:
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-space-dynamics:latest
     build:
-      context: ./sat-orekit
+      context: ./sat-space-dynamics
     logging:
       driver: "json-file"
       options:

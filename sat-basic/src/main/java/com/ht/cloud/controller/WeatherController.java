@@ -43,7 +43,7 @@ public class WeatherController {
     public void  refreshWeatherInfo() {
         /*数据来源 http://www.tianqiapi.com/index/doc?version=day*/
         try{
-            String weatherInfo = HttpUtil.get("https://www.yiketianqi.com/free/day?appid=23328592&appsecret=7tO4hnym&unescape=1&cityid=101280601", 30000);
+            String weatherInfo = HttpUtil.get("https://v1.yiketianqi.com/free/day?appid=23328592&appsecret=7tO4hnym&unescape=1&cityid=101280601", 30000);
             if (ObjectUtil.isNotNull(weatherInfo)) {
                 redisService.set(RedisGlobalConstant.STRING_SMC_COMMON_WEATHER_INFO,weatherInfo,30 * 60L);
                 log.info("更新天气信息{}", weatherInfo);

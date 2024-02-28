@@ -197,7 +197,7 @@ public class WatchRuleController {
         /* 删除 */
         if (CollectionUtil.isNotEmpty(removeList)) {
             watchRuleService.lambdaUpdate()
-                    .in(BWatchRule::getVersionId, disableList.stream().map(item -> item.getVersionId()).collect(Collectors.toList()))
+                    .in(BWatchRule::getVersionId, removeList.stream().map(item -> item.getVersionId()).collect(Collectors.toList()))
                     .remove();
         }
         if (CollectionUtil.isNotEmpty(disableList)) {
