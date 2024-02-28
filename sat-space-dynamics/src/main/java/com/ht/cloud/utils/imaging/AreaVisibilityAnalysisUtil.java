@@ -9,7 +9,7 @@ import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.AbsoluteDateUtil;
 import com.ht.cloud.utils.OpenWeatherUtil;
 import com.ht.cloud.utils.OrekitUtil;
-import com.ht.cloud.utils.geojson.GeoJsonUtil;
+import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.feature.FeatureCollection;
@@ -88,8 +88,10 @@ public class AreaVisibilityAnalysisUtil {
      * @param startTime           预计开始时间（UTC+8）
      * @param endTime             预计结束时间（UTC+8）
      */
-    public static List<ImagingVisibilityResult> analysis(Double yawAngle, Double verticalHalfAngle, Double horizontalHalfAngle
-            , String geoJson, BTle bTle, LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException, IOException {
+    public static List<ImagingVisibilityResult> analysis(
+            Double yawAngle, Double verticalHalfAngle, Double horizontalHalfAngle
+            , String geoJson, BTle bTle,
+            LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException, IOException {
         TLE tle = new TLE(bTle);
         TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
         AbsoluteDate absoluteStartDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
@@ -115,7 +117,7 @@ public class AreaVisibilityAnalysisUtil {
         propagator.setAttitudeProvider(attitudeProvider);
 
         /* 设置可见性分析目标点 */
-        FeatureCollection<?, SimpleFeature> featureCollection = GeoJsonUtil.readFeatureCollection(geoJson);
+        FeatureCollection<?, SimpleFeature> featureCollection = GeoToolsUtil.readFeatureCollection(geoJson);
         final SphericalPolygonsSet targetPolygonsSet = buildSphericalPolygonsSet(featureCollection);
         if (targetPolygonsSet == null) {
             throw new RuntimeException("卫星可见性分析目标区域为空！");
@@ -186,7 +188,7 @@ public class AreaVisibilityAnalysisUtil {
         }
 
         /* 对Event进行处理 */
-        return buildImagingVisibilityResults(tle, initialOrbit, attitudeProvider, fov, events);
+        return buildImagingVisibilityResults(tle, initialOrbit, attitudeProvider, fov, maxCheck, events);
     }
 
     /**
@@ -194,6 +196,7 @@ public class AreaVisibilityAnalysisUtil {
      */
     private static List<ImagingVisibilityResult> buildImagingVisibilityResults(TLE tle,
                                                                                Orbit initialOrbit, AttitudeProvider attitudeProvider, FieldOfView fov,
+                                                                               Double maxCheck,
                                                                                List<EventsLogger.LoggedEvent> events) {
         List<ImagingVisibilityResult> visibleDetails = new ArrayList<>();
         ImagingVisibilityResult visibilityResult = null;
@@ -212,8 +215,8 @@ public class AreaVisibilityAnalysisUtil {
                 visibilityResult.setEndTime(eventTime);
                 visibilityResult.setDuration(Duration.between(startTime, eventTime).getSeconds());
                 visibilityResult.setEndAreaGeometry(fovSimpleFeature);
-                visibilityResult.setVisibleAreaGeometry(FovUtil.calculateFovFootprintGeometry(initialOrbit, attitudeProvider, fov, startTime, eventTime));
-                visibilityResult.setAscendingFlag(tle.calcAscendingFlag(eventTime));
+                visibilityResult.setVisibleAreaGeometry(FovUtil.calculateFovFootprintGeometry(initialOrbit, attitudeProvider, fov, startTime, eventTime, maxCheck));
+                visibilityResult.setAscendingFlag(tle.calculateAscendingFlag(eventTime));
 
                 /* 获取区域中心点 */
                 Point centroid = visibilityResult.getVisibleAreaGeometry().getCentroid();
@@ -290,17 +293,5 @@ public class AreaVisibilityAnalysisUtil {
         }
         // 使用构建的顶点数组构建SphericalPolygonsSet对象，精度参数为4π的最小正值
         return new SphericalPolygonsSet(FastMath.ulp(4 * FastMath.PI), vertices);
-    }
-
-    /**
-     * 获取成像可见区域中心点的经纬度（经度在前，纬度在后）
-     *
-     * @param startArea 开始可见区域
-     * @param endArea   结束可见区域
-     */
-    private static Double[] getCenterPoint(double[][] startArea, double[][] endArea) {
-        double averLon = (startArea[0][0] + startArea[1][0] + endArea[0][0] + endArea[1][0]) / 4.0;
-        double averLat = (startArea[0][1] + startArea[1][1] + endArea[0][1] + endArea[1][1]) / 4.0;
-        return new Double[]{averLon, averLat};
     }
 }

@@ -2,7 +2,7 @@ package com.ht.cloud.model.bo.geo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.utils.OpenWeatherUtil;
-import com.ht.cloud.utils.geojson.GeoJsonUtil;
+import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.locationtech.jts.geom.Geometry;
@@ -84,16 +84,16 @@ public class ImagingVisibilityResult {
 
     public void setStartAreaGeometry(Geometry startAreaGeometry) {
         this.startAreaGeometry = startAreaGeometry;
-        this.startAreaGeoJson = GeoJsonUtil.toFeatureCollectionGeoJson(startAreaGeometry);
+        this.startAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(startAreaGeometry);
     }
 
     public void setEndAreaGeometry(Geometry endAreaGeometry) {
         this.endAreaGeometry = endAreaGeometry;
-        this.endAreaGeoJson = GeoJsonUtil.toFeatureCollectionGeoJson(endAreaGeometry);
+        this.endAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(endAreaGeometry);
     }
 
     public void setVisibleAreaGeometry(Geometry visibleAreaGeometry) {
         this.visibleAreaGeometry = visibleAreaGeometry;
-        this.visibleAreaGeoJson = GeoJsonUtil.toFeatureCollectionGeoJson(visibleAreaGeometry);
+        this.visibleAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(visibleAreaGeometry);
     }
 }

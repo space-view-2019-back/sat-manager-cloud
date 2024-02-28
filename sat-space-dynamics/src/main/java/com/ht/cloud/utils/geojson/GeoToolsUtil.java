@@ -11,11 +11,13 @@ import org.geotools.feature.simple.SimpleFeatureTypeBuilder;
 import org.geotools.geojson.feature.FeatureJSON;
 import org.geotools.referencing.CRS;
 import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Polygon;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -23,7 +25,7 @@ import java.io.StringWriter;
  * @author: JiachengLai
  * @create: 2024-02-20
  **/
-public class GeoJsonUtil {
+public class GeoToolsUtil {
     /**
      * 从GeoJSON字符串读取并解析FeatureCollection。
      * 该方法使用GeoTools库中的FeatureJSON类来解析GeoJSON格式的字符串，
@@ -37,16 +39,38 @@ public class GeoJsonUtil {
         return new FeatureJSON().readFeatureCollection(new StringReader(geoJsonString));
     }
 
-    public static String toGeoJson(SimpleFeature simpleFeature) {
-        StringWriter writer = new StringWriter();
-        FeatureJSON fjson = new FeatureJSON();
-        try {
-            fjson.writeFeature(simpleFeature, writer);
-            return writer.toString();
-        } catch (IOException e) {
-            e.printStackTrace();
+    /**
+     * 从GeoJSON字符串中读取唯一的多边形。
+     * <p>
+     * 此方法解析一个GeoJSON字符串，尝试从中提取第一个地理特征，并将其转换为Polygon对象。
+     * 如果成功找到多边形，则返回该多边形；如果没有找到或者特征不是多边形，返回null。
+     *
+     * @param geoJsonString 待解析的GeoJSON字符串
+     * @return 如果存在且唯一，返回Polygon对象；否则返回null。
+     * @throws IOException 如果读取或解析GeoJSON字符串时出现错误。
+     */
+    public static Polygon readUniquePolygon(String geoJsonString) throws IOException {
+        // 将GeoJSON字符串转换为FeatureCollection对象
+        FeatureCollection<?, SimpleFeature> simpleFeatureFeatureCollection = readFeatureCollection(geoJsonString);
+
+        // 检查FeatureCollection是否为空
+        if (simpleFeatureFeatureCollection.isEmpty()) {
             return null;
         }
+
+        // 获取FeatureCollection中的第一个SimpleFeature对象
+        SimpleFeature simpleFeature = simpleFeatureFeatureCollection.features().next();
+
+        // 获取SimpleFeature的默认几何对象
+        Object geometry = simpleFeature.getDefaultGeometry();
+
+        // 检查几何对象是否为Polygon类型
+        if (geometry instanceof Polygon polygon) {
+            return polygon; // 如果是，返回Polygon对象
+        }
+
+        // 如果不是Polygon类型，返回null
+        return null;
     }
 
     /**
@@ -97,23 +121,24 @@ public class GeoJsonUtil {
     }
 
     /**
-     * 根据给定的多边形几何对象创建一个SimpleFeature对象。
-     * 这个函数首先定义了一个包含几何属性的SimpleFeatureType，然后使用SimpleFeatureBuilder根据这个类型
-     * 和给定的多边形几何对象来构建一个SimpleFeature。
+     * 将多个时刻的FOV几何对象合并为一个总的几何对象。
      *
-     * @param polygon 多边形几何对象，用于构建SimpleFeature
-     * @return 构建好的SimpleFeature对象
+     * @param fovGeometries 表示各个时刻FOV的几何对象列表
+     * @return 合并后的总几何对象，表示整个时间段内的FOV覆盖区域
      */
-    public static SimpleFeature createSimpleFeature(Polygon polygon) {
-        // 定义FeatureType
-        SimpleFeatureTypeBuilder typeBuilder = new SimpleFeatureTypeBuilder();
-        typeBuilder.setName("FeatureType");
-        typeBuilder.add("geometry", Polygon.class);  // 添加几何属性
-        SimpleFeatureType type = typeBuilder.buildFeatureType();
+    public static Geometry union(List<Geometry> fovGeometries) {
+        GeometryFactory geometryFactory = new GeometryFactory();
+        // 初始化一个空的几何对象作为合并的基础
+        Geometry combinedGeometry = geometryFactory.createGeometryCollection(null);
 
-        // 使用SimpleFeatureBuilder创建SimpleFeature
-        SimpleFeatureBuilder featureBuilder = new SimpleFeatureBuilder(type);
-        featureBuilder.add(polygon);  // 设置几何属性为我们的多边形
-        return featureBuilder.buildFeature(null);  // ID设置为null，表示自动生成
+        // 遍历列表中的每个几何对象，并将它们与当前的合并结果进行并集操作
+        for (Geometry geometry : fovGeometries) {
+            // 如果当前几何对象不为空，则与之前的合并结果进行并集操作
+            if (geometry != null) {
+                combinedGeometry = combinedGeometry.union(geometry);
+            }
+        }
+
+        return combinedGeometry;
     }
 }

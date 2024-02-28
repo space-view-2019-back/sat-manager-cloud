@@ -1,21 +1,29 @@
 package com.ht.cloud.utils.imaging;
 
+import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.AbsoluteDateUtil;
 import com.ht.cloud.utils.OrekitUtil;
-import com.ht.cloud.utils.geojson.GeometryUtil;
+import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.geotools.geometry.jts.JTSFactoryFinder;
+import org.hipparchus.geometry.euclidean.threed.RotationOrder;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.hipparchus.util.FastMath;
 import org.locationtech.jts.geom.*;
 import org.orekit.attitudes.AttitudeProvider;
+import org.orekit.attitudes.LofOffset;
 import org.orekit.bodies.GeodeticPoint;
 import org.orekit.bodies.OneAxisEllipsoid;
+import org.orekit.frames.LOFType;
 import org.orekit.frames.Transform;
+import org.orekit.geometry.fov.DoubleDihedraFieldOfView;
 import org.orekit.geometry.fov.FieldOfView;
 import org.orekit.orbits.Orbit;
 import org.orekit.propagation.Propagator;
 import org.orekit.propagation.SpacecraftState;
 import org.orekit.propagation.analytical.EcksteinHechlerPropagator;
+import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 
@@ -104,14 +112,54 @@ public class FovUtil {
      * <p>
      * 本函数通过EcksteinHechlerPropagator根据提供的初始轨道状态，在开始时间到结束时间的时间段内，以固定的时间步长推算卫星的轨道位置。结合姿态提供者和视场参数，计算每个时间点卫星视场对应的地面覆盖区域，并将这些覆盖区域合并成一个总的几何对象。该几何对象可用于分析卫星在整个时间段内的观测范围。
      *
+     * @param yawAngle            飞行偏转角度（偏航角）
+     * @param verticalHalfAngle   垂直半视场角
+     * @param horizontalHalfAngle 水平半视场角
+     * @param bTle                卫星的两行轨道根数
+     * @param startTime           分析的开始时间。
+     * @param endTime             分析的结束时间。
+     * @return 合并后的卫星视场在指定时间段内的地面覆盖区域的几何对象。
+     */
+    public static Geometry calculateFovFootprintGeometry(Double yawAngle,
+                                                         Double verticalHalfAngle, Double horizontalHalfAngle,
+                                                         BTle bTle,
+                                                         LocalDateTime startTime, LocalDateTime endTime) {
+        // 解析卫星轨道参数
+        TLE tle = new TLE(bTle.getTleLine1(), bTle.getTleLine2());
+        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
+        Orbit initialOrbit = tlePropagator.propagate(AbsoluteDateUtil.utc8ToAbsoluteDate(startTime)).getOrbit();
+
+        // 设置卫星姿态与侧摆角
+        LofOffset attitudeProvider = new LofOffset(initialOrbit.getFrame(),
+                LOFType.VVLH,
+                RotationOrder.XYZ,
+                FastMath.toRadians(yawAngle), // 飞行方向偏转，侧摆角
+                0.0,
+                0.0);
+
+        // 设置成像视场
+        FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
+                Vector3D.PLUS_I, FastMath.toRadians(verticalHalfAngle),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
+                0.0);
+
+        return calculateFovFootprintGeometry(initialOrbit, attitudeProvider, fov, startTime, endTime, tle.calculateMaxCheckInterval(horizontalHalfAngle));
+    }
+
+    /**
+     * 在指定时间段内，计算并合并卫星视场（FOV）对应的地面覆盖区域的几何对象。
+     * <p>
+     * 本函数通过EcksteinHechlerPropagator根据提供的初始轨道状态，在开始时间到结束时间的时间段内，以固定的时间步长推算卫星的轨道位置。结合姿态提供者和视场参数，计算每个时间点卫星视场对应的地面覆盖区域，并将这些覆盖区域合并成一个总的几何对象。该几何对象可用于分析卫星在整个时间段内的观测范围。
+     *
      * @param initialOrbit     卫星的初始轨道状态，决定了计算的起始点。
      * @param attitudeProvider 姿态提供者，定义了卫星在轨道上的姿态变化方式。
      * @param fov              卫星的视场（Field Of View），指定了卫星观测地面的角度范围。
      * @param startTime        分析的开始时间。
      * @param endTime          分析的结束时间。
+     * @param stepSize         分析步长。
      * @return 合并后的卫星视场在指定时间段内的地面覆盖区域的几何对象。
      */
-    public static Geometry calculateFovFootprintGeometry(Orbit initialOrbit, AttitudeProvider attitudeProvider, FieldOfView fov, LocalDateTime startTime, LocalDateTime endTime) {
+    public static Geometry calculateFovFootprintGeometry(Orbit initialOrbit, AttitudeProvider attitudeProvider, FieldOfView fov, LocalDateTime startTime, LocalDateTime endTime, Double stepSize) {
         Propagator propagator = new EcksteinHechlerPropagator(
                 initialOrbit,
                 Constants.EIGEN5C_EARTH_EQUATORIAL_RADIUS,
@@ -129,7 +177,7 @@ public class FovUtil {
         List<Geometry> fovGeometries = new ArrayList<>();
 
         // 在指定的时间段内，以给定的时间步长推算卫星轨道
-        double stepSize = 1.0; // 定义时间步长
+        stepSize = stepSize * 0.98; // 留余量确保轨迹重合
         AbsoluteDate startAbsoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
         AbsoluteDate endAbsoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(endTime);
         AbsoluteDate tempAbsoluteDate = startAbsoluteDate;
@@ -150,7 +198,7 @@ public class FovUtil {
         }
 
         // 合并所有时刻的FOV几何对象为一个总的几何对象
-        return GeometryUtil.union(fovGeometries);
+        return GeoToolsUtil.union(fovGeometries);
     }
 
 }

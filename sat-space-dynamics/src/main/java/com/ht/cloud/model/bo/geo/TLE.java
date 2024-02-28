@@ -152,7 +152,7 @@ public class TLE extends org.orekit.propagation.analytical.tle.TLE {
      * @param targetTime 给定的时刻
      * @return 如果卫星处于升轨返回true，否则返回false
      */
-    public boolean calcAscendingFlag(LocalDateTime targetTime) {
+    public boolean calculateAscendingFlag(LocalDateTime targetTime) {
         // 将LocalDateTime转换为AbsoluteDate
         AbsoluteDate date = AbsoluteDateUtil.utc8ToAbsoluteDate(targetTime);
         // 使用TLE和给定时刻创建轨道预测模型
@@ -174,4 +174,22 @@ public class TLE extends org.orekit.propagation.analytical.tle.TLE {
         }
         return false;
     }
+
+    /**
+     * 计算连续检查卫星视场与目标区域重叠情况之间的最大时间间隔。
+     *
+     * @param horizontalHalfAngle 沿卫星飞行方向的视场一半的角度（单位：度）
+     * @return 在任意两次事件检查之间的最大时间间隔（单位：秒）
+     */
+    public double calculateMaxCheckInterval(double horizontalHalfAngle) {
+        // 计算轨道高度，以米为单位
+        double orbitHeight = this.getOrbitalAltitudeAtTleTime();
+        // 计算卫星轨道速度（单位：米/秒）
+        double orbitalVelocityMps = this.calculateOrbitalVelocity();
+        // 计算沿卫星飞行方向的视场宽度（单位：米）
+        double horizontalFovWidthMeters = 2 * orbitHeight * Math.tan(Math.toRadians(horizontalHalfAngle));
+        // 在任意两次事件检查之间的最大时间间隔
+        return horizontalFovWidthMeters / orbitalVelocityMps;
+    }
+
 }
