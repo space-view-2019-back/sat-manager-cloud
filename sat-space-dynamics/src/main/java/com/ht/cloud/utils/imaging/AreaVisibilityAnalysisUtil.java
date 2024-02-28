@@ -2,9 +2,12 @@ package com.ht.cloud.utils.imaging;
 
 import com.ht.cloud.exceptions.InvalidEventException;
 import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
+import com.ht.cloud.model.bo.geo.Location;
+import com.ht.cloud.model.bo.geo.PointSolarInfo;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.AbsoluteDateUtil;
+import com.ht.cloud.utils.OpenWeatherUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.geojson.GeoJsonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +23,7 @@ import org.hipparchus.geometry.spherical.twod.Sphere2D;
 import org.hipparchus.geometry.spherical.twod.SphericalPolygonsSet;
 import org.hipparchus.util.FastMath;
 import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.orekit.attitudes.AttitudeProvider;
 import org.orekit.attitudes.LofOffset;
@@ -210,6 +214,20 @@ public class AreaVisibilityAnalysisUtil {
                 visibilityResult.setEndAreaGeometry(fovSimpleFeature);
                 visibilityResult.setVisibleAreaGeometry(FovUtil.calculateFovFootprintGeometry(initialOrbit, attitudeProvider, fov, startTime, eventTime));
                 visibilityResult.setAscendingFlag(tle.calcAscendingFlag(eventTime));
+
+                /* 获取区域中心点 */
+                Point centroid = visibilityResult.getVisibleAreaGeometry().getCentroid();
+                try {
+                    OpenWeatherUtil.CloudData cloudData = OpenWeatherUtil.getCloudData(startTime, centroid.getY(), centroid.getX());
+                    visibilityResult.setCloudData(cloudData);
+                } catch (Exception e) {
+                    log.error("云量数据获取失败！", e);
+                    visibilityResult.setCloudData(null);
+                }
+
+                Location location = new Location(false, centroid.getX(), centroid.getY(), 0);
+                PointSolarInfo solarInfo = OrekitUtil.getSolarInfo(startTime.minusHours(8), location);
+                visibilityResult.setPointSolarInfo(solarInfo);
                 visibleDetails.add(visibilityResult);
             }
         }
