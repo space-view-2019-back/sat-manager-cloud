@@ -259,6 +259,7 @@ public class OrekitController {
             });
         }
         ThreadUtil.safeAwait(countDownLatch, 240, TimeUnit.SECONDS);
+        visibleDetails.sort((v1, v2) -> CompareUtil.compare(v1.getStartTime(), v2.getStartTime()));
         log.info("粗分析结束，耗时{}ms", timer.intervalMs());
         return visibleDetails;
     }
