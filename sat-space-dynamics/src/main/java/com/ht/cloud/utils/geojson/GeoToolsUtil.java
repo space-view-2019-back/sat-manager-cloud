@@ -4,8 +4,6 @@ import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.api.feature.simple.SimpleFeatureType;
 import org.geotools.api.referencing.FactoryException;
 import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
-import org.geotools.feature.DefaultFeatureCollection;
-import org.geotools.feature.FeatureCollection;
 import org.geotools.feature.simple.SimpleFeatureBuilder;
 import org.geotools.feature.simple.SimpleFeatureTypeBuilder;
 import org.geotools.geojson.feature.FeatureJSON;
@@ -27,16 +25,16 @@ import java.util.List;
  **/
 public class GeoToolsUtil {
     /**
-     * 从GeoJSON字符串读取并解析FeatureCollection。
+     * 从GeoJSON字符串读取并解析Feature。
      * 该方法使用GeoTools库中的FeatureJSON类来解析GeoJSON格式的字符串，
-     * 并将其转换为FeatureCollection对象，该对象包含了一系列的SimpleFeature。
+     * 并将其转换为Feature对象。
      *
      * @param geoJsonString GeoJSON格式的字符串
-     * @return 解析得到的FeatureCollection对象，包含了GeoJSON字符串中定义的所有地理特征
+     * @return 解析得到的Feature对象
      * @throws IOException 如果读取或解析GeoJSON字符串时发生错误
      */
-    public static FeatureCollection<?, SimpleFeature> readFeatureCollection(String geoJsonString) throws IOException {
-        return new FeatureJSON().readFeatureCollection(new StringReader(geoJsonString));
+    public static SimpleFeature readFeature(String geoJsonString) throws IOException {
+        return new FeatureJSON().readFeature(new StringReader(geoJsonString));
     }
 
     /**
@@ -50,16 +48,8 @@ public class GeoToolsUtil {
      * @throws IOException 如果读取或解析GeoJSON字符串时出现错误。
      */
     public static Polygon readUniquePolygon(String geoJsonString) throws IOException {
-        // 将GeoJSON字符串转换为FeatureCollection对象
-        FeatureCollection<?, SimpleFeature> simpleFeatureFeatureCollection = readFeatureCollection(geoJsonString);
-
-        // 检查FeatureCollection是否为空
-        if (simpleFeatureFeatureCollection.isEmpty()) {
-            return null;
-        }
-
-        // 获取FeatureCollection中的第一个SimpleFeature对象
-        SimpleFeature simpleFeature = simpleFeatureFeatureCollection.features().next();
+        // 将GeoJSON字符串转换为Feature对象
+        SimpleFeature simpleFeature = readFeature(geoJsonString);
 
         // 获取SimpleFeature的默认几何对象
         Object geometry = simpleFeature.getDefaultGeometry();
@@ -74,12 +64,12 @@ public class GeoToolsUtil {
     }
 
     /**
-     * 使用 GeoTools 将给定的 Geometry 对象转换为可以被 Leaflet 加载的 FeatureCollection GeoJSON 字符串。
+     * 使用 GeoTools 将给定的 Geometry 对象转换为可以被 Leaflet 加载的 feature GeoJSON 字符串。
      *
      * @param geometry 要转换的 Geometry 对象
-     * @return 转换后的 FeatureCollection GeoJSON 字符串，如果转换过程中出现错误，则返回 null
+     * @return 转换后的 feature GeoJSON 字符串，如果转换过程中出现错误，则返回 null
      */
-    public static String toFeatureCollectionGeoJson(Geometry geometry) {
+    public static String toFeatureGeoJson(Geometry geometry) {
         try {
             // 创建一个简单特征类型构建器，并设置名称和几何属性类型
             SimpleFeatureTypeBuilder typeBuilder = new SimpleFeatureTypeBuilder();
@@ -104,14 +94,10 @@ public class GeoToolsUtil {
             featureBuilder.add(geometry);
             SimpleFeature feature = featureBuilder.buildFeature(null);
 
-            // 创建 FeatureCollection 并添加刚创建的 Feature
-            DefaultFeatureCollection featureCollection = new DefaultFeatureCollection("internal", type);
-            featureCollection.add(feature);
-
-            // 使用 FeatureJSON 将 FeatureCollection 转换为 GeoJSON
+            // 使用 FeatureJSON 将 feature 转换为 GeoJSON
             FeatureJSON fjson = new FeatureJSON();
             StringWriter writer = new StringWriter();
-            fjson.writeFeatureCollection(featureCollection, writer);
+            fjson.writeFeature(feature, writer);
 
             return writer.toString();
         } catch (Exception e) {

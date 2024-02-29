@@ -12,14 +12,9 @@ import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.geotools.api.feature.simple.SimpleFeature;
-import org.geotools.feature.FeatureCollection;
-import org.geotools.feature.FeatureIterator;
 import org.hipparchus.geometry.euclidean.threed.RotationOrder;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
-import org.hipparchus.geometry.partitioning.Region;
-import org.hipparchus.geometry.partitioning.RegionFactory;
 import org.hipparchus.geometry.spherical.twod.S2Point;
-import org.hipparchus.geometry.spherical.twod.Sphere2D;
 import org.hipparchus.geometry.spherical.twod.SphericalPolygonsSet;
 import org.hipparchus.util.FastMath;
 import org.locationtech.jts.geom.Coordinate;
@@ -117,8 +112,8 @@ public class AreaVisibilityAnalysisUtil {
         propagator.setAttitudeProvider(attitudeProvider);
 
         /* 设置可见性分析目标点 */
-        FeatureCollection<?, SimpleFeature> featureCollection = GeoToolsUtil.readFeatureCollection(geoJson);
-        final SphericalPolygonsSet targetPolygonsSet = buildSphericalPolygonsSet(featureCollection);
+        SimpleFeature simpleFeature = GeoToolsUtil.readFeature(geoJson);
+        final SphericalPolygonsSet targetPolygonsSet = buildSphericalPolygonsSet(simpleFeature);
         if (targetPolygonsSet == null) {
             throw new RuntimeException("卫星可见性分析目标区域为空！");
         }
@@ -238,39 +233,19 @@ public class AreaVisibilityAnalysisUtil {
     }
 
     /**
-     * 从FeatureCollection中解析多边形特征并构建SphericalPolygonsSet对象。
+     * 从feature中解析多边形特征并构建SphericalPolygonsSet对象。
      *
-     * @param featureCollection 包含GeoJSON特征的FeatureCollection
+     * @param feature 包含GeoJSON特征的Feature
      * @return SphericalPolygonsSet对象，表示解析的地理特征
      */
-    public static SphericalPolygonsSet buildSphericalPolygonsSet(FeatureCollection<?, SimpleFeature> featureCollection) {
-        List<SphericalPolygonsSet> polygonsList = new ArrayList<>();
+    public static SphericalPolygonsSet buildSphericalPolygonsSet(SimpleFeature feature) {
+        if (feature.getDefaultGeometry() instanceof Polygon polygon) {
+            // coordinates[i].x为经度，coordinates[i].y为纬度
+            Coordinate[] coordinates = polygon.getExteriorRing().getCoordinates();
 
-        try (FeatureIterator<SimpleFeature> featureIterator = featureCollection.features()) {
-            while (featureIterator.hasNext()) {
-                SimpleFeature feature = featureIterator.next();
-                if (feature.getDefaultGeometry() instanceof Polygon polygon) {
-                    // coordinates[i].x为经度，coordinates[i].y为纬度
-                    Coordinate[] coordinates = polygon.getExteriorRing().getCoordinates();
-
-                    // 使用buildSimpleZone构建SphericalPolygonsSet
-                    SphericalPolygonsSet polygonSet = buildSphericalPolygonsSet(coordinates);
-                    polygonsList.add(polygonSet);
-                }
-            }
-
-            // 合并所有多边形为一个SphericalPolygonsSet
-            if (!polygonsList.isEmpty()) {
-                Region<Sphere2D> result = polygonsList.get(0);
-                for (int i = 1; i < polygonsList.size(); i++) {
-                    result = new RegionFactory<Sphere2D>().union(result, polygonsList.get(i));
-                }
-                return (SphericalPolygonsSet) result;
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
+            // 构建SphericalPolygonsSet
+            return buildSphericalPolygonsSet(coordinates);
         }
-
         return null; // 如果没有成功解析任何多边形，则返回null
     }
 

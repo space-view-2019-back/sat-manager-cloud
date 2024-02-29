@@ -84,16 +84,16 @@ public class ImagingVisibilityResult {
 
     public void setStartAreaGeometry(Geometry startAreaGeometry) {
         this.startAreaGeometry = startAreaGeometry;
-        this.startAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(startAreaGeometry);
+        this.startAreaGeoJson = GeoToolsUtil.toFeatureGeoJson(startAreaGeometry);
     }
 
     public void setEndAreaGeometry(Geometry endAreaGeometry) {
         this.endAreaGeometry = endAreaGeometry;
-        this.endAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(endAreaGeometry);
+        this.endAreaGeoJson = GeoToolsUtil.toFeatureGeoJson(endAreaGeometry);
     }
 
     public void setVisibleAreaGeometry(Geometry visibleAreaGeometry) {
         this.visibleAreaGeometry = visibleAreaGeometry;
-        this.visibleAreaGeoJson = GeoToolsUtil.toFeatureCollectionGeoJson(visibleAreaGeometry);
+        this.visibleAreaGeoJson = GeoToolsUtil.toFeatureGeoJson(visibleAreaGeometry);
     }
 }

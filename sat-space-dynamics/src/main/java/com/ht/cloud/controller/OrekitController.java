@@ -160,8 +160,9 @@ public class OrekitController {
         /* 成像可见性分析 */
         Map<Long, List<ImagingVisibilityResult>> satIdVisibleDetailsMap = new HashMap<>();
         try {
-            LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
-            LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+            // 略微扩大范围，避免点目标分析失败
+            LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusSeconds(5);
+            LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusSeconds(5);
             LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
             BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
             if (closestTle == null) {
@@ -291,7 +292,7 @@ public class OrekitController {
                     condition.getYawAngle(),
                     fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
                     closestTle, scheduledStartTime, scheduledEndTime);
-            return CommonResponse.success(GeoToolsUtil.toFeatureCollectionGeoJson(footprintGeometry));
+            return CommonResponse.success(GeoToolsUtil.toFeatureGeoJson(footprintGeometry));
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("卫星视场获取失败，原因为：" + e.getMessage());
