@@ -7,25 +7,31 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.exceptions.InvalidEventException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.bo.geo.GeoJson;
 import com.ht.cloud.model.bo.geo.ImagingVisibilityResult;
-import com.ht.cloud.model.bo.geo.Location;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
+import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.dto.ImagingAnalysisConditionDTO;
 import com.ht.cloud.model.dto.StationVisibilityAnalysisDTO;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BStation;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.*;
-import com.ht.cloud.utils.geojson.GeoJsonUtil;
+import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import com.ht.cloud.utils.imaging.AreaVisibilityAnalysisUtil;
+import com.ht.cloud.utils.imaging.FovUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
-import org.geotools.api.feature.simple.SimpleFeature;
-import org.geotools.feature.FeatureCollection;
-import org.geotools.feature.FeatureIterator;
-import org.locationtech.jts.geom.Coordinate;
+import org.hipparchus.geometry.euclidean.threed.RotationOrder;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.hipparchus.util.FastMath;
+import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.Polygon;
+import org.orekit.attitudes.LofOffset;
+import org.orekit.frames.LOFType;
+import org.orekit.geometry.fov.DoubleDihedraFieldOfView;
+import org.orekit.geometry.fov.FieldOfView;
+import org.orekit.orbits.Orbit;
+import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,10 +43,7 @@ import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat_manager
@@ -157,8 +160,9 @@ public class OrekitController {
         /* 成像可见性分析 */
         Map<Long, List<ImagingVisibilityResult>> satIdVisibleDetailsMap = new HashMap<>();
         try {
-            LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
-            LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+            // 略微扩大范围，避免点目标分析失败
+            LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusSeconds(5);
+            LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusSeconds(5);
             LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
             BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
             if (closestTle == null) {
@@ -256,6 +260,7 @@ public class OrekitController {
             });
         }
         ThreadUtil.safeAwait(countDownLatch, 240, TimeUnit.SECONDS);
+        visibleDetails.sort((v1, v2) -> CompareUtil.compare(v1.getStartTime(), v2.getStartTime()));
         log.info("粗分析结束，耗时{}ms", timer.intervalMs());
         return visibleDetails;
     }
@@ -283,12 +288,11 @@ public class OrekitController {
             throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
         }
         try {
-            List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
+            Geometry footprintGeometry = FovUtil.calculateFovFootprintGeometry(
                     condition.getYawAngle(),
                     fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
-                    closestTle, scheduledStartTime, scheduledEndTime,
-                    5);
-            return CommonResponse.success(GeoJson.constructGeoJson(1, AreaUtil.concat(analysis)));
+                    closestTle, scheduledStartTime, scheduledEndTime);
+            return CommonResponse.success(GeoToolsUtil.toFeatureGeoJson(footprintGeometry));
         } catch (Exception e) {
             e.printStackTrace();
             return CommonResponse.error("卫星视场获取失败，原因为：" + e.getMessage());
@@ -298,8 +302,8 @@ public class OrekitController {
     /**
      * 分析卫星对目标区域的可见侧摆角范围
      */
-    @PostMapping("/analysisLateralSwingAngleRange")
-    public CommonResponse<?> analysisLateralSwingAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) throws IOException {
+    @PostMapping("/analyseYawAngleRange")
+    public CommonResponse<?> analyseYawAngleRange(@Valid @RequestBody ImagingAnalysisConditionDTO condition) throws IOException {
         Long satelliteId = condition.getSatelliteId();
         BSatellite satellite = CacheManager.getSatellite(satelliteId);
         BSatellite.FovConfig fovConfig = satellite.getFovConfig();
@@ -307,60 +311,54 @@ public class OrekitController {
             return CommonResponse.error(String.format("[%s]相机视场配置为空！", satellite.getCnName()));
         }
 
-        List<Location> targetLocations = new ArrayList<>();
-        FeatureCollection<?, SimpleFeature> featureCollection = GeoJsonUtil.readFeatureCollection(condition.getTarget());
-        FeatureIterator<SimpleFeature> featureIterator = featureCollection.features();
-        while (featureIterator.hasNext()) {
-            SimpleFeature feature = featureIterator.next();
-            if (feature.getDefaultGeometry() instanceof Polygon polygon) {
-                // coordinates[i].x为经度，coordinates[i].y为纬度
-                Coordinate[] coordinates = polygon.getExteriorRing().getCoordinates();
-                targetLocations = Arrays.stream(coordinates).map(coordinate -> new Location(coordinate.x, coordinate.y)).toList();
-            }
-        }
-        targetLocations = new ArrayList<>(targetLocations);
-        targetLocations.remove(targetLocations.size() - 1);
+        // 获取成像目标区域
+        Polygon target = GeoToolsUtil.readUniquePolygon(condition.getTarget());
 
         // 时间扩充范围
-        LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusMinutes(5);
-        LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusMinutes(5);
+        LocalDateTime scheduledStartTime = condition.getScheduledStartTime();
+        LocalDateTime scheduledEndTime = condition.getScheduledEndTime();
+        LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+        BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
+        if (closestTle == null) {
+            throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
+        }
 
-        Double verticalHalfAngle = fovConfig.getVerticalHalfAngle();
+        // 获取初始轨道
+        TLE tle = new TLE(closestTle.getTleLine1(), closestTle.getTleLine2());
+        TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
+        Orbit initialOrbit = tlePropagator.propagate(AbsoluteDateUtil.utc8ToAbsoluteDate(scheduledStartTime)).getOrbit();
+
+        // 设置成像视场
         Double horizontalHalfAngle = fovConfig.getHorizontalHalfAngle();
-        List<Integer> visibleYawAngles = Collections.synchronizedList(new ArrayList<>(100));
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(25);
-        CountDownLatch countDownLatch = new CountDownLatch(100);
-        for (int yawAngle = -50; yawAngle <= 50; yawAngle++) {
+        FieldOfView fov = new DoubleDihedraFieldOfView(Vector3D.PLUS_K,
+                Vector3D.PLUS_I, FastMath.toRadians(fovConfig.getVerticalHalfAngle()),
+                Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
+                0.0);
+
+        double maxCheck = tle.calculateMaxCheckInterval(horizontalHalfAngle);
+        int maxYawAngle = (int) Math.ceil(fovConfig.getMaxYawAngle());
+        int resultNum = (maxYawAngle << 1) + 1;
+        List<Integer> visibleYawAngles = Collections.synchronizedList(new ArrayList<>(resultNum));
+        CountDownLatch countDownLatch = new CountDownLatch(resultNum);
+        for (int yawAngle = -maxYawAngle; yawAngle <= maxYawAngle; yawAngle++) {
             int finalYawAngle = yawAngle;
-            List<Location> finalTargetLocations = targetLocations;
-            fixedThreadPool.execute(() -> {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
-                    LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
-                    BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
-                    if (closestTle == null) {
-                        throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
-                    }
+                    // 设置卫星姿态与侧摆角
+                    LofOffset attitudeProvider = new LofOffset(initialOrbit.getFrame(),
+                            LOFType.VVLH,
+                            RotationOrder.XYZ,
+                            FastMath.toRadians(finalYawAngle), // 飞行方向偏转，侧摆角
+                            0.0,
+                            0.0);
 
                     // 分析各侧摆角的卫星视场轨迹
-                    List<double[][]> analysis = VisibleAreaAnalysisUtil.analysis(
-                            (double) finalYawAngle, verticalHalfAngle, horizontalHalfAngle,
-                            closestTle, scheduledStartTime, scheduledEndTime,
-                            5);
-                    double[][] visibleArea = AreaUtil.concat(analysis);
-
-                    // 转LocationList
-                    List<Location> visibleAreaLocations = Arrays
-                            .stream(visibleArea)
-                            .map(position -> new Location(position[0], position[1]))
-                            .collect(Collectors.toList());
-                    visibleAreaLocations.remove(visibleAreaLocations.size() - 1);
+                    Geometry footprintGeometry = FovUtil.calculateFovFootprintGeometry(
+                            initialOrbit, attitudeProvider, fov,
+                            scheduledStartTime, scheduledEndTime, maxCheck);
 
                     // 计算是否存在重合
-                    boolean isCoincide = AreaUtil.isCoincide(finalTargetLocations, visibleAreaLocations);
-                    if (isCoincide) {
-                        // System.out.println(condition.getTarget().getGeoJson());
-                        // System.out.println(GeoJson.constructGeoJson(1, visibleArea).getGeoJson());
-                        // System.out.println(String.format("侧摆角%s可见！", yawAngle));
+                    if (footprintGeometry.intersects(target)) {
                         visibleYawAngles.add(finalYawAngle);
                     }
                 } finally {
