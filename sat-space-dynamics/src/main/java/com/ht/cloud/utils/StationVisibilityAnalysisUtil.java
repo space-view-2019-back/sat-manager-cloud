@@ -107,6 +107,7 @@ public class StationVisibilityAnalysisUtil {
                                 visiblePlan.setStartTime(currentTime);
                                 visiblePlan.setMaxElevation(minElevation);
                                 visiblePlan.setTaskType(taskType);
+                                visiblePlan.setTle(bTle);
                                 stationVisibilityResults.add(visiblePlan);
                                 isPassing = true;
                                 // System.out.println("开始时间：" + current);
