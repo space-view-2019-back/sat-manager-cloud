@@ -1,6 +1,7 @@
 package com.ht.cloud.model.bo.geo;
 
 import com.ht.cloud.model.entity.BProvider;
+import com.ht.cloud.model.entity.BTle;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -70,4 +71,9 @@ public class StationVisibilityResult {
      * 圈号
      */
     private String periodNum;
+
+    /**
+     * 使用两行
+     */
+    private BTle tle;
 }
