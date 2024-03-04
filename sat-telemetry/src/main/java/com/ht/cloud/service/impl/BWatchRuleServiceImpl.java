@@ -66,7 +66,7 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
                 .stream().collect(Collectors.toMap(BSatellite::getId, sat -> sat));
         log.info("开始初始化参数规则,目前先做 【遥测参数判读规则】");
         List<BWatchRule> applyWatchRuleList = watchRuleMapper.loadWatchRule(dataIdList);
-        applyWatchRuleList.stream().collect(Collectors.groupingBy(BWatchRule::getSatelliteId)).forEach((satId, watchRuleList) -> {
+        applyWatchRuleList.stream().filter(item -> satelliteMap.containsKey(item.getSatelliteId())).collect(Collectors.groupingBy(BWatchRule::getSatelliteId)).forEach((satId, watchRuleList) -> {
             BSatellite satellite = satelliteMap.get(satId);
             watchRuleList.forEach(watchRule -> {
                 //表达式转换映射，并设置关联
