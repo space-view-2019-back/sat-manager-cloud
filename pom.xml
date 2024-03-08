@@ -90,6 +90,7 @@
         <jsch.version>0.1.55</jsch.version>
         <commons-math3.version>3.6.1</commons-math3.version>
         <jakarta.validation-api.version>3.0.2</jakarta.validation-api.version>
+        <forest.version>1.5.36</forest.version>
     </properties>
 
     <!-- 仅在这里声明必须的依赖 -->
@@ -338,6 +339,12 @@
                 <artifactId>rugged</artifactId>
                 <version>${rugged.version}</version>
             </dependency>
+            <!-- forest -->
+            <dependency>
+                <groupId>com.dtflys.forest</groupId>
+                <artifactId>forest-spring-boot3-starter</artifactId>
+                <version>${forest.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -376,6 +383,10 @@
             <id>aliyunmaven</id>
             <name>aliyun</name>
             <url>https://maven.aliyun.com/repository/public</url>
+        </repository>
+        <repository>
+            <id>osgeo</id>
+            <url>https://repo.osgeo.org/repository/release/</url>
         </repository>
     </repositories>
 </project>

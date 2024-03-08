@@ -10,7 +10,9 @@ import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -24,6 +26,8 @@ import java.util.stream.Collectors;
  * @create: 2022-09-08
  **/
 @Slf4j
+@Component
+@Order()
 public class TLESpider {
     /**
      * 爬取卫星两行数数据
@@ -36,26 +40,30 @@ public class TLESpider {
                 .filter(e -> StrUtil.isNotEmpty(e.getCatalogNumber()))
                 .toList();
 
-        /* 两行数据爬取 */
-        List<BTle> saveTles = Collections.synchronizedList(new ArrayList<>(satellites.size()));
+        /* 两行数据爬取,两种方案同时运行，数据互相弥补 */
+        List<BTle> saveTles = new ArrayList<>(satellites.size() << 1);
+        log.info("TLE爬取开始！正在从[space-track]爬取数据...");
         try {
-            log.info("TLE爬取开始！正在从[space-track]爬取数据...");
             saveTles.addAll(crawlFromSpaceTrack(satellites));
-        } catch (Exception e) {
-            log.error("TLE爬取失败！采用备份方案，从[celestrak]爬取数据...", e);
-            /* 获取数据失败 采用备份方案 */
-            satellites.forEach(satellite -> {
-                BTle tle;
-                try {
-                    tle = crawlFromCelestrak(satellite);
-                    if (ObjectUtil.isNotNull(tle)) {
-                        saveTles.add(tle);
-                    }
-                } catch (Exception e2) {
-                    log.error(String.format("TLE备份方案[celestrak]爬取[%s]失败！", satellite.getCnName()), e2);
-                }
-            });
+        } catch (Exception e1) {
+            log.error("TLE方案[space-track]爬取失败！", e1);
         }
+
+        log.info("TLE爬取开始，正在从[celestrak]爬取数据...");
+        /* 获取数据失败 采用备份方案 */
+        satellites.forEach(satellite -> {
+            BTle tle;
+            try {
+                tle = crawlFromCelestrak(satellite);
+                if (ObjectUtil.isNotNull(tle)) {
+                    saveTles.add(tle);
+                }
+            } catch (Exception e2) {
+                if (!e2.getMessage().contains("403 - Forbidden: Access is denied.")) {
+                    log.error(String.format("TLE方案[celestrak]爬取[%s]失败！", satellite.getCnName()), e2);
+                }
+            }
+        });
 
         if (CollectionUtil.isNotEmpty(saveTles)) {
             SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
@@ -97,7 +105,7 @@ public class TLESpider {
         /* 检索或更新缓存 */
         BTle searchResult = CacheManager.getOrUpdateTleCache(bTle);
         if (searchResult != null) {
-            log.info("[{}]最新TLE数据从[celestrak]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
+            // log.info("[{}]最新TLE数据从[celestrak]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
             return null;
         }
 
@@ -150,12 +158,12 @@ public class TLESpider {
 
                     /* 检索或更新缓存 */
                     BTle searchResult = CacheManager.getOrUpdateTleCache(bTle);
-                    if (searchResult == null) {
-                        log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
+                    if (searchResult != null) {
+                        // log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
                         return null;
                     }
                     log.info("[{}]最新TLE数据从[space-track]爬取成功！TleTime为[{}]", satelliteId, tle.getTleTime());
-                    return searchResult;
+                    return bTle;
                 })
                 .filter(Objects::nonNull)
                 .toList();
