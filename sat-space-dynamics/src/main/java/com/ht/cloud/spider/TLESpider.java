@@ -1,0 +1,174 @@
+package com.ht.cloud.spider;
+
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
+import com.ht.cloud.forest.impl.TLEClient;
+import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.service.IBTleService;
+import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.stream.Collectors;
+
+/**
+ * @program: sat-manager-cloud
+ * @description: TLE爬取
+ * @author: JiachengLai
+ * @create: 2022-09-08
+ **/
+@Slf4j
+public class TLESpider {
+    /**
+     * 爬取卫星两行数数据
+     */
+    @Scheduled(cron = "0 0/5 * * * ?")
+    public void crawl() {
+        List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
+                .values()
+                .stream()
+                .filter(e -> StrUtil.isNotEmpty(e.getCatalogNumber()))
+                .toList();
+
+        /* 两行数据爬取 */
+        List<BTle> saveTles = Collections.synchronizedList(new ArrayList<>(satellites.size()));
+        try {
+            log.info("TLE爬取开始！正在从[space-track]爬取数据...");
+            saveTles.addAll(crawlFromSpaceTrack(satellites));
+        } catch (Exception e) {
+            log.error("TLE爬取失败！采用备份方案，从[celestrak]爬取数据...", e);
+            /* 获取数据失败 采用备份方案 */
+            satellites.forEach(satellite -> {
+                BTle tle;
+                try {
+                    tle = crawlFromCelestrak(satellite);
+                    if (ObjectUtil.isNotNull(tle)) {
+                        saveTles.add(tle);
+                    }
+                } catch (Exception e2) {
+                    log.error(String.format("TLE备份方案[celestrak]爬取[%s]失败！", satellite.getCnName()), e2);
+                }
+            });
+        }
+
+        if (CollectionUtil.isNotEmpty(saveTles)) {
+            SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
+        }
+    }
+
+    /**
+     * 从celestrak爬取tle（只能单星爬取）
+     */
+    public static BTle crawlFromCelestrak(BSatellite satellite) {
+        Long satelliteId = satellite.getId();
+        String dbCatId = satellite.getCatalogNumber();
+        String response = SpringUtil.getBean(TLEClient.class).crawlFromCelestrak(dbCatId);
+        if ("No GP data found".equals(response)) {
+            log.error(String.format("卫星[%s]两行编号[%s]错误", satelliteId, dbCatId));
+            return null;
+        }
+        String[] split = response.split("\r\n");
+
+        /* 构建BTle对象 */
+        String line1 = split[1];
+        String line2 = split[2];
+        TLE tle = new TLE(line1, line2);
+        BTle bTle = new BTle()
+                .setSatelliteId(satelliteId)
+                .setName(satellite.getCnName())
+                .setTleLine1(line1)
+                .setTleLine2(line2)
+                .setInsertTime(LocalDateTime.now())
+                .setTleTime(tle.getTleTime());
+
+        /* 校验TLE是否合规 有时候会出现爬取到错误数据现象 */
+        String tleCatId = getCatIdByTleLine1(line1);
+        if (!tleCatId.equals(dbCatId)) {
+            log.error("从[celestrak]爬取TLE数据catId错误！配置catId：[{}]，实际爬取到catId：[{}]", dbCatId, tleCatId);
+            return null;
+        }
+
+        /* 检索或更新缓存 */
+        BTle searchResult = CacheManager.getOrUpdateTleCache(bTle);
+        if (searchResult != null) {
+            log.info("[{}]最新TLE数据从[celestrak]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
+            return null;
+        }
+
+        log.info("[{}]最新TLE数据从[celestrak]爬取成功！TleTime为[{}]", satellite.getCnName(), bTle.getTleTime());
+        return bTle;
+    }
+
+    /**
+     * 从space-track爬取tle数据（多星批量爬取）
+     */
+    public static List<BTle> crawlFromSpaceTrack(List<BSatellite> satellites) {
+        Map<String, BSatellite> catIdSatellteMap = satellites.stream().collect(Collectors.toMap(BSatellite::getCatalogNumber, e -> e));
+
+        /* 登录以获取Cookie */
+        TLEClient tleClient = SpringUtil.getBean(TLEClient.class);
+        tleClient.loginSpaceTrack(new SpaceTrackLoginDTO());
+
+        /* 爬取TLE */
+        Set<String> catIdList = satellites.stream()
+                .map(BSatellite::getCatalogNumber)
+                .collect(Collectors.toSet());
+        String catIdArrStr = String.join(",", catIdList);
+        String response = tleClient.crawlFromSpaceTrack(catIdArrStr);
+        return JacksonUtil.jsonToList(response, Map.class)
+                .stream()
+                .map(tleMap -> {
+                    // 获取属性
+                    String line1 = tleMap.get("TLE_LINE1").toString();
+                    String line2 = tleMap.get("TLE_LINE2").toString();
+
+                    // 获取当前卫星
+                    String tleCatId = getCatIdByTleLine1(line1);
+                    BSatellite satellite = catIdSatellteMap.get(tleCatId);
+                    Long satelliteId = satellite.getId();
+
+                    TLE tle = new TLE(line1, line2);
+                    BTle bTle = new BTle()
+                            .setSatelliteId(satelliteId)
+                            .setName(satellite.getCnName())
+                            .setTleLine1(line1)
+                            .setTleLine2(line2)
+                            .setInsertTime(LocalDateTime.now())
+                            .setTleTime(tle.getTleTime());
+
+                    String dbCatId = satellite.getCatalogNumber();
+                    if (!tleCatId.equals(dbCatId)) {
+                        log.error("从[space-track]爬取TLE数据catId错误！配置catId：[{}]，实际爬取到catId：[{}]", tleCatId, dbCatId);
+                        return null;
+                    }
+
+                    /* 检索或更新缓存 */
+                    BTle searchResult = CacheManager.getOrUpdateTleCache(bTle);
+                    if (searchResult == null) {
+                        log.info("[{}]最新TLE数据从[space-track]爬取成功，较历史数据无更新，已抛弃！", satellite.getCnName());
+                        return null;
+                    }
+                    log.info("[{}]最新TLE数据从[space-track]爬取成功！TleTime为[{}]", satelliteId, tle.getTleTime());
+                    return searchResult;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /**
+     * 从两行数第一行从获取catId
+     */
+    public static String getCatIdByTleLine1(String tle) {
+        Matcher matcher = RegexUtil.getMatcher("\\s{1}(\\d+)U", tle);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        throw new RuntimeException("获取两行数catId失败！");
+    }
+}

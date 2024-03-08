@@ -129,5 +129,11 @@
             <artifactId>aviator</artifactId>
             <version>${aviator.version}</version>
         </dependency>
+
+        <!-- forest -->
+        <dependency>
+            <groupId>com.dtflys.forest</groupId>
+            <artifactId>forest-spring-boot3-starter</artifactId>
+        </dependency>
     </dependencies>
 </project>

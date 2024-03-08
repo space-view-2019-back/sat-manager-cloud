@@ -49,7 +49,7 @@ public class CesiumController {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
                 .stream()
-                .filter(e -> satelliteIds.contains(e.getId()) && StrUtil.isNotEmpty(e.getCatalogNumber()))
+                .filter(e -> satelliteIds.contains(e.getId()) && StrUtil.isNotEmpty(e.getCatalogNumber()) && e.getStatus())
                 .toList();
 
         // generate values for the next 24 hours

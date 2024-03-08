@@ -7,6 +7,7 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.experimental.Accessors;
 
 import java.io.Serializable;
 import java.time.Duration;
@@ -22,6 +23,7 @@ import java.util.Objects;
  * @since 2020-11-26
  */
 @Data
+@Accessors(chain = true)
 @EqualsAndHashCode(callSuper = false)
 public class BTle implements Serializable {
 
