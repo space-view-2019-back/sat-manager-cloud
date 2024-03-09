@@ -42,7 +42,7 @@ public class CacheManager implements CommandLineRunner {
     /**
      * 用于缓存每个卫星ID对应的TLE数据，其中TLE数据按照时间（tleTime）排序。
      * key: 卫星ID（satelliteId）
-     * value: 一个TreeMap，其键为tleTime（TLE的时间戳），值为对应的TLE数据（BTle对象）
+     * value: 一个TreeMap，其键为tleTime（TLE的时间UTC+8），值为对应的TLE数据（BTle对象）
      */
     public static Map<Long, TreeMap<LocalDateTime, BTle>> satelliteIdToTleCache;
 
@@ -151,4 +151,34 @@ public class CacheManager implements CommandLineRunner {
         return diffFloor <= diffCeiling ? tleMap.get(floorKey) : tleMap.get(ceilingKey);
     }
 
+    /**
+     * 更新或检索卫星的TLE数据。
+     * 如果存在具有相同卫星ID和TLE时间戳的数据，则返回该数据；
+     * 否则，将新的TLE数据添加到缓存中并返回null。
+     *
+     * @param bTle 要更新或检索的BTle对象
+     * @return 如果找到相同的TLE对象，则返回该对象；如果未找到，更新缓存并返回null。
+     */
+    public static BTle getOrUpdateTleCache(BTle bTle) {
+        // 检查缓存中是否已有该卫星ID的记录
+        TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleCache.get(bTle.getSatelliteId());
+        if (tleMap == null) {
+            // 如果没有，创建新的TreeMap并添加到缓存中
+            tleMap = new TreeMap<>();
+            satelliteIdToTleCache.put(bTle.getSatelliteId(), tleMap);
+        } else {
+            // 如果已有记录，检查是否存在具有相同时间戳的TLE数据
+            BTle existingBtle = tleMap.get(bTle.getTleTime());
+            if (existingBtle != null) {
+                // 如果存在，返回这个已有的TLE数据
+                return existingBtle;
+            }
+        }
+
+        // 如果没有找到相同时间戳的数据，将新的BTle对象添加到TreeMap中
+        tleMap.put(bTle.getTleTime(), bTle);
+
+        // 由于未找到相同的TLE数据，返回null
+        return null;
+    }
 }

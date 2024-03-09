@@ -61,13 +61,6 @@
         </dependency>
     </dependencies>
 
-    <repositories>
-        <repository>
-            <id>osgeo</id>
-            <url>https://repo.osgeo.org/repository/release/</url>
-        </repository>
-    </repositories>
-
     <build>
         <plugins>
             <plugin>
