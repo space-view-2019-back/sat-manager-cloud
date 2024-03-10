@@ -1,6 +1,7 @@
 package com.ht.cloud.spider;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TLEClient;
@@ -76,12 +77,22 @@ public class TLESpider {
     public static BTle crawlFromCelestrak(BSatellite satellite) {
         Long satelliteId = satellite.getId();
         String dbCatId = satellite.getCatalogNumber();
-        String response = SpringUtil.getBean(TLEClient.class).crawlFromCelestrak(dbCatId);
-        if ("No GP data found".equals(response)) {
+        String crawlInfo;
+        try {
+            crawlInfo = SpringUtil.getBean(TLEClient.class).crawlFromCelestrak(dbCatId);
+        } catch (ForestRuntimeException ex) {
+            // 忽略连接超时报错
+            if (ex.getMessage().contains("Connect timed out")) {
+                return null;
+            }
+            throw ex;
+        }
+
+        if ("No GP data found".equals(crawlInfo)) {
             log.error(String.format("卫星[%s]两行编号[%s]错误", satelliteId, dbCatId));
             return null;
         }
-        String[] split = response.split("\r\n");
+        String[] split = crawlInfo.split("\r\n");
 
         /* 构建BTle对象 */
         String line1 = split[1];
