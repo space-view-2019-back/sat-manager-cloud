@@ -144,9 +144,11 @@ public class AreaVisibilityAnalysisUtil {
         double samplingStep = maxCheck * orbitalVelocityMps / 2.0;
 
         /* 初始化Detector */
+        // 收敛阈值是指算法在确定覆盖重叠事件的起始和结束时间时，接受的最小时间差异。目前程序接受与真实可见时间正负0.1秒的差值
+        final double THRESHOLD = 0.1;
         final FootprintOverlapDetector detector = new FootprintOverlapDetector(fov, OrekitUtil.getSimpleEopEarthModel(), targetPolygonsSet, samplingStep)
                 .withMaxCheck(maxCheck)
-                .withThreshold(AbstractDetector.DEFAULT_THRESHOLD)
+                .withThreshold(THRESHOLD)
                 .withMaxIter(AbstractDetector.DEFAULT_MAX_ITER)
                 .withHandler(new ContinueOnEvent());
 
