@@ -192,11 +192,12 @@ public class NormalInstruction extends BaseInstruction {
         if (ObjectUtil.isNotNull(endTime)) {
             endTime = endTime.minusHours(8);
         }
-
+        Long categoryId = null;
         /* 获取数据块内容List */
         Map<Long, List<DataBlockContent>> typeIdContentMap = new HashMap<>();
         for (RDataBlockInstructionCategoryType categoryType : categoryTypes) {/* 获取任务时间 */
             Integer offsetTime = categoryType.getOffsetTime();
+            categoryId = categoryType.getCategoryId();
             long insBaseTime;
             switch (categoryType.getOffsetTimeType()) {
                 case 1: // 时间偏移量基于任务开始时间
@@ -208,7 +209,6 @@ public class NormalInstruction extends BaseInstruction {
                 default:
                     throw new RuntimeException("数据块生成异常，不存在的offsetTimeType！");
             }
-
             /* 组程控数据块中的具体内容 */
             BDataBlockType dataBlockType = ServiceUtil.util.dataBlockTypeService.lambdaQuery().eq(BDataBlockType::getId, categoryType.getTypeId()).one();
             List<BDataBlockTypeDetail> blockTypeDetailList = ServiceUtil.util.dataBlockTypeDetailService.lambdaQuery()
@@ -254,16 +254,25 @@ public class NormalInstruction extends BaseInstruction {
                     default:
                         throw new RuntimeException("数据块生成异常，不存在的Type！");
                 }
-
                 dataBlockContentList.add(new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content));
             });
             typeIdContentMap.put(categoryType.getTypeId(), dataBlockContentList);
         }
-        return this.generateDataBlock(typeIdContentMap);
+        Long satelliteId = ServiceUtil.util.blockCategoryService.getById(categoryId).getSatelliteId();
+        Map<Long, Integer> customCfgMap = JacksonUtil.jsonToMap(ServiceUtil.util.enumerateService.getOneByLabel("INS_TEMPLATE_CUSTOM_BLOCK_CFG").getValue(), Long.class, Integer.class);
+        Integer offsetByte = customCfgMap.get(satelliteId);
+        if (ObjectUtil.isNull(offsetByte)) {
+           return generateDefaultDataBlock(typeIdContentMap);
+        }
+        return this.generateSysDataBlock(offsetByte, typeIdContentMap);
     }
 
     @Override
     public String generateDataBlock(Map<Long, List<DataBlockContent>> typeIdContentMap) {
+        return generateDefaultDataBlock(typeIdContentMap);
+    }
+
+    public String generateDefaultDataBlock(Map<Long, List<DataBlockContent>> typeIdContentMap) {
         int blockNum = typeIdContentMap.size();
         StringBuilder stringBuilder = new StringBuilder();
         String sign = "B0"; // 程控指令块标识
@@ -293,6 +302,45 @@ public class NormalInstruction extends BaseInstruction {
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
         return header + insBlock + errorControlCode;
     }
+
+    public String generateSysDataBlock(Integer offsetByte, Map<Long, List<DataBlockContent>> typeIdContentMap) {
+        StringBuilder stringBuilder = new StringBuilder();
+
+        //因为是发到控制，所有固定128
+        int byteSize = 128;
+        typeIdContentMap.forEach((typeId, dataBlockContentList) -> {
+            DataBlockContent current = dataBlockContentList.get(0);
+            StringBuilder calcBlockContent = new StringBuilder(HexUtil.toFixedLengthHexString(byteSize + offsetByte, 2));
+            for (DataBlockContent dataBlockContent : dataBlockContentList) {
+                calcBlockContent.append(dataBlockContent.getContent());
+            }
+            /**
+             * 拼接格式：
+             * 虚拟信道识别字(1-Byte)
+             * 程控数据块字节数 (1-Byte)= 上注指令长度+数据块程控数据的长度
+             * 执行时间(4-Byte)
+             * 上注指令长度+数据块程控数据的长度(计算)
+             */
+            StringBuilder blockContent = new StringBuilder(current.getChannelCode());
+            blockContent.append(HexUtil.toFixedLengthHexString((calcBlockContent.length() / 2), 2));
+            blockContent.append(HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
+            blockContent.append(calcBlockContent);
+            int blockByteSize = blockContent.length() >> 2;
+            if (blockByteSize > 128) {
+                throw new RuntimeException("数据块生成异常，数据块中条内容总长度支持：" + byteSize + "字节！");
+            }
+            stringBuilder.append(blockContent);
+        });
+        int blockNum = typeIdContentMap.size();
+        String insNum = HexUtil.toFixedLengthHexString(blockNum, 2); // 指令条数
+        String sign = "87"; // 程控指令块标识
+        /* 数据块程控指令标识 + 本次上注有效字节数(1-Byte) +指令条数(1-Byte) + 数据域 程控指令块补AA,长须需为249 */
+        String insBlock = StrUtil.padAfter(sign + HexUtil.toFixedLengthHexString((stringBuilder.length() / 2), 2) + insNum + stringBuilder, 249 << 1, "A");
+        String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
+        String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
+        return header + insBlock + errorControlCode;
+    }
+
 
     /**
      * 生成注入数据遥控帧

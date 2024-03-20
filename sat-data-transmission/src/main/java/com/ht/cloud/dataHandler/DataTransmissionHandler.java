@@ -1,23 +1,15 @@
 package com.ht.cloud.dataHandler;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.dataHandler.datatransmission.DataTransmissionFrame;
 import com.ht.cloud.dataHandler.datatransmission.FrameQualityLogFactory;
 import com.ht.cloud.dataHandler.datatransmission.RetransmitCenter;
-import com.ht.cloud.dataHandler.process.DFHY01Process;
 import com.ht.cloud.exception.FrameException;
 import com.ht.cloud.model.bo.datatransmission.ChannelRetransmitStrategy;
 import com.ht.cloud.model.bo.datatransmission.QualityCounter;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
-import com.ht.cloud.model.entity.BPackage;
-import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.model.enums.TelemetryTypeEnum;
-import com.ht.cloud.service.IBPackageDataService;
-import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
@@ -27,8 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import java.io.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -313,54 +303,9 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
                 });
             }
             break;
-            case "1719910407820042261":
-                extractRS485Frames();
-                break;
-            default:
         }
     }
 
-    public void extractRS485Frames() {
-        log.info("RS485总线数据提取");
-        byte[] bytes = FileUtil.readBytes(new File(outputPath + "RS485总线数据.dat"));
-        if (bytes.length > 1) {
-            String rawData = ByteUtil.toHex(bytes);
-            StringBuilder builder = new StringBuilder();
-            final String frameRegex = "(1ACFFC7D)(4301)(.{6})(FF)(.{4})(FFFF)(.{1760})(.{4})";
-            RegexUtil.getAll(frameRegex, rawData).forEach(frame -> {
-                Matcher matcher = RegexUtil.getMatcher(frameRegex, frame);
-                if (!matcher.find()) {
-                    return;
-                }
-                builder.append(matcher.group(7));
-            });
-            String hex = builder.toString();
-//            com.ht.cloud.utils.FileUtil.writeBytes(HexUtil.hexToBytes(hex),"E:\\test_data\\frame\\地面站\\sam-458-excel\\485_"+ RandomUtil.randomString(3) +".dat");
-            List<BPackageData> packageDataList = new ArrayList<>();
-            packageDataList.addAll(DFHY01Process.extractGnssMeasurementPackages(hex));
-            packageDataList.addAll(DFHY01Process.extractGyroMeasurementFrames(hex));
-            packageDataList.addAll(DFHY01Process.extractStarSensorRawMeasurementFrames(hex));
-            packageDataList.addAll(DFHY01Process.extractStarAttitudeDataFrames(hex));
-            if (CollectionUtil.isNotEmpty(packageDataList)) {
-                Timestamp timestamp = new Timestamp(System.currentTimeMillis());
-                Map<String, Long> pkgFlagMap = SpringUtil.getBean(IBPackageService.class).lambdaQuery().select(BPackage::getPkgFlag, BPackage::getId).eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgFlag, BPackage::getId));
-                packageDataList.forEach(item -> {
-                    item.setTypeEnum(TelemetryTypeEnum.DATA_TRANSMISSION);
-                    item.setInsertTime(timestamp);
-                    item.setPackageId(pkgFlagMap.get(item.getPackageCode()));
-                    if (ObjectUtil.isNull(item.getPackageId())) {
-                        // 这里避免漏了配置，直接丢出去
-                        throw new RuntimeException("未配置包： " + item.getPackageCode());
-                    }
-                });
-                log.info("数据推数至PG {}", packageDataList.size());
-                TimeInterval timeInterval = DateUtil.timer();
-                /* 将BPackageData置入数据同步队列 */
-                SpringUtil.getBean(IBPackageDataService.class).batchInsert(packageDataList);
-                log.info("数据保存完成,耗时 {} s", timeInterval.intervalSecond());
-            }
-        }
-    }
 
     /**
      * 提取HN02星辅助数据
@@ -420,32 +365,6 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
         return telemetryFrameList;
     }
 
-    /**
-     * 生成Can中的遥测帧dat
-     */
-    private File generateCanTelemetryFrameFile(BSatellite satellite, List<String> frames) {
-        Long taskId = this.dataTransmissionTask.getId();
-        LocalDateTime actualStartTime = this.dataTransmissionTask.getActualStartTime();
-
-        String prefix = String.format("canTelemetryFrame_%s_%s", taskId, DateUtil.format(actualStartTime, "yyyyMMddHHmmss"));
-        String pathPrefix = String.format("%s/CAN数据/telemetry_frame/%s", satellite.getEnName().toUpperCase(), prefix);
-        int dataSize = HWOBSUtil.listByPrefix("data-transmission-output-data", pathPrefix, 100).size();
-        String fileIndex = StrUtil.padPre(String.valueOf((dataSize + 1)), 2, '0');
-        File datFile = new File(System.getProperty("java.io.tmpdir") + File.separator + String.format("%s_%s.dat", prefix, fileIndex));
-
-        try {
-            datFile.createNewFile();
-            BufferedOutputStream outputStream = new BufferedOutputStream(new FileOutputStream(datFile, true));
-            for (String frame : frames) {
-                outputStream.write(HexUtil.hexToBytes(frame));
-            }
-            outputStream.flush();
-            outputStream.close();
-        } catch (Exception e) {
-            log.error(String.format("数传文件%s写入CAN中遥测数据文件失败！", this.datFilePath), e);
-        }
-        return datFile;
-    }
 
     /**
      * 虚拟信道数据分组

@@ -63,15 +63,6 @@
                     <groupId>com.huaweicloud</groupId>
                     <artifactId>esdk-obs-java</artifactId>
                 </exclusion>
-                <!-- jmh基准测试 -->
-                <exclusion>
-                    <groupId>org.openjdk.jmh</groupId>
-                    <artifactId>jmh-core</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.openjdk.jmh</groupId>
-                    <artifactId>jmh-generator-annprocess</artifactId>
-                </exclusion>
                 <!-- commons-math3 -->
                 <exclusion>
                     <groupId>org.apache.commons</groupId>

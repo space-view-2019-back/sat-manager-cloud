@@ -2,6 +2,7 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.dto.PageDTO;
 import com.ht.cloud.model.dto.TaskDataHandleTypeDTO;
@@ -81,7 +82,7 @@ public class CommonUtil {
                 if (null != option && channel.equals(option.getChannel())) {
                     return checkEnum.getType();
                 }
-            } else {
+            } else if (ObjectUtil.isNotNull(option)) {
                 for (TaskDataHandleTypeDTO subOption : option.getOptions().get(0).getOptions()) {
                     if (channel.equals(subOption.getValue())) {
                         return option.getHandleType();

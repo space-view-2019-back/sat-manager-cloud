@@ -10,7 +10,6 @@
     <packaging>pom</packaging>
     <modules>
         <module>common-core</module>
-        <module>common-orekit</module>
         <module>common-documents</module>
         <module>common-rocketmq</module>
     </modules>

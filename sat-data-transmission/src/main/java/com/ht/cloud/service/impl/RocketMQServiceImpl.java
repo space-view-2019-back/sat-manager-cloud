@@ -9,7 +9,10 @@ import org.apache.rocketmq.client.producer.SendResult;
 import org.apache.rocketmq.client.producer.SendStatus;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * @author WangHuan
@@ -58,10 +61,25 @@ public class RocketMQServiceImpl implements RocketMQService {
                     log.error(destination + "发送失败..." + sendResult.getMsgId());
                 }
             }
+
             @Override
             public void onException(Throwable e) {
                 log.error(e.getMessage(), e);
             }
         });
+    }
+
+    @Override
+    public void syncBatchSendOrderly(String destination, List<Message<String>> messages) {
+        try {
+            rocketMQTemplate.syncSendOrderly(destination, messages, orderlyIdGenerator.nextId(this).toString());
+        } catch (Exception e) {
+            String caused = e.getCause().getMessage();
+            if (caused.contains("timeout")) {
+                this.syncBatchSendOrderly(destination, messages);
+                return;
+            }
+            e.printStackTrace();
+        }
     }
 }

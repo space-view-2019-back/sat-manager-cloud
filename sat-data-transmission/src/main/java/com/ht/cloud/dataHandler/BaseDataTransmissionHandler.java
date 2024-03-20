@@ -77,7 +77,7 @@ public class BaseDataTransmissionHandler {
      * 数传文件提取数传帧（去除杂乱数据）
      */
     public void fastExtract(Long satelliteId, String inputPath, String outputPath) throws Exception {
-        log.info("文件{}准备进行数传文件预处理...", inputPath);
+        log.info("文件{}准备进行数传文件预处理...{}", inputPath, outputPath);
         TimeInterval timer = DateUtil.timer();
 
         Map<String, DataTransmissionFrameField> frameFieldMap = parseConfig.getTypeFieldsMap().get(DataTransmissionFieldTypeEnum.FIXED_VALUE).stream().collect(Collectors.toMap(item -> item.getName(), e -> e));

@@ -933,7 +933,13 @@ public class InstructionController {
                 .in(CollectionUtil.isNotEmpty(query.getGroupIdList()), BInstruction::getGroupId, query.getGroupIdList())
                 .eq(ObjectUtil.isNotNull(query.getStatus()), BInstruction::getStatus, query.getStatus())
                 .eq(ObjectUtil.isNotNull(query.getType()), BInstruction::getType, query.getType())
+                .and(StrUtil.isNotBlank(query.getInsData()), i -> i.like(BInstruction::getFileCode, query.getInsData())
+                        .or(i2 -> i2.like(BInstruction::getCode, query.getInsData()))
+                        .or(i3 -> i3.like(BInstruction::getName, query.getInsData()))
+                        .or(i4 -> i4.like(BInstruction::getContent, query.getInsData())
+                        ))
                 .orderByAsc(BInstruction::getCode).list();
+
         if (CollectionUtil.isNotEmpty(instructionGroupList) && query.isShowDetail()) {
             Map<Long, String> groupMap = instructionGroupService.lambdaQuery().in(BInstructionGroup::getId, instructionGroupList.stream().map(item -> item.getGroupId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BInstructionGroup::getId, BInstructionGroup::showCode));
             Map<Long, String> satelliteNameMap = satelliteService.lambdaQuery().in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream()
@@ -968,7 +974,6 @@ public class InstructionController {
         List<BInstruction> instructionGroupList = pageData.getRecords();
         if (CollectionUtil.isNotEmpty(instructionGroupList)) {
             Map<Long, String> groupNameMap = instructionGroupService.getGroupMap(instructionGroupList.stream().map(item -> item.getId()).collect(Collectors.toSet()));
-            ;
             Map<Long, String> satNameMap = satelliteService.lambdaQuery().select(BSatellite::getId, BSatellite::getCnName).in(BSatellite::getId, instructionGroupList.stream().map(item -> item.getSatelliteId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
             instructionGroupList.forEach(item -> {
                 item.initApplyInfo();
