@@ -58,7 +58,8 @@ public class HealthCheckConsumer {
 
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
         long durationSec = DateUtil.durationSeconds(message.getSatelliteTime(), message.getFrameInsertTime());
-        if (durationSec >= 180) {
+        //使用一周的时间判定
+        if (durationSec >= 604800) {
             // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
             return durationSec;
         }

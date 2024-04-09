@@ -100,13 +100,15 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     }
 
     private CommonResponse<?> handleTelemetryFile(BTaskData taskData, TaskDataHandleDTO handleInfo) {
+        LocalDateTime frameInsertTime = taskDataMapper.getFrameInsertTime(taskData.getTaskType().getType(), taskData.getTaskId());
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(taskData.getTaskId())
-                .frameInsertTime(DateUtil.toTimestamp((CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME)), "yyyy-MM-dd HH:mm:ss"))
+                .frameInsertTime(DateUtil.toTimestamp(frameInsertTime))
                 .skipDelayedPackage(false)
                 .parseParam(true)
                 .parseCustomizedParam(true)
+                .canFlag(TaskDataTypeEnum.CAN_TELEMETRY_FRAME_FILE.equals(taskData.getType()))
                 .sendToHealthCheckQueue(true)
                 .healthCheck(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_HEALTH_CHECK)))
                 .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
