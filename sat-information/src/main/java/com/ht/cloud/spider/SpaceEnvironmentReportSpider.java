@@ -23,7 +23,7 @@ import java.util.Map;
  * @create: 2023-10-12
  **/
 @Slf4j
-public class SpaceEnvironmentReportCrawler {
+public class SpaceEnvironmentReportSpider {
     /**
      * 文章Map
      */
@@ -104,7 +104,7 @@ public class SpaceEnvironmentReportCrawler {
     }
 
     public static Map<String, String> crawler() throws Exception {
-        Document doc = Jsoup.connect("https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzA4MTQwMTUxOA==&action=getalbum&album_id=2757262903459921923&scene=173&from_msgid=2650111251&from_itemidx=1&count=3&nolastread=1#wechat_redirect/").get();
+        Document doc = Jsoup.connect("https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzA4MTQwMTUxOA==&action=getalbum&album_id=3269008556352290821&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FU1EFdv780JtIHh6Qv-FSYg&nolastread=1#wechat_redirect").get();
         Elements reportElements = doc.select(".album__list-item");
         Map<String, String> reportMap = new LinkedHashMap<>();
         for (Element element : reportElements) {
