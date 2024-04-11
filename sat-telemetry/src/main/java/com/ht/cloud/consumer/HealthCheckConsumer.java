@@ -211,6 +211,7 @@ public class HealthCheckConsumer {
 
         /* 开始进行健康判读 */
         BSatellite satellite = CacheManager.getSatellite(packageData.getBPackage().getSatelliteId());
+        TimerUtil.begin("参数判读");
         paramDataList.forEach(paramData -> {
             try {
                 /* 不需要判读直接推WebSocket */
@@ -257,7 +258,7 @@ public class HealthCheckConsumer {
                         CacheManager.getBParam(paramData.getParamId()).getParaCode()), e);
             }
         });
-
+        TimerUtil.finish("参数判读");
         // 参数数据推送至MQ转发至前端
         pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
         if (CollectionUtil.isNotEmpty(userMessageList)) {
