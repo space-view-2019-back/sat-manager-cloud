@@ -7,7 +7,6 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
-import com.ht.cloud.cache.key.ParamProcessCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -163,7 +162,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * value-CaffeineCache<rawValue,ParamProcessCache>
      * 单星内存占用约50MB
      */
-    private static final Cache<ParamProcessCacheKey, ParamProcessCache> ParamProcessCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofDays(1)).build();
+    private static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
 
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
@@ -395,7 +394,18 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * 缓存参数解析映射
      */
     public static void putParamProcessCache(Long paramId, byte[] unmaskedRawValue, String rawValue, Double paramValue, String paramValueDetail) {
-        ParamProcessCacheMap.put(new ParamProcessCacheKey(paramId, unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
+        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
+        /* 先判断对应参数是否存在缓存 */
+        if (rawValueParamProcessCacheMap == null) {
+            rawValueParamProcessCacheMap = Caffeine
+                    .newBuilder()
+                    .maximumSize(999)
+                    .build();
+            paramIdProcessCacheMap.put(paramId, rawValueParamProcessCacheMap);
+        }
+
+        /* 将源码值与工程值映射关系置入缓存 */
+        rawValueParamProcessCacheMap.put(new BytesWrapper(unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
     }
 
     /**
@@ -405,7 +415,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * @param rawValue 源码值
      */
     public static ParamProcessCache getParamProcessCache(Long paramId, byte[] rawValue) {
-        return ParamProcessCacheMap.getIfPresent(new ParamProcessCacheKey(paramId, rawValue));
+        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
+        if (rawValueParamProcessCacheMap == null) {
+            return null;
+        }
+        return rawValueParamProcessCacheMap.getIfPresent(new BytesWrapper(rawValue));
     }
 
     /**
