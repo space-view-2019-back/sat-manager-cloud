@@ -1,14 +1,13 @@
 package com.ht.cloud.spider;
 
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.entity.BDingTalkRobot;
+import com.ht.cloud.utils.HttpUtil;
 import com.ht.cloud.utils.MarkdownUtil;
 import com.ht.cloud.utils.RobotHelperUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.jsoup.Jsoup;
-import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 
 import java.net.SocketTimeoutException;
 import java.util.ArrayList;
@@ -37,10 +36,6 @@ public class SpaceEnvironmentReportSpider {
             log.error("爬取空间环境周报异常！");
             e.printStackTrace();
         }
-    }
-
-    public static void main(String[] args) throws Exception {
-        checkUpdate();
     }
 
     public static void checkUpdate() {
@@ -104,14 +99,19 @@ public class SpaceEnvironmentReportSpider {
     }
 
     public static Map<String, String> crawler() throws Exception {
-        Document doc = Jsoup.connect("https://mp.weixin.qq.com/mp/appmsgalbum?__biz=MzA4MTQwMTUxOA==&action=getalbum&album_id=3269008556352290821&subscene=159&subscene=&scenenote=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2FU1EFdv780JtIHh6Qv-FSYg&nolastread=1#wechat_redirect").get();
-        Elements reportElements = doc.select(".album__list-item");
+        String retJson = HttpUtil.get("https://mp.weixin.qq.com/mp/appmsgalbum?action=getalbum&__biz=MzA4MTQwMTUxOA==&album_id=3269008556352290821&count=100&begin_msgid=2650113065&begin_itemidx=1&uin=&key=&pass_ticket=&wxtoken=&devicetype=&clientversion=&__biz=MzA4MTQwMTUxOA%3D%3D&appmsg_token=&x5=0&f=json");
+        JSONArray articleListJson = JSONObject.parseObject(retJson).getJSONObject("getalbum_resp").getJSONArray("article_list");
         Map<String, String> reportMap = new LinkedHashMap<>();
-        for (Element element : reportElements) {
-            String title = element.attr("data-title");
-            String link = element.attr("data-link");
+        for (int idx = 0; idx < articleListJson.size(); idx++) {
+            JSONObject articleJson = articleListJson.getJSONObject(idx);
+            String title = articleJson.getString("title");
+            String link = articleJson.getString("url");
             reportMap.put(title, link);
         }
         return reportMap;
+    }
+
+    public static void main(String[] args) throws Exception {
+        log.info("crawler {} ", crawler());
     }
 }
