@@ -162,7 +162,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * value-CaffeineCache<rawValue,ParamProcessCache>
      * 单星内存占用约50MB
      */
-    private static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
+    public static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
 
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
@@ -399,7 +399,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         if (rawValueParamProcessCacheMap == null) {
             rawValueParamProcessCacheMap = Caffeine
                     .newBuilder()
-                    .maximumSize(999)
+                    .maximumSize(9999)
                     .build();
             paramIdProcessCacheMap.put(paramId, rawValueParamProcessCacheMap);
         }
