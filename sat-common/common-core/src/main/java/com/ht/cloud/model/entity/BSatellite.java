@@ -180,7 +180,7 @@ public class BSatellite implements Serializable {
     private String codeRateConfig;
 
     /**
-     * 基准时间
+     * 基准时间（UTC）
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime baseTime;

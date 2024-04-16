@@ -16,6 +16,7 @@ import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.enums.DelayFlagEnum;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
@@ -313,5 +314,18 @@ public class TelemetryFrameController {
         Timestamp satelliteTime = CacheManager.getSatelliteTime(satelliteId, taskId, DelayFlagEnum.getEnum(delay));
         String formattedTime = DateUtil.format(satelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
         return CommonResponse.success(formattedTime);
+    }
+
+    /**
+     * 根据遥测帧表获取里指定星时最近的数据星时
+     */
+    @RequestMapping("/queryLatestSatelliteTime")
+    @SaCheckPermission(value = "内部使用")
+    public CommonResponse<LocalDateTime> queryLatestSatelliteTime(Long satelliteId, TelemetryTypeEnum[] typeEnums, LocalDateTime t0) {
+        BFrameData bFrameData = tdFrameDataService.queryLatestSatelliteTime(satelliteId, typeEnums, t0);
+        if (bFrameData == null) {
+            return CommonResponse.error("不存在指定时间段数据");
+        }
+        return CommonResponse.success(DateUtil.toLocalDateTime(bFrameData.getSatelliteTime()));
     }
 }
