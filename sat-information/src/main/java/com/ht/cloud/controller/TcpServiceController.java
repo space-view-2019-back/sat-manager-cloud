@@ -6,6 +6,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.factory.netty.NettyClientFactory;
+import com.ht.cloud.factory.netty.NettyHandlerFactory;
 import com.ht.cloud.factory.netty.NettyServerFactory;
 import com.ht.cloud.factory.netty.WebSocketFactory;
 import com.ht.cloud.model.bo.CommonResponse;
@@ -13,15 +14,21 @@ import com.ht.cloud.model.bo.InstructionDataMessage;
 import com.ht.cloud.model.bo.TelemetryReceiveBO;
 import com.ht.cloud.model.entity.BProviderTcp;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.enums.InformationTypeEnum;
 import com.ht.cloud.model.enums.NettyOperEnum;
 import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
+import com.ht.cloud.model.vo.NettyMessage;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.Sm4Util;
 import com.ht.cloud.utils.StrUtil;
+import com.ht.cloud.vo.TmFrameVo;
 import com.ht.cloud.websocket.WebSocketServer;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -358,6 +365,24 @@ public class TcpServiceController {
         log.info("generateTelemetryDemoData ==>> {}", clientInfo.getProviderFactory().generateTelemetryDemoData(data, satellite));
         log.info("generateAckData ==>> {}", clientInfo.getProviderFactory().generateAckData(satellite));
         log.info("generateHeartBeatData ==>> {}", clientInfo.getProviderFactory().generateHeartBeatData(satellite));
+        return CommonResponse.success();
+    }
+
+
+    @PostMapping(value = "/receiveFrame")
+    public CommonResponse<Boolean> receiveFrame(@RequestParam("data") String aesData) {
+        String data = Sm4Util.decrypt(aesData);
+        if (StrUtil.isEmpty(data)) {
+            return CommonResponse.error("数据错误");
+        }
+        TmFrameVo frameVo = JacksonUtil.parseObject(data, TmFrameVo.class);
+        BSatellite satellite = satelliteService.getById(frameVo.getSatelliteId());
+        if (ObjectUtils.isEmpty(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        log.info("收到供应商【{}】 遥测#{}", frameVo.getProviderId(), frameVo.getFrame());
+        NettyHandlerFactory.getClient(frameVo.getProviderId(), satellite.getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY)
+                .channelRead0(null, new NettyMessage(InformationTypeEnum.TELEMETRY, "", frameVo.getFrame(), satellite));
         return CommonResponse.success();
     }
 

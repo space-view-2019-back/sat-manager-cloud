@@ -1,5 +1,7 @@
 package com.ht.cloud.model.vo;
 
+import com.ht.cloud.model.enums.InstructionTypeEnum;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -10,18 +12,22 @@ public class InsertInsCustomBlockVo {
     /**
      * 数据块内容
      */
-    String content;
+    @NotBlank
+    private String content;
 
     /**
      * 数据块描述
      */
-    String description;
+    private String description;
 
     /**
      * 插入类型
-     * 3, "程控指令块",
-     * 4, "程控数据块";
+     * 1-直接指令 2-间接指令 3-程控指令块 4-程控数据块
      */
-    Integer insType;
+    private Integer insType;
+
+    public void fromTm() {
+        insType = InstructionTypeEnum.INDIRECT_INSTRUCTION.getType();
+    }
 
 }
