@@ -153,10 +153,10 @@ public class InstructionValidateServiceImpl implements InstructionValidateServic
         Boolean result = ParamValidateUtil.validateBoolean(ruleDesc);
         /*与预期结果一致*/
         if (instructionRule.getExpectResult().equals(result)) {
-            return "success";
+            return null;
         }
         log.info("表达式计算错误，原表达式：{},转换后：{}", instructionRule.getRuleDesc(), ruleDesc);
-        return null;
+        return "error";
     }
 
     /**

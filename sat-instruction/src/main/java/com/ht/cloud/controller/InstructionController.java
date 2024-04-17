@@ -22,6 +22,7 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.InsertInsCustomBlockVo;
 import com.ht.cloud.model.vo.InsertInstructionVo;
+import com.ht.cloud.model.vo.TmInsertInsVo;
 import com.ht.cloud.sender.InstructionSendCenter;
 import com.ht.cloud.sender.InstructionSendThread;
 import com.ht.cloud.service.*;
@@ -1289,6 +1290,60 @@ public class InstructionController {
         return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
     }
 
+    @RequestMapping(value = "/insertInsByTM")
+    public CommonResponse<Object> insertInsByTM(@RequestParam("data") String aesData) {
+        String data = Sm4Util.decrypt(aesData);
+        if (StrUtil.isEmpty(data)) {
+            return CommonResponse.error("数据错误");
+        }
+        TmInsertInsVo tmInsertInsVo = JacksonUtil.parseObject(data, TmInsertInsVo.class);
+        tmInsertInsVo.getBlockVo().fromTm();
+
+        List<InsertInstructionVo> insLists = Arrays.asList(new InsertInstructionVo(tmInsertInsVo.getBlockVo()));
+        String insList = JacksonUtil.toJsonString(insLists);
+        Integer insertType = InsInsertTypeEnum.LAST_NODE.getInsertType();
+        Long satelliteId = tmInsertInsVo.getSatelliteId();
+        SUser user = ServiceUtil.util.getSystemUser();
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        log.info("TM#{} 数传插入指令 {}#{}", tmInsertInsVo.getProviderId(), satellite.getCnName(), tmInsertInsVo.getBlockVo().getContent());
+        if (ObjectUtil.isNotNull(satellite)) {
+            return CommonResponse.error("卫星ID错误");
+        }
+        String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
+        Object objData = redisService.get(telemetryKey);
+        if (ObjectUtils.isNotEmpty(objData)) {
+            Long telemetryId = Long.parseLong(objData.toString());
+            // 这里先写指令日志
+            SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
+                    String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
+                    null, satelliteId);
+            rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
+            /* 先暂停*/
+            CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
+            if (!susRet.isStatus()) {
+                log.error("{} 暂停队列失败 原因：{}", telemetryId, susRet.getMsg());
+                return susRet;
+            }
+            /* 再插入指令，这里使用默认站点 */
+            CommonResponse<Object> insertRet = insertIns(telemetryId, insertType, insList, null, user);
+            if (!insertRet.isStatus()) {
+                log.error("{} 插入指令失败 原因：{}", telemetryId, insertRet.getMsg());
+                return insertRet;
+            }
+            /* 继续发送 */
+            CommonResponse<Object> resRet = resumeInsSending(telemetryId, user);
+            if (!resRet.isStatus()) {
+                log.error("{} 继续队列失败 原因：{}", telemetryId, resRet.getMsg());
+                return resRet;
+            }
+            return CommonResponse.success();
+        }
+        return CommonResponse.error("未匹配到过境圈次，数传没有随路遥测");
+    }
+
     /**
      * 将"遥控注入数据中的数据域"包装为“遥控注入数据”
      *
@@ -1303,5 +1358,12 @@ public class InstructionController {
         String instructionBlock = instructionFactory.getBaseInstruction().generateInstructionBlock(channel, data);
         return CommonResponse.success(instructionBlock);
     }
+
+    @RequestMapping(value = "/test")
+    @SaCheckPermission(value = "内部使用")
+    public CommonResponse<?> test(Long satelliteId, String content, Integer insType) {
+        return CommonResponse.success(ServiceUtil.util.instructionService.generateInstruction(satelliteId, content, insType));
+    }
+
 
 }
