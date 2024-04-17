@@ -182,6 +182,7 @@ public class GnssOrbitDeterminate {
 
         /* 返回预报信息 */
         GnssForecastResultVO gnssForecastResultVO = new GnssForecastResultVO();
+        gnssForecastResultVO.setTle(tle);
         gnssForecastResultVO.setInputGnssDataList(gnssDataList);
         gnssForecastResultVO.setForecastStateVectorList(forecastStateVectorList);
         gnssForecastResultVO.setForecastStateVectorDifferentList(forecastStateVectorDifferenceList);
