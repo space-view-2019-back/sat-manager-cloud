@@ -32,4 +32,9 @@ public interface TDBFrameDataMapper {
                                  @Param("type") TelemetryTypeEnum telemetryTypeEnum,
                                  @Param("startTime") Long startTime,
                                  @Param("endTime") Long endTime);
+
+    BFrameData queryLatest(
+            @Param("satelliteId") Long satelliteId,
+            @Param("types") TelemetryTypeEnum[] types,
+            @Param("t0") Long t0);
 }

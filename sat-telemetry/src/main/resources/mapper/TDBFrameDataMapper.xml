@@ -60,4 +60,32 @@
         and valid = true
         ORDER BY satellite_time asc
     </select>
+
+    <select id="queryLatest" resultType="com.ht.cloud.model.entity.BFrameData">
+        SELECT
+        satellite_time,
+        data as base64Data,
+        seq,
+        valid,
+        insert_time,
+        task_id,
+        satellite_id,
+        type
+        FROM
+        b_frame_data
+        WHERE
+        satellite_id = #{satelliteId}
+        <if test="types != null and types.length > 0">
+            AND
+            type IN
+            <foreach collection="types" item="type" separator="," open="(" close=")">
+                #{type.type}
+            </foreach>
+        </if>
+        AND
+        satellite_time <![CDATA[ <= ]]> #{t0}
+        ORDER BY
+        satellite_time DESC
+        LIMIT 1
+    </select>
 </mapper>
