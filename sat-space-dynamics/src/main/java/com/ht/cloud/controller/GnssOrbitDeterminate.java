@@ -93,7 +93,7 @@ public class GnssOrbitDeterminate {
         }
 
         /* 评估预报经度 */
-        LocalDateTime t0Utc = t0 = DateUtil.beijingTimeToUtcTime(t0);
+        LocalDateTime t0Utc = DateUtil.beijingTimeToUtcTime(t0);
         Integer forecastMinutes = gnssForecastDTO.getForecastMinutes();
         List<ForecastStateVector> forecastStateVectorList = new ArrayList<>();
         BTle tle = this.tleService.lambdaQuery()
@@ -126,7 +126,7 @@ public class GnssOrbitDeterminate {
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
                 .satelliteId(satelliteId)
                 .paramIds(params.stream().map(BParam::getId).toArray(Long[]::new))
-                .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.CAN_REALTIME})
+                .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.CAN_REALTIME, TelemetryTypeEnum.REALTIME})
                 .timeType(TimeTypeEnum.SATELLITE_TIME)
                 .searchTimeRange(new LocalDateTime[]{start, t0.plusMinutes(forecastMinutes)})
                 .build();
