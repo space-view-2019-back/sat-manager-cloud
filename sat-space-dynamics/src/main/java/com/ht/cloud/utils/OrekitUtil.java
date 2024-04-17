@@ -192,6 +192,17 @@ public class OrekitUtil implements CommandLineRunner {
     }
 
     /**
+     * 构建Orekit中的GeodeticPoint对象
+     *
+     * @param latDeg   latitude of the point (deg)
+     * @param lonDeg   longitude of the point (deg)
+     * @param altitude altitude of the point (m)
+     */
+    public static GeodeticPoint buildGeodeticPointByDeg(final double latDeg, final double lonDeg, final double altitude) {
+        return new GeodeticPoint(Math.toRadians(latDeg), Math.toRadians(lonDeg), altitude);
+    }
+
+    /**
      * 获取指定时间星下点太阳高度角
      */
     public static void main(String[] args) {

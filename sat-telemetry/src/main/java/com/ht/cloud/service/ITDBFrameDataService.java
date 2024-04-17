@@ -1,6 +1,7 @@
 package com.ht.cloud.service;
 
 import com.ht.cloud.model.entity.BFrameData;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 
 import java.time.LocalDateTime;
@@ -26,4 +27,5 @@ public interface ITDBFrameDataService {
 
     List<BFrameData> queryByCost(Long satelliteId, Set<Long> taskIds, LocalDateTime startTime, LocalDateTime endTime);
 
+    BFrameData queryLatestSatelliteTime(Long satelliteId, TelemetryTypeEnum[] typeEnums, LocalDateTime t0);
 }

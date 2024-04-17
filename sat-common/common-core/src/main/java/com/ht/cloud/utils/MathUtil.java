@@ -1,0 +1,28 @@
+package com.ht.cloud.utils;
+
+import org.apache.commons.math3.analysis.interpolation.SplineInterpolator;
+import org.apache.commons.math3.analysis.polynomials.PolynomialSplineFunction;
+
+import java.util.List;
+
+/**
+ * @program: sat-manager-cloud
+ * @description:
+ * @author: JiachengLai
+ * @create: 2024-03-14
+ **/
+public class MathUtil {
+    /**
+     * 使用三次样条插值对给定的数据进行插值
+     *
+     * @param xData 插值点的x坐标数组
+     * @param yData 插值点的y坐标数组
+     * @param x     要插值的点的x坐标
+     * @return 插值得到的点的y坐标
+     */
+    public static double splineInterpolate(List<Double> xData, List<Double> yData, double x) {
+        SplineInterpolator interpolator = new SplineInterpolator();
+        PolynomialSplineFunction splineFunction = interpolator.interpolate(CollectionUtil.toArray(xData), CollectionUtil.toArray(yData));
+        return splineFunction.value(x);
+    }
+}
