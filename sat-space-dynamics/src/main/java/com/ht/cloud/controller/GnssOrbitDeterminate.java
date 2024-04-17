@@ -141,36 +141,15 @@ public class GnssOrbitDeterminate {
         compareGnssDataList.forEach(compareGnssData -> {
             LocalDateTime currentUtcTime = baseTimeUtc.plusSeconds(compareGnssData.sec);
             compareGnssData = GnssData.transformEcefToEci(compareGnssData);
+
             // 使用Sofa算法进行预测
             CirOrbitElementData sofaForecastCirOrbitElementData = TMSofaGnssOrbitDeterminate.forecastStateVectorByEcksteinHechler(meanCirElementDataList.get(meanCirElementDataList.size() - 1), currentUtcTime);
             StateVector sofaStateVector = CirData.cirToCar(sofaForecastCirOrbitElementData.getOsculatingCirData());
-            double pos_error_x = sofaStateVector.getX() - compareGnssData.ix;
-            pos_error_x = pos_error_x / 1.e3;
-            double pos_error_y = sofaStateVector.getY() - compareGnssData.iy;
-            pos_error_y = pos_error_y / 1.e3;
-            double pos_error_z = sofaStateVector.getZ() - compareGnssData.iz;
-            pos_error_z = pos_error_z / 1.e3;
-            double pos_error = Math.sqrt(Math.pow(pos_error_x, 2) + Math.pow(pos_error_y, 2) + Math.pow(pos_error_z, 2));
-            double vel_error_vx = sofaStateVector.getXDot() - compareGnssData.ivx;
-            double vel_error_vy = sofaStateVector.getYDot() - compareGnssData.ivy;
-            double vel_error_vz = sofaStateVector.getZDot() - compareGnssData.ivz;
-            double vel_error = Math.sqrt(Math.pow(vel_error_vx, 2) + Math.pow(vel_error_vy, 2) + Math.pow(vel_error_vz, 2));
-            StateVectorDifference sofaStateVectorDifference = new StateVectorDifference(currentUtcTime, pos_error_x, pos_error_y, pos_error_z, pos_error, vel_error_vx, vel_error_vy, vel_error_vz, vel_error);
+            StateVectorDifference sofaStateVectorDifference = new StateVectorDifference(sofaStateVector, compareGnssData);
 
             // 使用TLE进行预测
             StateVector tleForecastStateVector = TMSofaGnssOrbitDeterminate.forecastStateVectorByTle(tle, currentUtcTime);
-            pos_error_x = tleForecastStateVector.getX() - compareGnssData.ix;
-            pos_error_x = pos_error_x / 1.e3;
-            pos_error_y = tleForecastStateVector.getY() - compareGnssData.iy;
-            pos_error_y = pos_error_y / 1.e3;
-            pos_error_z = tleForecastStateVector.getZ() - compareGnssData.iz;
-            pos_error_z = pos_error_z / 1.e3;
-            pos_error = Math.sqrt(Math.pow(pos_error_x, 2) + Math.pow(pos_error_y, 2) + Math.pow(pos_error_z, 2));
-            vel_error_vx = tleForecastStateVector.getXDot() - compareGnssData.ivx;
-            vel_error_vy = tleForecastStateVector.getYDot() - compareGnssData.ivy;
-            vel_error_vz = tleForecastStateVector.getZDot() - compareGnssData.ivz;
-            vel_error = Math.sqrt(Math.pow(vel_error_vx, 2) + Math.pow(vel_error_vy, 2) + Math.pow(vel_error_vz, 2));
-            StateVectorDifference tleStateVectorDifference = new StateVectorDifference(currentUtcTime, pos_error_x, pos_error_y, pos_error_z, pos_error, vel_error_vx, vel_error_vy, vel_error_vz, vel_error);
+            StateVectorDifference tleStateVectorDifference = new StateVectorDifference(tleForecastStateVector, compareGnssData);
 
             // 存储预测的状态矢量
             ForecastStateVectorDifference forecastStateVectorDifference = new ForecastStateVectorDifference();
