@@ -1,14 +1,19 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import lombok.extern.slf4j.Slf4j;
+import org.bouncycastle.crypto.engines.SM4Engine;
+import org.bouncycastle.crypto.modes.CBCBlockCipher;
+import org.bouncycastle.crypto.paddings.PaddedBufferedBlockCipher;
+import org.bouncycastle.crypto.params.KeyParameter;
+import org.bouncycastle.crypto.params.ParametersWithIV;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.util.encoders.Hex;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import java.security.Security;
 import java.util.Base64;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Slf4j
 public class Sm4Util {
@@ -16,38 +21,63 @@ public class Sm4Util {
     // 128位密钥
     private static String key = "27130672167184321641971891021038";
     private static String ivString = "79507533407443081726987757583583";
-    private static byte[] keyBytes = Hex.decode(key);
-    private static SecretKeySpec secretKeySpec = new SecretKeySpec(keyBytes, "SM4");
-    private static byte[] iv = Hex.decode(ivString);
-    private static Cipher cipher;
+    private static final byte[] keyBytes = Hex.decode(key);
+    private static final byte[] iv = Hex.decode(ivString);
 
-    static {
-        Security.addProvider(new BouncyCastleProvider());
+    private static final ThreadLocal<PaddedBufferedBlockCipher> CIPHER_THREAD_LOCAL = ThreadLocal.withInitial(() -> {
         try {
-            cipher = Cipher.getInstance("SM4/CBC/PKCS5Padding", "BC");
+            Security.addProvider(new BouncyCastleProvider());
+            CBCBlockCipher cbcBlockCipher = new CBCBlockCipher(new SM4Engine());
+            PaddedBufferedBlockCipher cipher = new PaddedBufferedBlockCipher(cbcBlockCipher);
+            return cipher;
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new RuntimeException("Failed to initialize cipher", e);
         }
-    }
+    });
+
+    private static final Lock lock = new ReentrantLock();
 
     public static String encrypt(String content) {
         try {
-            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, new IvParameterSpec(iv));
-            return Base64.getEncoder().encodeToString(cipher.doFinal(content.getBytes()));
+            PaddedBufferedBlockCipher cipher = CIPHER_THREAD_LOCAL.get();
+            lock.lock();
+            try {
+                cipher.init(true, new ParametersWithIV(new KeyParameter(keyBytes), iv));
+                byte[] input = content.getBytes();
+                byte[] cipherText = new byte[cipher.getOutputSize(input.length)];
+                int outputLen = cipher.processBytes(input, 0, input.length, cipherText, 0);
+                cipher.doFinal(cipherText, outputLen);
+                return Base64.getEncoder().encodeToString(cipherText);
+            } finally {
+                cipher.reset();
+                lock.unlock();
+            }
         } catch (Exception e) {
-            log.error("加密错误 {}", content, e);
+            log.error("解密错误 {}", content);
         }
-        return content;
+        return null;
     }
 
     public static String decrypt(String content) {
         try {
-            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, new IvParameterSpec(iv));
-            return new String(cipher.doFinal(Base64.getDecoder().decode(content)));
+            PaddedBufferedBlockCipher cipher = CIPHER_THREAD_LOCAL.get();
+            lock.lock();
+            try {
+                cipher.init(false, new ParametersWithIV(new KeyParameter(keyBytes), iv));
+                byte[] input = Base64.getDecoder().decode(content);
+                byte[] plainText = new byte[cipher.getOutputSize(input.length)];
+                int outputLen = cipher.processBytes(input, 0, input.length, plainText, 0);
+                cipher.doFinal(plainText, outputLen);
+                return new String(plainText).trim(); // Remove padding
+            } finally {
+                cipher.reset();
+                lock.unlock();
+            }
         } catch (Exception e) {
-            log.error("解密错误，原字符串返回 {}", content);
+            // Handle the exception appropriately
+            // For example, log the error and rethrow a custom exception
+            throw new RuntimeException("Decryption error", e);
         }
-        return null;
     }
 
     public static void main(String[] args) throws Exception {
@@ -55,8 +85,12 @@ public class Sm4Util {
         String plaintext = "Hello, SM4!";
         String encryptedText = encrypt(plaintext);
         System.out.println("加密后的数据 Text: " + encrypt(plaintext));
-        System.out.println("解密后的数据：" + decrypt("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"));
+        System.out.println("解密后的数据：" + Sm4Util.decrypt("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"));
+        for (int idx = 0; idx < 200; idx++) {
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                System.out.println("解密后的数据：" + Sm4Util.decrypt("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"));
+            });
+        }
     }
-
 
 }
