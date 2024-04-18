@@ -1,5 +1,6 @@
 package com.ht.cloud.entity.bo;
 
+import com.ht.cloud.gnss.entity.bo.GnssData;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -23,6 +24,11 @@ public class StateVectorDifference {
      * UTC
      */
     private LocalDateTime utcTime;
+
+    /**
+     * UTC+8
+     */
+    private LocalDateTime time;
 
     /**
      * Object Position Vector X component.
@@ -64,4 +70,33 @@ public class StateVectorDifference {
      */
     private Double vel;
 
+    /**
+     * 算法推演的卫星状态
+     */
+    private StateVector forecastStateVector;
+
+    /**
+     * 用于求差值的GNSS数据
+     */
+    private GnssData gnssData;
+
+    public StateVectorDifference(StateVector stateVector, GnssData gnssData) {
+        this.forecastStateVector = stateVector;
+        this.gnssData = gnssData;
+        this.time = gnssData.getGnssTime();
+        this.utcTime = this.time.minusHours(8);
+
+        double pos_error_x = stateVector.getX() - gnssData.ix;
+        this.posX = pos_error_x / 1.e3;
+        double pos_error_y = stateVector.getY() - gnssData.iy;
+        this.posY = pos_error_y / 1.e3;
+        double pos_error_z = stateVector.getZ() - gnssData.iz;
+        this.posZ = pos_error_z / 1.e3;
+        this.pos = Math.sqrt(Math.pow(this.posX, 2) + Math.pow(this.posY, 2) + Math.pow(this.posZ, 2));
+
+        this.velX = stateVector.getXDot() - gnssData.ivx;
+        this.velY = stateVector.getYDot() - gnssData.ivy;
+        this.velZ = stateVector.getZDot() - gnssData.ivz;
+        this.vel = Math.sqrt(Math.pow(this.velX, 2) + Math.pow(this.velY, 2) + Math.pow(this.velZ, 2));
+    }
 }
