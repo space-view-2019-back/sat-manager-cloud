@@ -1305,7 +1305,7 @@ public class InstructionController {
         Long satelliteId = tmInsertInsVo.getSatelliteId();
         SUser user = ServiceUtil.util.getSystemUser();
         BSatellite satellite = satelliteService.getById(satelliteId);
-        log.info("TM【】数传插入指令 #{}", satellite.getCnName(), JacksonUtil.toJsonString(tmInsertInsVo));
+        log.info("TM【{}】数传插入指令 #{}", satellite.getCnName(), JacksonUtil.toJsonString(tmInsertInsVo));
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
         Object objData = redisService.get(telemetryKey);
         if (ObjectUtils.isNotEmpty(objData)) {

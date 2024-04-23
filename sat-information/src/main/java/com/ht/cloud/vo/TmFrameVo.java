@@ -15,6 +15,8 @@ public class TmFrameVo {
     @NotNull
     private Long providerId;
 
+    private String srcMark;
+
     @NotBlank
     private String frame;
 
