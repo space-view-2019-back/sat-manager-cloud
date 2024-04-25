@@ -382,7 +382,7 @@ public class TcpServiceController {
         }
         log.info("收到供应商【{}】 遥测#{}", frameVo.getProviderId(), frameVo.getFrame());
         NettyHandlerFactory.getClient(frameVo.getProviderId(), satellite.getCnName(), ProviderTcpTypeEnum.RECEIVE_TELEMETRY)
-                .channelRead0(null, new NettyMessage(InformationTypeEnum.TELEMETRY, "", frameVo.getFrame(), satellite));
+                .channelRead0(null, new NettyMessage(InformationTypeEnum.TELEMETRY, frameVo.getSrcMark(), frameVo.getFrame(), satellite));
         return CommonResponse.success();
     }
 

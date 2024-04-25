@@ -1305,13 +1305,7 @@ public class InstructionController {
         Long satelliteId = tmInsertInsVo.getSatelliteId();
         SUser user = ServiceUtil.util.getSystemUser();
         BSatellite satellite = satelliteService.getById(satelliteId);
-        if (ObjectUtil.isNull(satellite)) {
-            return CommonResponse.error("卫星ID错误");
-        }
-        log.info("TM#{} 数传插入指令 {}#{}", tmInsertInsVo.getProviderId(), satellite.getCnName(), tmInsertInsVo.getBlockVo().getContent());
-        if (ObjectUtil.isNotNull(satellite)) {
-            return CommonResponse.error("卫星ID错误");
-        }
+        log.info("TM【{}】数传插入指令 #{}", satellite.getCnName(), JacksonUtil.toJsonString(tmInsertInsVo));
         String telemetryKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_SATELLITE_TELEMETRY_PLAN, satelliteId);
         Object objData = redisService.get(telemetryKey);
         if (ObjectUtils.isNotEmpty(objData)) {
@@ -1321,6 +1315,9 @@ public class InstructionController {
                     String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
                     null, satelliteId);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
+            if (ObjectUtil.isNotNull(logInfo)) {
+                return CommonResponse.success("已写入日志");
+            }
             /* 先暂停*/
             CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
             if (!susRet.isStatus()) {
