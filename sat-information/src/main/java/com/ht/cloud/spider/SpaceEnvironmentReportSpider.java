@@ -102,12 +102,10 @@ public class SpaceEnvironmentReportSpider {
         String retJson = HttpUtil.get("https://mp.weixin.qq.com/mp/appmsgalbum?action=getalbum&__biz=MzA4MTQwMTUxOA==&album_id=3269008556352290821&count=100&begin_msgid=2650113065&begin_itemidx=1&uin=&key=&pass_ticket=&wxtoken=&devicetype=&clientversion=&__biz=MzA4MTQwMTUxOA%3D%3D&appmsg_token=&x5=0&f=json");
         JSONArray articleListJson = JSONObject.parseObject(retJson).getJSONObject("getalbum_resp").getJSONArray("article_list");
         Map<String, String> reportMap = new LinkedHashMap<>();
-        for (int idx = 0; idx < articleListJson.size(); idx++) {
-            JSONObject articleJson = articleListJson.getJSONObject(idx);
-            String title = articleJson.getString("title");
-            String link = articleJson.getString("url");
-            reportMap.put(title, link);
-        }
+        JSONObject articleJson = articleListJson.getJSONObject(articleListJson.size() - 1);
+        String title = articleJson.getString("title");
+        String link = articleJson.getString("url");
+        reportMap.put(title, link);
         return reportMap;
     }
 
