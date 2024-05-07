@@ -8,6 +8,7 @@ import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.enums.RadixEnum;
 import com.ht.cloud.utils.*;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -19,7 +20,7 @@ import java.util.*;
  * @author: JiachengLai
  * @create: 2021-05-09
  **/
-
+@Slf4j
 public class NormalInstruction extends BaseInstruction {
     private String addressCode; // 地址同步字
     private String satCode; // 航天器标识字
@@ -352,8 +353,16 @@ public class NormalInstruction extends BaseInstruction {
         String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
+        String[] xorKeyInfos = this.xorKey.split("@");
+        if (xorKeyInfos.length == 2) {
+            try {
+                data = AESUtil.aesCbcNoPaddingEncrypt(xorKeyInfos[1], data);
+            } catch (Exception e) {
+                log.error(addressCode + "==>>  AES 加密失败");
+            }
+        }
         /* 内容加扰 */
-        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, this.xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
+        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, xorKeyInfos[0], RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
         crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
