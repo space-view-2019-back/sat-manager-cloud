@@ -9,7 +9,6 @@ import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
@@ -110,7 +109,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * key-pkgId
      * value-BParams
      */
-    private static Map<Long, BParam[]> pkgBParamsCache;
+    private static Map<Long, List<BParam>> pkgBParamsCache;
 
     /* ++++++++++++++++++++++++++++++++++曲线表解析相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -587,37 +586,42 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 if (!valid) {
                     continue;
                 }
-                /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
-                ProcIdTypeEnum procId = param.getProcId(); // 使用修正后的procId
-                if (procId == ProcIdTypeEnum.DESCRIPTION && StrUtil.isNotEmpty(procDesc) && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
-                    HashMap<Long, String> descriptionMap = new HashMap<>();
-                    String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
-                    for (String procDescTemp : splitProcDesc) {
-                        String[] split = procDescTemp.split("-");
-                        try {
-                            descriptionMap.put(Long.parseLong(split[0]), split[1]);
-                        } catch (Exception e) {
-                            // “描述类型“描述错误，报错并修正，用于处理"51表示阳极电流判读延时设置成功"缺少中间"-"类型错误
-                            log.info("卫星[{}]中参数[{}]协议描述错误，解析方式[{}]，解析描述[{}]，已将协议描述修正！", satelliteId, paraCode, procDesc, procId.getDesc());
-                            final String regex = "(\\d+)(.*)"; // 匹配数字作为键，后面的所有字符作为值
-                            Matcher matcher = RegexUtil.getMatcher(regex, procDescTemp);
-                            if (matcher.find()) {
-                                // 提取匹配到的键和值
-                                descriptionMap.put(Long.parseLong(matcher.group(1)), matcher.group(2).trim());
-                            }
-                        }
-                    }
-                    param.setDescriptionMap(descriptionMap);
-                }
+                initPramDescHandle(param);
             }
         }
-
-        pkgBParamsCache = pkgIdParamsMap.entrySet().stream()
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        entry -> entry.getValue().toArray(new BParam[0])
-                ));
+        pkgBParamsCache = pkgIdParamsMap;
         log.info("========pkgId-bParams映射创建完毕...==========");
+    }
+
+    /**
+     * 初始化参数描述类型
+     */
+    public static void initPramDescHandle(BParam param) {
+        String paraCode = param.getParaCode();
+        Long satelliteId = param.getSatelliteId();
+        String procDesc = param.getProcDesc();
+        /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
+        ProcIdTypeEnum procId = param.getProcId(); // 使用修正后的procId
+        if (procId == ProcIdTypeEnum.DESCRIPTION && StrUtil.isNotEmpty(procDesc) && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
+            HashMap<Long, String> descriptionMap = new HashMap<>();
+            String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
+            for (String procDescTemp : splitProcDesc) {
+                String[] split = procDescTemp.split("-");
+                try {
+                    descriptionMap.put(Long.parseLong(split[0]), split[1]);
+                } catch (Exception e) {
+                    // “描述类型“描述错误，报错并修正，用于处理"51表示阳极电流判读延时设置成功"缺少中间"-"类型错误
+                    log.info("卫星[{}]中参数[{}]协议描述错误，解析方式[{}]，解析描述[{}]，已将协议描述修正！", satelliteId, paraCode, procDesc, procId.getDesc());
+                    final String regex = "(\\d+)(.*)"; // 匹配数字作为键，后面的所有字符作为值
+                    Matcher matcher = RegexUtil.getMatcher(regex, procDescTemp);
+                    if (matcher.find()) {
+                        // 提取匹配到的键和值
+                        descriptionMap.put(Long.parseLong(matcher.group(1)), matcher.group(2).trim());
+                    }
+                }
+            }
+            param.setDescriptionMap(descriptionMap);
+        }
     }
 
     /**
@@ -768,7 +772,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 获取遥测包对应的遥测参数列表
      */
-    public static BParam[] getPkgBParams(Long pkgId) {
+    public static List<BParam> getPkgBParams(Long pkgId) {
         return pkgBParamsCache.get(pkgId);
     }
 
@@ -862,6 +866,97 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 .stream()
                 .collect(Collectors.groupingBy(BPackage::getSatelliteId));
         log.info("========卫星ID-遥测包映射创建完毕...==========");
+    }
+
+    /**
+     * 刷新包解析规则
+     *
+     * @param satelliteId 卫星ID
+     * @param packageList 需要更新的遥测包
+     */
+    public static void refreshPackageCache(Long satelliteId, List<BPackage> packageList) {
+        if (CollectionUtil.isNotEmpty(packageList)) {
+            packageList.forEach(bPackage -> {
+                String pkgFlag = bPackage.getPkgFlag();
+                //刷新：遥测包基础数据缓存
+                pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), bPackage);
+                pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), bPackage);
+                //刷新：卫星与遥测包基础数据缓存
+                List<BPackage> oldPackageList = satIdPkgsMap.getOrDefault(satelliteId, new ArrayList<>());
+                oldPackageList.removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
+                oldPackageList.add(bPackage);
+                satIdPkgsMap.putIfAbsent(satelliteId, oldPackageList);
+                //刷新：包缓存
+                pkgIdBPkgCache.put(bPackage.getId(), bPackage);
+            });
+        }
+    }
+
+    public static void clearPackageCache(Long satelliteId, List<BPackage> packageList) {
+        packageList.forEach(bPackage -> {
+            String pkgFlag = bPackage.getPkgFlag();
+            //清除：遥测包基础数据缓存
+            pkgFlagPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, pkgFlag));
+            pkgFlagBytesPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)));
+            //清除：：卫星与遥测包基础数据缓存
+            satIdPkgsMap.get(satelliteId).removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
+            //清除：包缓存
+            pkgIdBPkgCache.remove(bPackage.getId());
+        });
+        SpringUtil.getBean(IBPackageService.class).lambdaUpdate().in(BPackage::getId, packageList.stream().map(BPackage::getId).collect(Collectors.toList()))
+                .remove();
+    }
+
+    /**
+     * 刷新遥测参数解析规则
+     *
+     * @param satelliteId 卫星ID
+     * @param paramList   需要更新的参数列表
+     */
+    public static void refreshParamCache(Long satelliteId, List<BParam> paramList) {
+        if (CollectionUtil.isNotEmpty(paramList)) {
+            paramList.forEach(param -> {
+                //刷新：遥测参数代号与遥测参数映射缓存
+                paramCodeBParamCache.put(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()), param);
+                //刷新：遥测参数ID与遥测参数映射缓存
+                paramIdBParamCache.put(param.getId(), param);
+                //刷新：参数id与参数解析器映射缓存
+                paramIdProtocolParamMap.put(param.getId(), ProtocolParam.make(param));
+                //刷新：遥测包对应的遥测参数缓存
+                List<BParam> cacheParamList = pkgBParamsCache.getOrDefault(param.getPkgId(), new ArrayList<>());
+                cacheParamList.removeIf(item -> param.getId().equals(item.getId()));
+                cacheParamList.add(param);
+                pkgBParamsCache.putIfAbsent(param.getPkgId(), cacheParamList);
+                switch (param.getProcId()) {
+                    //描述类刷新
+                    case DESCRIPTION -> initPramDescHandle(param);
+                    //刷新：曲线析规则
+                    case CURVE, COMPLEMENT_CURVE -> {
+                        codeBCurveCache.put(new DoubleCompositeCacheKey(satelliteId, param.getProcDesc()), param.getCurve());
+                        curveIdBCurvePointsCache.put(new DoubleCompositeCacheKey(satelliteId, param.getCurve().getId()), param.getCurve().getCurvePointList());
+                    }
+                    //刷新：温度解析规则
+                    case TEMPERATURE -> paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, param.getParaCode()), param.getTemperature());
+                }
+            });
+        }
+    }
+
+    public static List<Long> clearParamCache(List<BParam> paramList) {
+        List<Long> paramIdList = paramList.stream().map(BParam::getId).collect(Collectors.toList());
+        paramList.forEach(param -> {
+            //清除：遥测参数代号与遥测参数映射缓存
+            paramCodeBParamCache.remove(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()));
+            //清除：遥测参数ID与遥测参数映射缓存
+            paramIdBParamCache.remove(param.getId());
+            //清除：参数id与参数解析器映射缓存
+            paramIdProtocolParamMap.remove(param.getId());
+            //清除：遥测包对应的遥测参数缓存
+            pkgBParamsCache.get(param.getPkgId()).removeIf(item -> param.getId().equals(item.getId()));
+        });
+        SpringUtil.getBean(IBParamService.class).lambdaUpdate().in(BParam::getId, paramIdList)
+                .remove();
+        return paramIdList;
     }
 
     /**
@@ -1055,7 +1150,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static void putParamErrorMessage(Long userId, String message, String data) {
         paramErrorMessageCache.getIfPresent(userId).put(message, data);
-        CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, message, data);
     }
 
     public static boolean containsParamErrorMessage(Long userId, String message, String data) {

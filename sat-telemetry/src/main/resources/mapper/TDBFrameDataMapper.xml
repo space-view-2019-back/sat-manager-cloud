@@ -49,7 +49,7 @@
         b_frame_data
         WHERE
         satellite_id = #{satelliteId}
-        AND type =#{type.type}
+        AND type = #{type.type}
         AND satellite_time BETWEEN #{startTime} AND #{endTime}
         <if test="taskIds != null">
             AND task_id in

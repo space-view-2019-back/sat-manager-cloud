@@ -84,9 +84,9 @@ public class WatchRuleController {
                 .pushByWebsocket(false)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(Long.valueOf("9"),
+        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(Long.valueOf("8"),
                 "qxsjcloud",
-                "plan_frame_dat/planFrameData_驭星_七台河站-7.5_海丝二号_2023年12月24日21时45分42秒.dat",
+                "plan_frame_dat/planFrameData_寰宇_寰宇鸡西7.3米站_滨湖号_2024年01月19日17时03分34秒.dat",
                 200, parseConfig);
         telemetryFrameController.playbackObsDat(config);
         return CommonResponse.success(parseConfig.getTelemetryPlanId());

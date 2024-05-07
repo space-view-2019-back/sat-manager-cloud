@@ -3,8 +3,11 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -31,10 +34,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.regex.Matcher;
@@ -230,10 +235,9 @@ public class TelemetryFrameController {
         if (CollectionUtil.isEmpty(telemetryFrameList)) {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
-
         /* 遥测解析 */
         callMqTelemetryFrame(satelliteId, telemetryFrameList, config);
-        return CommonResponse.success();
+        return CommonResponse.error("正在回放： " + satellite.getCnName());
     }
 
     private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
@@ -287,6 +291,61 @@ public class TelemetryFrameController {
         }
     }
 
+    /**
+     * @param file            文件流
+     * @param interval        回放间隔
+     * @param healthCheck     是否参数健康判读
+     * @param pushByWebsocket 是否WebSocket推送
+     * @param insertTime      插入时间（yyyy-MM-dd HH:mm:ss）
+     * @return
+     */
+    @RequestMapping("/playBackByRemoteFile")
+    @SaCheckPermission(value = "taskManagement:manage")
+    public CommonResponse<?> playBackByRemoteFile(@RequestParam MultipartFile file,
+                                                  @RequestParam Integer interval,
+                                                  @RequestParam boolean healthCheck,
+                                                  @RequestParam boolean pushByWebsocket,
+                                                  @RequestParam String insertTime) {
+        LocalDateTime checkTime = null;
+        String syncCode = "1ACFFC1D", hexData = null;
+        try {
+            checkTime = LocalDateTimeUtil.parse(insertTime, DatePattern.NORM_DATETIME_PATTERN);
+            hexData = ByteUtil.toHex(IoUtil.readBytes(file.getInputStream()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("文件解析失败！");
+        }
+        if (StrUtil.isEmpty(hexData)) {
+            return CommonResponse.error("文件过小");
+        }
+        String frameData = hexData.substring(0, 1024 * 2);
+        if (frameData.lastIndexOf(syncCode) != 0) {
+            frameData = frameData.substring(0, 512 * 2);
+        }
+        BSatellite curSat = null;
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, Boolean.TRUE)
+                .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.REGULAR)
+                .isNotNull(BSatellite::getFrameParseConfig).list();
+        for (BSatellite satellite : satelliteList) {
+            Pattern pattern = Pattern.compile(satellite.getRegularFrameParseConfig().getFrameRegex());
+            Matcher matcher = pattern.matcher(frameData);
+            if (matcher.find()) {
+                curSat = satellite;
+                break;
+            }
+        }
+        if (ObjectUtil.isNull(curSat)) {
+            return CommonResponse.error("未适配到卫星进行解析");
+        }
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(IdUtil.getSnowflakeNextId(),
+                Timestamp.from(checkTime.atZone(ZoneId.of("Asia/Shanghai")).toInstant()),
+                TelemetryParseConfig.DataTypeEnum.PLAYBACK, Boolean.FALSE);
+        parseConfig.setHealthCheck(healthCheck);
+        parseConfig.setPushByWebsocket(pushByWebsocket);
+        FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(curSat.getId(), hexData, interval, parseConfig);
+        return playBackByString(config);
+    }
+
     @RequestMapping("/playBackObsDat")
     @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<?> playbackObsDat(@RequestBody FramePlaybackConfig config) {
@@ -328,4 +387,5 @@ public class TelemetryFrameController {
         }
         return CommonResponse.success(DateUtil.toLocalDateTime(bFrameData.getSatelliteTime()));
     }
+
 }

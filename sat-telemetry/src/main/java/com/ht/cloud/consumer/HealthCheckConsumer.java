@@ -245,7 +245,7 @@ public class HealthCheckConsumer {
                                     msgBuilder.append(errorMsg).append(MarkdownUtil.LINE_BREAK);
                                 });
                                 String errorMsg = msgBuilder.toString();
-                                RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, paramData.getParamId(), satellite, null);
+                                RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, JacksonUtil.toJsonString(handleWatchRule.getJoinParamIdList()), satellite, null);
                                 userMessageList.add(userMessage);
                                 DingHandleConfigDTO dingHandleConfigDTO = handleWatchRule.getHandleConfig().getDingHandleConfig();
                                 userMessage.setDingHandleConfig(dingHandleConfigDTO);
