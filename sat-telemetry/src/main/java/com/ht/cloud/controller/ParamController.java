@@ -155,8 +155,12 @@ public class ParamController {
     }
 
     private void syncParamInfo(Long satelliteId, Map<String, BPackage> srcPackageMap, SyncSatelliteBo syncSatelliteBo, List<BParam> updateParamList, List<BParam> removeParamList, Boolean checkRemove) {
+        boolean isPkgParam = syncSatelliteBo.getPackageList().size() == 1;
         //判断一体化的业务逻辑
-        Map<String, BParam> srcParamMap = paramService.lambdaQuery().select(BParam::getParaCode, BParam::getId, BParam::getPkgId).eq(BParam::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BParam::getParaCode, e -> e));
+        Map<String, BParam> srcParamMap = paramService.lambdaQuery().select(BParam::getParaCode, BParam::getId, BParam::getPkgId)
+                .eq(BParam::getSatelliteId, satelliteId)
+                .like(isPkgParam, BParam::getParaCode, syncSatelliteBo.getPackageList().get(0).getPkgCode())
+                .list().stream().collect(Collectors.toMap(BParam::getParaCode, e -> e));
 
         List<SyncParamBo> syncParamBoList = syncSatelliteBo.getPackageList().stream()
                 .filter(item -> CollectionUtil.isNotEmpty(item.getParamList()))

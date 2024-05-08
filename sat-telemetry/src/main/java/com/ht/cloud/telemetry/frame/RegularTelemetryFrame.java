@@ -233,7 +233,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         this.leftData = packageSearchResult.getLeftData();
 
         /* 输出拆出的遥测包 */
-        packageSearchResult.printPackages();
+        packageSearchResult.printPackages(packageSearchResult.getFixedPackage().getSatelliteTime());
         return packageSearchResult;
     }
 
