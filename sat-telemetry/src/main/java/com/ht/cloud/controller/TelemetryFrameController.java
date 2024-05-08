@@ -319,17 +319,18 @@ public class TelemetryFrameController {
             return CommonResponse.error("文件过小");
         }
         String frameData = hexData.substring(0, 1024 * 2);
-        if (frameData.lastIndexOf(syncCode) != 0) {
-            frameData = frameData.substring(0, 512 * 2);
+        int syncIdx = frameData.lastIndexOf(syncCode);
+        if (syncIdx < 0) {
+            return CommonResponse.error("文件不规范");
         }
+        syncIdx = syncIdx + syncCode.length();
+        String signCode = frameData.substring(syncIdx, syncIdx + 4);
         BSatellite curSat = null;
         List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, Boolean.TRUE)
                 .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.REGULAR)
-                .isNotNull(BSatellite::getFrameParseConfig).list();
+                .isNotNull(BSatellite::getSignCode).list();
         for (BSatellite satellite : satelliteList) {
-            Pattern pattern = Pattern.compile(satellite.getRegularFrameParseConfig().getFrameRegex());
-            Matcher matcher = pattern.matcher(frameData);
-            if (matcher.find()) {
+            if (satellite.getSignCode().equals(signCode)) {
                 curSat = satellite;
                 break;
             }
