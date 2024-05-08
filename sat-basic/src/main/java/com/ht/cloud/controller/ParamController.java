@@ -12,8 +12,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.exception.ParamDataNullException;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.param.*;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.param.ParamJoinParamDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
@@ -590,12 +592,7 @@ public class ParamController {
         return CommonResponse.success();
     }
 
-    /**
-     * 参数关联参数
-     *
-     * @param query
-     * @return
-     */
+
     @RequestMapping("/joinParam")
     @SaCheckPermission(value = "healthMonitor:display")
     public CommonResponse<ParamJoinParamVO> joinParam(@Valid @RequestBody ParamJoinParamDTO query) {
@@ -606,6 +603,45 @@ public class ParamController {
             query.setEndTime(query.getEndTime().minusDays(7));
         }
         return paramService.joinParam(query);
+    }
+
+    /* 参数下拉列表 */
+    @PostMapping("/getSelectList")//#AIT(getParamsList)
+    public CommonResponse<List<SelectVO>> getSelectList(@Valid @RequestBody QuerySatelliteDTO query) {
+        /**
+         * 考虑到后面权限结构重设计，这里先不做判断
+         */
+        Map<Long, List<BParam>> groupMap = paramService.lambdaQuery().select(BParam::getId, BParam::getParaName, BParam::getParaCode, BParam::getPkgId).eq(BParam::getSatelliteId, query.getSatelliteId()).isNotNull(BParam::getPkgId).list().stream().collect(Collectors.groupingBy(BParam::getPkgId));
+        if (CollectionUtil.isEmpty(groupMap)) {
+            return CommonResponse.success();
+        }
+        List<SelectVO> selectVOS = new ArrayList<>();
+        packageService.lambdaQuery().select(BPackage::getId, BPackage::getPkgCode, BPackage::getPkgDesc).eq(BPackage::getSatelliteId, query.getSatelliteId()).orderByAsc(BPackage::getPkgCode).list().forEach(groupItem -> {
+            SelectVO colSelect = new SelectVO(groupItem.showCode());
+            selectVOS.add(colSelect);
+            groupMap.getOrDefault(groupItem.getId(), new ArrayList<>()).stream().sorted(Comparator.comparing(BParam::getParaCode)).forEach(insItem -> {
+                colSelect.getChildren().add(new SelectVO(insItem.getParaCode() + "_" + insItem.getParaName(), insItem.getId()));
+            });
+
+        });
+        return CommonResponse.success(selectVOS);
+    }
+
+    @RequestMapping("/refreshParamCache")
+    public CommonResponse<?> refreshParamCache(@RequestParam("data") String aesData) {
+        String data = Sm4Util.decrypt(aesData);
+        if (StrUtil.isEmpty(data)) {
+            return CommonResponse.error("数据错误");
+        }
+        BSatellite satellite = satelliteService.lambdaQuery().select(BSatellite::getId).eq(BSatellite::getCnName, data).one();
+        if (ObjectUtil.isNull(satellite)) {
+            return CommonResponse.error("卫星标识不存在");
+        }
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            log.info("参数同步#{}", data);
+            CacheService.initParamCodeMap(satellite.getId());
+        });
+        return CommonResponse.success();
     }
 
 }
