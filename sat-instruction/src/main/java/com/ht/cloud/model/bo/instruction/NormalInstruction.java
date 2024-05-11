@@ -356,7 +356,7 @@ public class NormalInstruction extends BaseInstruction {
         String[] xorKeyInfos = this.xorKey.split("@");
         if (xorKeyInfos.length == 2) {
             try {
-                data = AESUtil.aesCbcNoPaddingEncrypt(xorKeyInfos[1], data);
+                data = AESUtil.aesCbcNoPaddingEncrypt(xorKeyInfos[1], data).toUpperCase();
             } catch (Exception e) {
                 log.error(addressCode + "==>>  AES 加密失败");
             }

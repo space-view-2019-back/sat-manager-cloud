@@ -47,6 +47,9 @@ public class AESUtil {
         for (byte b : encryptedBytes) {
             sb.append(String.format("%02x", b));
         }
+        log.info("加密前长度{}，内容{}", plainText.length(), plainText);
+        log.info("=================");
+        log.info("加密后长度{}，内容{}", sb.length(), sb.toString());
         return sb.toString();
     }
 
