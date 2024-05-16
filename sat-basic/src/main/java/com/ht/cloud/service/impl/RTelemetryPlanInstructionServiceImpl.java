@@ -1,26 +1,27 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper;
-import com.ht.cloud.model.bo.ColumnGroup;
-import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.bo.SatelliteKeyGroup;
-import com.ht.cloud.model.dto.PageDTO;
 import com.ht.cloud.model.dto.ins.InsJoinParamDTO;
+import com.ht.cloud.model.entity.BInstruction;
+import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.model.vo.ins.InsLogJoinParamVO;
+import com.ht.cloud.model.vo.ins.InstructionJoinVo;
+import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
-import com.ht.cloud.utils.CommonUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -37,6 +38,12 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
     @Autowired
     private RTelemetryPlanInstructionMapper telemetryPlanInstructionMapper;
 
+    @Autowired
+    private SatTelemetryFeignService satTelemetryFeignService;
+
+    @Autowired
+    private IBInstructionService instructionService;
+
     @Override
     public void updateUploadInstructionSort(Long satelliteId, Integer sort) {
         telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId, sort);
@@ -44,91 +51,51 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
 
 
     @Override
-    public CommonResponse<PageDTO<InsLogJoinParamVO>> joinParam(InsJoinParamDTO query) {
-        PageDTO<InsLogJoinParamVO> retPage = CommonUtil.calcPageLimit(query);
-        List<SatelliteKeyGroup> insDataList = ServiceUtil.util.getKeyGroups(query.getMainList());
-        List<SatelliteKeyGroup> parDataList = ServiceUtil.util.getKeyGroups(query.getSubList());
+    public List<InstructionJoinVo> joinParam(InsJoinParamDTO query) {
+        List<InstructionJoinVo> retList = new ArrayList<>();
+        Map<Long, BInstruction> instructionMap = instructionService.lambdaQuery().select(BInstruction::getId, BInstruction::getCode, BInstruction::getName).in(BInstruction::getId, query.getMainList()).list()
+                .stream().collect(Collectors.toMap(BInstruction::getId, e -> e));
 
-        if (CollectionUtil.isEmpty(parDataList)
-                || CollectionUtil.isEmpty(insDataList)) {
-            return CommonResponse.success(retPage);
+        List<InstructionJoinVo> instructionJoinVoList = telemetryPlanInstructionMapper.queryInsSendLog(query);
+        if (CollectionUtil.isEmpty(instructionMap)
+                || CollectionUtil.isEmpty(instructionJoinVoList)) {
+            return retList;
         }
-        InsLogJoinParamVO vo = InsLogJoinParamVO.builder().build();
-        List<RTelemetryPlanInstruction> cmdLogList = new ArrayList<>();
-        ConcurrentHashMap<String, ColumnGroup> columnGroupMap = new ConcurrentHashMap<>();
-
-        //按卫星分组
-            Map<Long,List<SatelliteKeyGroup>> parDataGroup = parDataList.stream().collect(Collectors.groupingBy(SatelliteKeyGroup::getSatelliteId)),
-                    cmdDataGroup = insDataList.stream().collect(Collectors.groupingBy(SatelliteKeyGroup::getSatelliteId));
-            if(parDataGroup.size() != cmdDataGroup.size()){
-                return CommonResponse.error("卫星选项不匹配，请重选");
+        //指令代号赋值
+        instructionJoinVoList.forEach(item -> {
+            BInstruction instruction = instructionMap.get(item.getInsId());
+            if (ObjectUtil.isNotNull(instruction)) {
+                item.setInsDesc(instruction.getName());
+                item.setInsCode(instruction.getCode());
             }
-//            CountDownLatch countDownLatch = new CountDownLatch(parDataGroup.size());
-//            parDataGroup.forEach((satellite,parList)->{
-//                CachedThreadPoolSingleton.getInstance().execute(()->{
-//                    Long satelliteId = Long.valueOf(satellite);
+            item.setSatelliteTimeFmt(LocalDateTimeUtil.format(item.getSatelliteTime(), DatePattern.NORM_DATETIME_MS_PATTERN));
+        });
 
-//                    //先查询指令日志
-//                    List<STelemetryPlanInstructionLog> commandlogList = lambdaQuery().between(STelemetryPlanInstructionLog::getInsertTime,query.getStartTime(),query.getEndTime())
-//                            .in(STelemetryPlanInstructionLog::getScScode,cmdDataGroup.get(satellite).stream().map(item->item.getSatCode()).collect(Collectors.toList())).orderByDesc(SCommandlog::getScItime).last(query.getLimitSql()).list();
-//                    if(CollectionUtil.isNotEmpty(commandlogList)){
-//                        commandlogList.forEach(item->{
-//                            item.setSatelliteDesc(satDesc);
-//                        });
-//                        parList.stream().forEach(parInfo->{
-//                            ColumnGroup columnGroup =  columnGroupMap.get(parInfo.getSatCode());
-//                            if(ObjectUtil.isEmpty(columnGroup)){
-//                                columnGroup = new ColumnGroup(ServiceUtil.instance.getParamMap().get(ToolsUtils.getAitParamCode(satelliteId,parInfo.getSatCode())).getParaName(), parInfo.getSatCode());
-//                                columnGroupMap.put(parInfo.getSatCode(),columnGroup);
-//                            }
-//                        });
-//                        List<LocalDateTime> timeList = commandlogList.stream().map(item->item.getScItime()).collect(Collectors.toList());
-//                        List<TimeGroup> timeGroupList = ToolsUtils.groupTime(timeList,query.getJoinTime());
-//                        LambdaQueryChainWrapper<SParadata> paramDataLambdaQuery = paradataService.lambdaQuery();
-//                        timeGroupList.forEach(timeGroup -> {
-//                            paramDataLambdaQuery.or(i1 -> i1.between(SParadata::getStmItime, timeGroup.getStartTime(), timeGroup.getEndTime()));
-//                        });
-//                        List<SParadata> paradataList =  paramDataLambdaQuery.in(SParadata::getStmCode,parList.stream().map(item->item.getSatCode()).collect(Collectors.toList())).list();
-//
-//                        //按时间分组聚合
-//                        Map<LocalDateTime,SCommandlog> commandMap = commandlogList.stream().collect(Collectors.toMap(e->e.getScItime(),e->e));
-//                        Map<LocalDateTime,List<SParadata>> paramGroupMap = paradataList.stream().collect(Collectors.groupingBy(SParadata::getStmItime));
-//
-//                        Set<LocalDateTime> timeSet = new HashSet<>();
-//                        timeSet.addAll(commandMap.keySet());
-//                        timeSet.addAll(paramGroupMap.keySet());
-//
-//                        timeSet.forEach((time)->{
-//                            List<SParadata> sParadataList = paramGroupMap.get(time);
-//                            SCommandlog commandlog = commandMap.get(time);
-//                            if(ObjectUtil.isNull(commandlog)){
-//                                commandlog = new SCommandlog();
-//                            }
-//                            if(CollectionUtil.isNotEmpty(sParadataList)){
-//                                //新增，paradata的时间
-//                                if(StrUtil.isEmpty(commandlog.getSatelliteDesc())){
-//                                    commandlog.setSatelliteDesc(satDesc);
-//                                    commandlog.setScItime(sParadataList.get(0).getStmItime());
-//                                }
-//                                for (SParadata paradata : sParadataList) {
-//                                    commandlog.getParaDataGroup().put(paradata.getStmCode(),paradata);
-//                                }
-//                            }
-//                            cmdLogList.add(commandlog);
-//                        });
-//                    }
-//                    countDownLatch.countDown();
-//                });
-//            });
-//            try {
-//                countDownLatch.await(600, TimeUnit.SECONDS);
-//            } catch (InterruptedException e) {
-//                e.printStackTrace();
-//            }
-//            CollectionUtil.sort(cmdLogList, Comparator.comparing(SCommandlog::getScItime));
-            vo.setLogList(cmdLogList);
-            vo.setColumnList(columnGroupMap.values().stream().collect(Collectors.toList()));
-            retPage.setRecords(Arrays.asList(vo));
-            return CommonResponse.success(retPage);
-        }
+        LocalDateTime startTime = instructionJoinVoList.get(0).getSatelliteTime().minusSeconds(query.getJoinTime());
+        LocalDateTime endTime = CollectionUtil.getLast(instructionJoinVoList).getSatelliteTime().plusSeconds(query.getJoinTime());
+
+        Map<String, List<BParamData>> paramDataMap = satTelemetryFeignService.queryParam(query.transQuery(startTime, endTime)).getInfo();
+        Map<String, List<InstructionJoinVo>> joinVoMap = instructionJoinVoList.stream().collect(Collectors.groupingBy(InstructionJoinVo::getSatelliteTimeFmt));
+        List<BParamData> emptyList = new ArrayList<>();
+        //时间合并排序
+        List<String> timeList = new ArrayList<>();
+        timeList.addAll(paramDataMap.keySet());
+        timeList.addAll(joinVoMap.keySet());
+        timeList.stream().sorted().collect(Collectors.toList());
+
+        timeList.forEach(timeKey -> {
+            List<InstructionJoinVo> joinVoList = joinVoMap.get(timeKey);
+            InstructionJoinVo addJoinVo;
+            if (CollectionUtil.isNotEmpty(joinVoList)) {
+                //日志合并
+                addJoinVo = joinVoList.get(0);
+                addJoinVo.setSendDescList(joinVoList.stream().sorted(Comparator.comparing(InstructionJoinVo::getInsertTime)).map(item -> item.getSendDesc()).collect(Collectors.toList()));
+            } else {
+                addJoinVo = InstructionJoinVo.emptyVo(timeKey);
+            }
+            addJoinVo.setParaDataGroup(paramDataMap.getOrDefault(addJoinVo.getSatelliteTimeFmt(), emptyList).stream().collect(Collectors.toMap(BParamData::getParamId, e -> e)));
+            retList.add(addJoinVo);
+        });
+        return retList;
+    }
 }

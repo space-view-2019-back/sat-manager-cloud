@@ -47,10 +47,24 @@ public class AESUtil {
         for (byte b : encryptedBytes) {
             sb.append(String.format("%02x", b));
         }
-        log.info("加密前长度{}，内容{}", plainText.length(), plainText);
-        log.info("=================");
-        log.info("加密后长度{}，内容{}", sb.length(), sb.toString());
-        return sb.toString();
+        return sb.toString().toUpperCase();
+    }
+
+    public static String aesCbcNoPaddingDecrypt(String key, String plainText) throws Exception {
+        SecretKeySpec keySpec = new SecretKeySpec(HexUtil.hexToBytes(key.toUpperCase()), "AES");
+        byte[] plainTextBytes = HexUtil.hexToBytes(plainText.toUpperCase());
+        Cipher cipher = Cipher.getInstance("AES/ECB/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, keySpec);
+        byte[] encryptedBytes = cipher.doFinal(plainTextBytes);
+        StringBuilder sb = new StringBuilder();
+        for (byte b : encryptedBytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString().toUpperCase();
+    }
+
+    public static void main(String[] args) throws Exception {
+        aesCbcNoPaddingDecrypt("2b7e151628aed2a6abf7158809cf4f3c", "3ad77bb40d7a3660a89ecaf32466ef97");
     }
 
 

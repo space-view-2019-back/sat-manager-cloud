@@ -1,9 +1,13 @@
 package com.ht.cloud.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.ht.cloud.model.dto.ins.InsJoinParamDTO;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
+import com.ht.cloud.model.vo.ins.InstructionJoinVo;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 /**
  * <p>
@@ -19,4 +23,5 @@ public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPl
     void updateUploadInstructionSort(@Param("satelliteId") Long satelliteId, @Param("sort") Integer sort);
 
 
+    List<InstructionJoinVo> queryInsSendLog(InsJoinParamDTO query);
 }

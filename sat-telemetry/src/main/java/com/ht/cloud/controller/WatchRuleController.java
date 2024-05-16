@@ -17,7 +17,6 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,8 +36,6 @@ public class WatchRuleController {
     private IBWatchRuleService watchRuleService;
     @Autowired
     private TelemetryFrameController telemetryFrameController;
-    @Value("${spring.application.name}")
-    private String applicationName;
 
     @PostMapping(value = "/resetCache")
     @SaCheckPermission(value = "内部使用")
@@ -52,7 +49,7 @@ public class WatchRuleController {
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal) {
         try {
-            boolean isParamQuery = CacheManager.isParamQuery(applicationName);
+            boolean isParamQuery = CacheManager.isParamQuery();
             log.info("当前服务是否为参数查询 【{}】", isParamQuery);
             if (!isParamQuery) {
                 log.info("当前服务不支持参数统计回放");

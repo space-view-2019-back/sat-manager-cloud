@@ -243,25 +243,26 @@ public class TelemetryFrameController {
         }
         /* 遥测解析 */
         callMqTelemetryFrame(satelliteId, telemetryFrameList, config);
-        return CommonResponse.error(String.format("正在回放：%s，共 % 帧 ", satellite.getCnName(), telemetryFrameList.size()));
+        return CommonResponse.error(String.format("正在回放：%s，共 %s 帧 ", satellite.getCnName(), telemetryFrameList.size()));
     }
 
     private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
-        for (String telemetryFrame : telemetryFrameList) {
-            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
-            try {
-                /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
-                } else {
-                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            for (String telemetryFrame : telemetryFrameList) {
+                TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
+                try {
+                    /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
+                    if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
+                    } else {
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                    }
+                } catch (Exception e) {
+                    log.error("遥测帧解析异常", e);
                 }
-            } catch (Exception e) {
-                log.error("遥测帧解析异常", e);
+                ThreadUtil.safeSleep(playBackConfig.getInterval());
             }
-            ThreadUtil.safeSleep(playBackConfig.getInterval());
-        }
-
+        });
     }
 
     @RequestMapping("/playBackByDat")

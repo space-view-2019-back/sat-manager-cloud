@@ -2,11 +2,13 @@ package com.ht.cloud.model.bo.instruction;
 
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.model.entity.BDataBlockType;
 import com.ht.cloud.model.entity.BDataBlockTypeDetail;
 import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.enums.RadixEnum;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 
@@ -25,13 +27,18 @@ public class NormalInstruction extends BaseInstruction {
     private String addressCode; // 地址同步字
     private String satCode; // 航天器标识字
     private String xorKey; // 异或字
+    private String aesId; // 加密卫星ID
     private LocalDateTime baseTime; // 基准时间
     private Map<String, String> methodCodeMap; // 不对指令长度对应的方式字
 
     public NormalInstruction(String addressCode, String satCode, String xorKey, Map<String, String> methodCodeMap, LocalDateTime baseTime) {
         this.addressCode = addressCode;
         this.satCode = satCode;
-        this.xorKey = xorKey;
+        String[] xorKeyInfos = xorKey.split("@");
+        if (xorKeyInfos.length == 2) {
+            aesId = xorKeyInfos[1];
+        }
+        this.xorKey = xorKeyInfos[0];
         this.methodCodeMap = methodCodeMap;
         this.baseTime = baseTime;
     }
@@ -46,6 +53,7 @@ public class NormalInstruction extends BaseInstruction {
         String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = "CC"; // 方式字
+        directIns = aesEncrypted(directIns);
         return StrUtil.concat(true, bootCode, addressCode, methodCode, directIns);
     }
 
@@ -353,21 +361,29 @@ public class NormalInstruction extends BaseInstruction {
         String bootCode = HexUtil.binToHex(StrUtil.repeat("10", 128 >> 1)); // 引导码
         String addressCode = this.addressCode; // 地址同步字
         String methodCode = this.calcMethodCode(data); // 计算方式字
-        String[] xorKeyInfos = this.xorKey.split("@");
-        if (xorKeyInfos.length == 2) {
-            try {
-                data = AESUtil.aesCbcNoPaddingEncrypt(xorKeyInfos[1], data).toUpperCase();
-            } catch (Exception e) {
-                log.error(addressCode + "==>>  AES 加密失败");
-            }
-        }
         /* 内容加扰 */
-        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, xorKeyInfos[0], RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
+        String encryptedData = CalculateUtil.xor(data, RadixEnum.HEX, xorKey, RadixEnum.HEX, RadixEnum.HEX); // 加扰后注入数据
+        encryptedData = aesEncrypted(encryptedData);
         /* 计算CRC */
         CRC16CCITTFalse crc16CCITTFalse = new CRC16CCITTFalse();
         crc16CCITTFalse.update(HexUtil.hexToBytes(encryptedData));
         String crc = StrUtil.padPre(crc16CCITTFalse.getHexValue().toUpperCase(), 4, '0');
         return StrUtil.concat(true, bootCode, addressCode, methodCode, encryptedData, crc);
+    }
+
+    private String aesEncrypted(String encryptedData) {
+        if (ObjectUtil.isNotNull(aesId)) {
+            Object aesObj = SpringUtil.getBean(IRedisService.class).hGet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, aesId);
+            if (ObjectUtil.isNotNull(aesObj)) {
+                try {
+                    /*加密*/
+                    encryptedData = AESUtil.aesCbcNoPaddingEncrypt(aesObj.toString(), encryptedData);
+                } catch (Exception e) {
+                    log.error(addressCode + "==>>  AES 加密失败");
+                }
+            }
+        }
+        return encryptedData;
     }
 
     @Override

@@ -15,6 +15,7 @@ import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.ServiceLogTypeEnum;
 import com.ht.cloud.model.vo.SatelliteTotalVo;
+import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -534,6 +535,31 @@ public class SatelliteController {
             CommonResponse.success(satelliteService.lambdaQuery().select(BSatellite::getCnName, BSatellite::getId).in(BSatellite::getId, satelliteIdSet).list());
         }
         return CommonResponse.success();
+    }
+
+    /**
+     * 卫星授权选择框
+     *
+     * @return
+     */
+    @RequestMapping(value = "/getAuthSatSelectList")//#AIT(getStyleBatchSateliteList)
+    public CommonResponse<List<SelectVO>> getAuthSatSelectList() {
+        Set<Long> satelliteIdSet = satelliteService.getAssignSatelliteId();
+        if (CollectionUtil.isNotEmpty(satelliteIdSet)) {
+            List<BSatellite> satelliteList = satelliteService.lambdaQuery().select(BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getSort, BSatellite::getId)
+                    .in(BSatellite::getId, satelliteIdSet).list();
+            Map<Long, List<BSatellite>> sateGroupList = satelliteList.stream().collect(Collectors.groupingBy(BSatellite::getConstellationId));
+            List<SelectVO> selectVOS = new ArrayList<>();
+            constellationService.lambdaQuery().in(BConstellation::getId, satelliteList.stream().map(BSatellite::getConstellationId).collect(Collectors.toSet())).orderByDesc(BConstellation::getConstellationName).list().forEach(item -> {
+                SelectVO colSelect = new SelectVO(item.getConstellationName());
+                selectVOS.add(colSelect);
+                sateGroupList.get(item.getId()).stream().sorted(Comparator.comparing(BSatellite::getSort)).forEach(satItem -> {
+                    colSelect.getChildren().add(new SelectVO(satItem.getCnName(), satItem.getId()));
+                });
+            });
+            return CommonResponse.success(selectVOS);
+        }
+        return CommonResponse.error("未查询到授权卫星ID");
     }
 
 

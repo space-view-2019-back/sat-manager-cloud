@@ -9,6 +9,7 @@ import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
@@ -18,8 +19,12 @@ import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
+import com.ht.cloud.thread.EfParamPushThread;
+import com.ht.cloud.thread.HyParamPushThread;
 import com.ht.cloud.utils.*;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -243,10 +248,45 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
+    /**
+     * 上下行秘钥存储
+     * key  卫星ID 遥控/遥测   +  序号
+     * value    秘钥
+     */
+    private static Map<String, String> satelliteAesKeyMap;
+
+    /**
+     * 卫星正在使用的AES秘钥
+     */
+    @Getter
+    private static Map<Long, String> satelliteUseAesKeyMap = new HashMap<>();
+    @Getter
+    private static boolean isParamQuery;
+    /*******************推送线程缓存*********************/
+    private static HyParamPushThread hyParamPushThread;
+    private static EfParamPushThread efParamPushThread;
+    /*******************注解信息加载*********************/
+    @Value("${spring.application.name}")
+    private String applicationName;
+
+    public static void pushParamData(List<BPackageData> packageDataList) {
+        hyParamPushThread.addData(packageDataList);
+        efParamPushThread.addData(packageDataList);
+    }
+
+    private static String getAesKeyFmt(Long satelliteId, boolean isTelemetry, int keySeq) {
+        return String.format("%s_%s_%s", satelliteId, isTelemetry, keySeq);
+    }
+
+    public static String getCacheAesKey(Long satelliteId, boolean isTelemetry, int keySeq) {
+        return satelliteAesKeyMap.get(getAesKeyFmt(satelliteId, isTelemetry, keySeq));
+    }
+
     @Override
     public void run(String... args) {
         /* 等待ServiceUtil初始化完毕 */
         log.info("========遥测解析微服务热点数据开始创建...==========");
+        initApplicationAttribute();
         buildSatelliteCache();
         buildSatIdPkgListCache();
         buildPkgFlagPkgsCache();
@@ -261,6 +301,33 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         buildParamIdBParamCache();
         buildParamIdProtocolParamCache();
         log.info("========遥测解析微服务热点数据创建完毕==========");
+//        log.info("========遥测解析微服务加载推送线程==========");
+//        loadingPushThread();
+//        log.info("========遥测解析微服务加载推送线程完毕==========");
+        loadingAesKey();
+    }
+
+    private void loadingAesKey() {
+        satelliteAesKeyMap = new HashMap<>();
+        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
+        if (ObjectUtil.isNotNull(aesConfig)) {
+            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
+            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
+                log.info("========Aes秘钥加载========== {}", satIdInfos);
+                AtomicInteger sortAtomic = new AtomicInteger(0);
+                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
+                for (String aesKeyInfo : aesKeyData.split("#")) {
+                    String[] aesKeyInfos = aesKeyInfo.split("@");
+                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
+                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
+                    for (Object satObj : satIdInfos) {
+                        Long satId = Long.parseLong(satObj.toString());
+                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
+                    }
+                }
+            });
+        }
+        log.info("========Aes秘钥加载完毕========== ");
     }
 
     /**
@@ -1203,9 +1270,16 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return watchRuleIdCache.get(userId).get(ruleId);
     }
 
-    public static boolean isParamQuery(String applicationName) {
-        return "sat-telemetry".equals(applicationName);
+    private void loadingPushThread() {
+        hyParamPushThread = new HyParamPushThread();
+        CachedThreadPoolSingleton.getInstance().execute(hyParamPushThread);
+        efParamPushThread = new EfParamPushThread();
+        CachedThreadPoolSingleton.getInstance().execute(efParamPushThread);
     }
 
+    private void initApplicationAttribute() {
+        log.info("applicationName # {}", applicationName);
+        isParamQuery = "sat-telemetry".equals(applicationName);
+    }
 
 }

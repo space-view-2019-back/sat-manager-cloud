@@ -48,17 +48,17 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
          log.info("接口UTL#{}",httpRequest.getUrl());
          HttpResponse response =  httpRequest.execute();
          if(response.isOk()) {
-           String ret = response.body();
-           log.info("接口返回#{}",ret);
-           ReqResult<?> result = JacksonUtil.parseObject(ret, ReqResult.class);
-           if(result.getStatus()) {
-               if(classType == null) {
-                   return null;
-               }
-               return  JacksonUtil.parseObject(JacksonUtil.toJsonString(result.getData()), classType);
-           }else{
-               log.error("接口返回失败#{}",ret);
-           }
+             String ret = response.body();
+             log.info("接口返回#{}", ret);
+             if (classType == null) {
+                 return null;
+             }
+             ReqResult<?> result = JacksonUtil.parseObject(ret, ReqResult.class);
+             if (result.getStatus()) {
+                 return JacksonUtil.parseObject(JacksonUtil.toJsonString(result.getData()), classType);
+             } else {
+                 log.error("接口返回失败#{}", ret);
+             }
          }
          return null;
      }

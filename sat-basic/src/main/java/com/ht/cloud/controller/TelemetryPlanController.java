@@ -920,6 +920,23 @@ public class TelemetryPlanController {
 
 
     /**
+     * 根据地面站获取正在过境家的圈次信息
+     */
+    @PostMapping("/getReceiveTelemetry")
+    public CommonResponse<?> getReceiveTelemetry(@RequestParam Long stationId) {
+        List<BTelemetryPlan> telemetryPlanList = telemetryPlanService.lambdaQuery().select(BTelemetryPlan::getSatelliteId, BTelemetryPlan::getScheduledEndTime, BTelemetryPlan::getScheduledStartTime, BTelemetryPlan::getActualStartTime)
+                .eq(BTelemetryPlan::getReceiveStationId, stationId).isNotNull(BTelemetryPlan::getActualStartTime)
+                .isNull(BTelemetryPlan::getActualEndTime)
+                .orderByDesc(BTelemetryPlan::getActualStartTime)
+                .list();
+        if (CollectionUtil.isNotEmpty(telemetryPlanList)) {
+            return CommonResponse.success(telemetryPlanList.get(0));
+        }
+        return CommonResponse.success();
+    }
+
+
+    /**
      * 时间分组统计信息，起始时间，卫星ID
      */
     @RequestMapping("/getTimeGroupTotal")
