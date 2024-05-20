@@ -956,13 +956,16 @@ public class TelemetryPlanController {
      */
     @RequestMapping("/getTelemetryPlanTotal")
     @SaCheckPermission(value = {"transitInformation:display", "screen:screen"}, mode = SaMode.OR)
-    public CommonResponse<?> getTelemetryPlanTotal(boolean queryStation) {
+    public CommonResponse<?> getTelemetryPlanTotal(boolean queryStation, Long satelliteId) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startTime = LocalDateTimeUtil.beginOfDay(now.minusDays(1)), endTime = LocalDateTimeUtil.endOfDay(now.plusDays(1));
 
         Set<Long> satelliteSet = satelliteController.getAuthSatelliteId("screen").getInfo();
         if (CollectionUtil.isEmpty(satelliteSet)) {
             return CommonResponse.success(TelemetryTotalVo.builder().build());
+        }
+        if (ObjectUtil.isNotNull(satelliteId)) {
+            satelliteSet.remove(satelliteId);
         }
         List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery()
                 .in(BTelemetryPlan::getSatelliteId, satelliteSet)

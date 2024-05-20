@@ -232,9 +232,10 @@ public class ParamController {
      */
     @RequestMapping("/getParamTotal")
     @SaCheckPermission(value = "screen:screen")
-    public CommonResponse<ParamTotalVo> getParamTotal() {
+    public CommonResponse<ParamTotalVo> getParamTotal(Long satelliteId) {
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getStatus, BSatellite::isError, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getLabelName, BSatellite::getLaunchTime, BSatellite::getAvatar, BSatellite::getRetireTime)
+                .eq(ObjectUtil.isNotNull(satelliteId), BSatellite::getId, satelliteId)
                 .isNotNull(BSatellite::getLaunchTime).list();
         Long errorCount = satelliteList.stream().filter(item -> item.isError()).count();
         Long normalCount = satelliteList.size() - errorCount;
