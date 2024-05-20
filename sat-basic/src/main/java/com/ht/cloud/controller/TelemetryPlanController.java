@@ -876,14 +876,17 @@ public class TelemetryPlanController {
         Map<Long, List<BTelemetryPlan>> planGroup = telemetryPlanService.lambdaQuery().ge(BTelemetryPlan::getScheduledStartTime, LocalDateTimeUtil.beginOfDay(LocalDateTime.now()))
                 .isNotNull(BTelemetryPlan::getCaretakerUserId).list()
                 .stream().collect(Collectors.groupingBy(BTelemetryPlan::getCaretakerUserId));
-        List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getPosition, SUser::getNickname, SUser::getAvatar, SUser::getMobile).in(SUser::getId, planGroup.keySet()).orderByDesc(SUser::getId).list();
-        userList.forEach(item -> {
-            List<BTelemetryPlan> planList = planGroup.get(item.getId());
-            Collections.sort(planList, Comparator.comparing(BTelemetryPlan::getScheduledEndTime));
-            item.setCaretakerTime(planList.get(0).getScheduledEndTime());
-        });
-        Collections.sort(userList, Comparator.comparing(SUser::getCaretakerTime));
-        return CommonResponse.success(userList);
+        if (CollectionUtil.isNotEmpty(planGroup)) {
+            List<SUser> userList = userService.lambdaQuery().select(SUser::getId, SUser::getPosition, SUser::getNickname, SUser::getAvatar, SUser::getMobile).in(SUser::getId, planGroup.keySet()).orderByDesc(SUser::getId).list();
+            userList.forEach(item -> {
+                List<BTelemetryPlan> planList = planGroup.get(item.getId());
+                Collections.sort(planList, Comparator.comparing(BTelemetryPlan::getScheduledEndTime));
+                item.setCaretakerTime(planList.get(0).getScheduledEndTime());
+            });
+            Collections.sort(userList, Comparator.comparing(SUser::getCaretakerTime));
+            return CommonResponse.success(userList);
+        }
+        return CommonResponse.error("未配置值班人员");
     }
 
     /**
