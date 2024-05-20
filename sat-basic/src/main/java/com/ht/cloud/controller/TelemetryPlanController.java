@@ -39,6 +39,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -994,10 +995,22 @@ public class TelemetryPlanController {
                 soonStartCount = new AtomicInteger(0),
                 unStartCount = new AtomicInteger(0);
         int threshold = 10;
+        Set<Long> userIdSet = planList.stream().filter(item -> ObjectUtil.isNotNull(item.getCaretakerUserId())).map(item -> item.getCaretakerUserId()).collect(Collectors.toSet());
+        Map<Long, SUser> userMap = new HashMap<>();
+        if (CollectionUtil.isNotEmpty(userIdSet)) {
+            userMap = userService.lambdaQuery().select(SUser::getId, SUser::getMobile, SUser::getNickname, SUser::getPosition).in(SUser::getId, userIdSet)
+                    .list().stream().collect(Collectors.toMap(SUser::getId, Function.identity()));
+            userMap.forEach((userId, userInfo) -> {
+                userInfo.setMobile(userInfo.getMobile().substring(0, 8) + "****");
+            });
+        }
         for (BTelemetryPlan item : planList) {
             item.setStationInfo(stationMap.getOrDefault(item.getReceiveStationId(), "未知-未知"));
             item.setHasError(redisService.hasKey(String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_PLAN_ERROR, item.getId())));
             item.setSatellite(satelliteMap.get(item.getSatelliteId()));
+            if (ObjectUtil.isNotNull(item.getCaretakerUserId())) {
+                item.setCaretakerUser(userMap.get(item.getCaretakerUserId()));
+            }
             long betweenMinutes = LocalDateTimeUtil.between(now, item.getScheduledStartTime(), ChronoUnit.MINUTES);
             item.setBetweenMinutes(betweenMinutes);
             if (ObjectUtil.isNotNull(item.getActualStartTime())) {
