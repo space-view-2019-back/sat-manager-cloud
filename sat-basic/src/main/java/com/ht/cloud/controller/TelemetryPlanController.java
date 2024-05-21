@@ -998,7 +998,7 @@ public class TelemetryPlanController {
         Set<Long> userIdSet = planList.stream().filter(item -> ObjectUtil.isNotNull(item.getCaretakerUserId())).map(item -> item.getCaretakerUserId()).collect(Collectors.toSet());
         Map<Long, SUser> userMap = new HashMap<>();
         if (CollectionUtil.isNotEmpty(userIdSet)) {
-            userMap = userService.lambdaQuery().select(SUser::getId, SUser::getMobile, SUser::getNickname, SUser::getPosition).in(SUser::getId, userIdSet)
+            userMap = userService.lambdaQuery().select(SUser::getId, SUser::getMobile, SUser::getNickname, SUser::getAvatar, SUser::getPosition).in(SUser::getId, userIdSet)
                     .list().stream().collect(Collectors.toMap(SUser::getId, Function.identity()));
             userMap.forEach((userId, userInfo) -> {
                 userInfo.setMobile(userInfo.getMobile().substring(0, 8) + "****");
