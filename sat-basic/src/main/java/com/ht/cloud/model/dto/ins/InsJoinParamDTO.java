@@ -4,9 +4,11 @@ import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ht.cloud.model.dto.PageDTO;
+import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -24,25 +26,23 @@ public class InsJoinParamDTO extends PageDTO<RTelemetryPlanInstruction> {
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 主关联(卫星ID_指令ID)
-     */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @NotNull(message = "主关联ID必传")
-    private List<String> mainList;
+    @NotEmpty(message = "主关联ID必传")
+    private List<Long> mainList;
 
     /**
      * 被关联（卫星ID_参数ID）
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @NotNull(message = "被关联ID必传")
-    private List<String> subList;
+    @NotEmpty(message = "被关联ID必传")
+    private List<Long> subList;
 
     /**
      * 开始时间
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @NotNull
     private LocalDateTime startTime;
 
     /**
@@ -50,14 +50,20 @@ public class InsJoinParamDTO extends PageDTO<RTelemetryPlanInstruction> {
      */
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN, timezone = "GMT+8")
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private LocalDateTime  endTime;
+    @NotNull
+    private LocalDateTime endTime;
 
     /**
      * 关联时间
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @Max(value = 6000,message = "关联时间长度(1-6000))")
-    @Min(value = 1,message = "关联时间长度(1-6000))")
-    private Integer  joinTime;
+    @Max(value = 180)
+    @Min(value = 1)
+    private Integer joinTime = 30;
+
+
+    public QueryParamDataDTO transQuery(LocalDateTime startTime, LocalDateTime endTime) {
+        return new QueryParamDataDTO(subList, startTime, endTime);
+    }
 
 }

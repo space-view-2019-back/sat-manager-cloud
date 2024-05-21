@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.bo.RUserSubscribeBO;
 import com.ht.cloud.model.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.model.dto.user.QueryUserScreenMessageDTO;
 import com.ht.cloud.model.entity.RUserMessage;
 import com.ht.cloud.model.entity.RUserSubscribeMessage;
 import org.apache.ibatis.annotations.Param;
@@ -43,4 +44,6 @@ public interface RUserSubscribeMessageMapper extends BaseMapper<RUserSubscribeMe
             " AND #{query.endTime} " +
             "WHERE  rum.msg_type = #{query.msgType} limit 50")
     List<RUserMessage> getUserMessage(@Param("query") QueryUserMessageDTO query);
+
+    List<RUserMessage> getUserScreenMessage(@Param("query") QueryUserScreenMessageDTO query);
 }

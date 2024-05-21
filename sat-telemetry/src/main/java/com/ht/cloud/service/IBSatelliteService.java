@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BSatellite;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -14,5 +15,10 @@ import java.util.List;
  * @since 2021-03-22
  */
 public interface IBSatelliteService extends IService<BSatellite> {
+
     List<BSatellite> queryAll();
+
+    Map<Long, String> pushHySatelliteMap();
+
+    Map<Long, String> pushEfSatelliteMap();
 }

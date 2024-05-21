@@ -7,6 +7,7 @@ import com.ht.cloud.dao.mapper.BParamMapper;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.utils.StrUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -21,6 +22,10 @@ import java.util.List;
  */
 @Service
 public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> implements IBParamService {
+
+    @Autowired
+    private BParamMapper paramMapper;
+
     /**
      * 根据卫星id获取所有的参数
      *
@@ -41,5 +46,15 @@ public class BParamServiceImpl extends ServiceImpl<BParamMapper, BParam> impleme
                 .eq(null != satelliteId, BParam::getSatelliteId, satelliteId)
                 .orderByAsc(BParam::getParaCode);
         return this.list(lambdaQuery);
+    }
+
+    @Override
+    public void dropRoleParam(List<Long> paramIdList) {
+        paramMapper.dropRoleParam(paramIdList);
+    }
+
+    @Override
+    public void dropUserParam(List<Long> paramIdList) {
+        paramMapper.dropUserParam(paramIdList);
     }
 }

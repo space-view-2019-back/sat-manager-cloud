@@ -3,13 +3,17 @@ package com.ht.cloud.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.io.IoUtil;
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BFrameData;
@@ -25,18 +29,25 @@ import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.telemetry.FrameQualityData;
 import com.ht.cloud.utils.*;
+import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.net.URLEncoder;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -230,28 +241,28 @@ public class TelemetryFrameController {
         if (CollectionUtil.isEmpty(telemetryFrameList)) {
             return CommonResponse.error("传入数据中不存在遥测帧数据！");
         }
-
         /* 遥测解析 */
         callMqTelemetryFrame(satelliteId, telemetryFrameList, config);
-        return CommonResponse.success();
+        return CommonResponse.error(String.format("正在回放：%s，共 %s 帧 ", satellite.getCnName(), telemetryFrameList.size()));
     }
 
     private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
-        for (String telemetryFrame : telemetryFrameList) {
-            TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
-            try {
-                /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
-                if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
-                } else {
-                    rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            for (String telemetryFrame : telemetryFrameList) {
+                TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
+                try {
+                    /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
+                    if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
+                    } else {
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                    }
+                } catch (Exception e) {
+                    log.error("遥测帧解析异常", e);
                 }
-            } catch (Exception e) {
-                log.error("遥测帧解析异常", e);
+                ThreadUtil.safeSleep(playBackConfig.getInterval());
             }
-            ThreadUtil.safeSleep(playBackConfig.getInterval());
-        }
-
+        });
     }
 
     @RequestMapping("/playBackByDat")
@@ -286,6 +297,119 @@ public class TelemetryFrameController {
             return CommonResponse.error("遥测帧回放失败！");
         }
     }
+
+    /**
+     * @param file            文件流
+     * @param interval        回放间隔
+     * @param healthCheck     是否参数健康判读
+     * @param pushByWebsocket 是否WebSocket推送
+     * @param insertTime      插入时间（yyyy-MM-dd HH:mm:ss）
+     * @return
+     */
+    @RequestMapping("/playBackByRemoteFile")
+    public CommonResponse<?> playBackByRemoteFile(@RequestParam MultipartFile file,
+                                                  @RequestParam Integer interval,
+                                                  @RequestParam boolean healthCheck,
+                                                  @RequestParam boolean pushByWebsocket,
+                                                  @RequestParam String insertTime) {
+        LocalDateTime checkTime = null;
+        try {
+            checkTime = LocalDateTimeUtil.parse(insertTime, DatePattern.NORM_DATETIME_PATTERN);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("文件解析失败！");
+        }
+        CommonResponse<FrameExtract> extractRet = extractFileData(file);
+        if (!extractRet.isStatus()) {
+            return extractRet;
+        }
+        FrameExtract frameExtract = extractRet.getInfo();
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(IdUtil.getSnowflakeNextId(),
+                Timestamp.from(checkTime.atZone(ZoneId.of("Asia/Shanghai")).toInstant()),
+                TelemetryParseConfig.DataTypeEnum.PLAYBACK, Boolean.FALSE);
+        parseConfig.setHealthCheck(healthCheck);
+        parseConfig.setPushByWebsocket(pushByWebsocket);
+        FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(frameExtract.getSatellite().getId(), frameExtract.getHexData(), interval, parseConfig);
+        return playBackByString(config);
+    }
+
+
+    @RequestMapping("/aitFrameExtract")
+    public CommonResponse<?> aitFrameExtract(@RequestParam MultipartFile file, HttpServletResponse response) {
+        CommonResponse<FrameExtract> extractRet = extractFileData(file);
+        if (!extractRet.isStatus()) {
+            return extractRet;
+        }
+        FrameExtract frameExtract = extractRet.getInfo();
+        Pattern pattern = Pattern.compile(frameExtract.getSatellite().getRegularFrameParseConfig().getFrameRegex());
+        Matcher matcher = pattern.matcher(frameExtract.getHexData());
+        AtomicInteger frameCount = new AtomicInteger();
+        StringBuilder frameBuilder = new StringBuilder();
+        while (matcher.find()) {
+            frameCount.incrementAndGet();
+            frameBuilder.append(matcher.group());
+        }
+        /* 校验帧数据是否存在 */
+        if (frameCount.get() < 0) {
+            return CommonResponse.error("传入数据中不存在遥测帧数据！");
+        }
+        log.info("{}#提取到遥测帧#{}", frameExtract.getSatellite().getCnName(), frameCount.get());
+        String tempName = frameExtract.getSatellite().getEnName() + "_" + UUID.randomUUID() + ".dat";
+        writeFile(response, tempName, frameBuilder);
+        return CommonResponse.success();
+    }
+
+    private void writeFile(HttpServletResponse response, String fileName, StringBuilder frameBuilder) {
+        try {
+            String utfName = URLEncoder.encode(fileName, "UTF-8");
+//            response.setContentType("application/vnd.ms-excel;charset=UTF-8");
+            response.setHeader("Content-Disposition", "attachment;filename=" + utfName);
+            response.setHeader("File-Name", utfName);
+            response.setHeader("Output-Stream", Boolean.TRUE.toString());
+            response.setHeader("Access-Control-Expose-Headers", "Content-Disposition,File-Name");
+            ServletOutputStream outputStream = response.getOutputStream();
+            outputStream.write(HexUtil.hexToBytes(frameBuilder.toString()));
+            outputStream.close();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+
+    }
+
+    private CommonResponse<FrameExtract> extractFileData(MultipartFile file) {
+        String syncCode = "1ACFFC1D", hexData = null;
+        try {
+            hexData = ByteUtil.toHex(IoUtil.readBytes(file.getInputStream()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return CommonResponse.error("文件解析失败！");
+        }
+        if (StrUtil.isEmpty(hexData)) {
+            return CommonResponse.error("文件过小");
+        }
+        String frameData = hexData.substring(0, 1024 * 2);
+        int syncIdx = frameData.lastIndexOf(syncCode);
+        if (syncIdx < 0) {
+            return CommonResponse.error("文件不规范");
+        }
+        syncIdx = syncIdx + syncCode.length();
+        String signCode = frameData.substring(syncIdx, syncIdx + 4);
+        BSatellite curSat = null;
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, Boolean.TRUE)
+                .eq(BSatellite::getFrameType, BSatellite.FrameTypeEnum.REGULAR)
+                .isNotNull(BSatellite::getSignCode).list();
+        for (BSatellite satellite : satelliteList) {
+            if (satellite.getSignCode().equals(signCode)) {
+                curSat = satellite;
+                break;
+            }
+        }
+        if (ObjectUtil.isNull(curSat)) {
+            return CommonResponse.error("未适配到卫星进行解析");
+        }
+        return CommonResponse.success(new FrameExtract(hexData, curSat));
+    }
+
 
     @RequestMapping("/playBackObsDat")
     @SaCheckPermission(value = "taskManagement:manage")
@@ -328,4 +452,5 @@ public class TelemetryFrameController {
         }
         return CommonResponse.success(DateUtil.toLocalDateTime(bFrameData.getSatelliteTime()));
     }
+
 }

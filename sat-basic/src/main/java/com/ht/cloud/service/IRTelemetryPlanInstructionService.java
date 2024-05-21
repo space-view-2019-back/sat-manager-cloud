@@ -1,11 +1,11 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.dto.PageDTO;
 import com.ht.cloud.model.dto.ins.InsJoinParamDTO;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.model.vo.ins.InsLogJoinParamVO;
+import com.ht.cloud.model.vo.ins.InstructionJoinVo;
+
+import java.util.List;
 
 /**
  * <p>
@@ -19,5 +19,5 @@ public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPl
 
     void updateUploadInstructionSort(Long satelliteId, Integer sort);
 
-    CommonResponse<PageDTO<InsLogJoinParamVO>> joinParam(InsJoinParamDTO query);
+    List<InstructionJoinVo> joinParam(InsJoinParamDTO query);
 }

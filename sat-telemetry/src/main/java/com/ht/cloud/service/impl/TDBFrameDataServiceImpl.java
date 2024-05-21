@@ -66,4 +66,5 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     public BFrameData queryLatestSatelliteTime(Long satelliteId, TelemetryTypeEnum[] typeEnums, LocalDateTime t0) {
         return frameDataMapper.queryLatest(satelliteId, typeEnums, DateUtil.getUnixTime(t0));
     }
+
 }

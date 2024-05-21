@@ -1313,7 +1313,7 @@ public class InstructionController {
             // 这里先写指令日志
             SServiceLog logInfo = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.INSTRUCTION_DATA_TRANS,
                     String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
-                    null, satelliteId);
+                    telemetryId, satelliteId);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
             if (ObjectUtil.isNotNull(logInfo)) {
                 return CommonResponse.success("已写入日志");

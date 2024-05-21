@@ -9,6 +9,7 @@ import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.CollectionUtil;
+import com.ht.cloud.utils.DateUtil;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -31,7 +32,7 @@ import java.util.List;
 public class RegularTelemetryPackage extends BaseTelemetryPackage {
 
     private BPackage pkg;                   // 对应的遥测包
-    private BParam[] params;                // 遥测包对应的遥测参数
+    private List<BParam> params;                // 遥测包对应的遥测参数
 
     public RegularTelemetryPackage(Long taskId,
                                    BSatellite satellite, Timestamp insertTime,
@@ -160,8 +161,8 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
 
     public BPackageData unpack() {
         /* 判断遥测包内是否存在遥测参数 */
-        BParam[] bParams = this.getParams();
-        if (bParams == null) {
+        List<BParam> bParams = this.getParams();
+        if (CollectionUtil.isEmpty(bParams)) {
             log.error("{},无此类型包（{}）参数", this.satellite.getCnName(), this.pkg.getPkgCode());
             return null;
         }
@@ -189,12 +190,11 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
      *
      * @param params 需要解析的遥测参数
      */
-    private List<BParamData> unpackParams(BParam[] params) {
-        List<BParamData> paramDataList = new ArrayList<>(params.length);
+    private List<BParamData> unpackParams(List<BParam> params) {
+        List<BParamData> paramDataList = new ArrayList<>(params.size());
         for (BParam param : params) {
             Long paramId = param.getId();
             ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(paramId);
-
             try {
                 /* 开始解析参数 */
                 BParamData paramData = protocolParam.unpack(
@@ -353,9 +353,10 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
             });
         }
 
-        public void printPackages() {
+        public void printPackages(Timestamp satelliteTime) {
             StringBuilder stringBuilder = new StringBuilder(300);
-            stringBuilder.append("卫星[").append(this.satellite.getCnName()).append("]拆包成功，共拆出[").append(processPackages.size()).append("]个包:");
+            stringBuilder.append("卫星[").append(this.satellite.getCnName()).append("]拆包成功，星时")
+                    .append(DateUtil.formatAccurately(satelliteTime)).append("，共拆出[").append(processPackages.size()).append("]个包:");
             for (RegularTelemetryPackage handlePkg : processPackages) {
                 stringBuilder.append(" ■").append(handlePkg.getDelayFlag().getDesc()).append(handlePkg.getPkg().getPkgDesc());
             }

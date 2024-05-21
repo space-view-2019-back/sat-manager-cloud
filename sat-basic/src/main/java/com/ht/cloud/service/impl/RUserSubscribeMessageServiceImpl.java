@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.RUserSubscribeMessageMapper;
 import com.ht.cloud.model.bo.RUserSubscribeBO;
 import com.ht.cloud.model.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.model.dto.user.QueryUserScreenMessageDTO;
 import com.ht.cloud.model.entity.RUserMessage;
 import com.ht.cloud.model.entity.RUserSubscribeMessage;
 import com.ht.cloud.service.IRUserSubscribeMessageService;
@@ -40,6 +41,11 @@ public class RUserSubscribeMessageServiceImpl extends ServiceImpl<RUserSubscribe
     @Override
     public List<RUserMessage> getUserMessage(QueryUserMessageDTO query) {
         return userSubscribeMessageMapper.getUserMessage(query);
+    }
+
+    @Override
+    public List<RUserMessage> getUserScreenMessage(QueryUserScreenMessageDTO query) {
+        return userSubscribeMessageMapper.getUserScreenMessage(query);
     }
 
 }

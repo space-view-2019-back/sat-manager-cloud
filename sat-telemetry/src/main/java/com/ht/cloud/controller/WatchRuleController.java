@@ -17,7 +17,6 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,8 +36,6 @@ public class WatchRuleController {
     private IBWatchRuleService watchRuleService;
     @Autowired
     private TelemetryFrameController telemetryFrameController;
-    @Value("${spring.application.name}")
-    private String applicationName;
 
     @PostMapping(value = "/resetCache")
     @SaCheckPermission(value = "内部使用")
@@ -52,7 +49,7 @@ public class WatchRuleController {
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal) {
         try {
-            boolean isParamQuery = CacheManager.isParamQuery(applicationName);
+            boolean isParamQuery = CacheManager.isParamQuery();
             log.info("当前服务是否为参数查询 【{}】", isParamQuery);
             if (!isParamQuery) {
                 log.info("当前服务不支持参数统计回放");
@@ -84,9 +81,9 @@ public class WatchRuleController {
                 .pushByWebsocket(false)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(Long.valueOf("9"),
+        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(Long.valueOf("8"),
                 "qxsjcloud",
-                "plan_frame_dat/planFrameData_驭星_七台河站-7.5_海丝二号_2023年12月24日21时45分42秒.dat",
+                "plan_frame_dat/planFrameData_寰宇_寰宇鸡西7.3米站_滨湖号_2024年01月19日17时03分34秒.dat",
                 200, parseConfig);
         telemetryFrameController.playbackObsDat(config);
         return CommonResponse.success(parseConfig.getTelemetryPlanId());

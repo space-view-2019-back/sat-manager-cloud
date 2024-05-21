@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.bo.RUserSubscribeBO;
 import com.ht.cloud.model.dto.user.QueryUserMessageDTO;
+import com.ht.cloud.model.dto.user.QueryUserScreenMessageDTO;
 import com.ht.cloud.model.entity.RUserMessage;
 import com.ht.cloud.model.entity.RUserSubscribeMessage;
 
@@ -23,5 +24,7 @@ public interface IRUserSubscribeMessageService extends IService<RUserSubscribeMe
 
     List<RUserSubscribeMessage> queryUserUnreadMessage(Long userId);
 
-    List<RUserMessage>  getUserMessage(QueryUserMessageDTO query);
+    List<RUserMessage> getUserMessage(QueryUserMessageDTO query);
+
+    List<RUserMessage> getUserScreenMessage(QueryUserScreenMessageDTO query);
 }

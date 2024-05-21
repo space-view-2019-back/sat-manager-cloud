@@ -88,11 +88,11 @@ public class HealthCheckConsumer {
         if (CollectionUtil.isEmpty(packageDataList)) {
             return;
         }
-
+        /* 丢到会送线程里面，统一判断 */
+//        CacheManager.pushParamData(packageDataList);
         /* 获取基本属性 */
         TelemetryParseConfig parseConfig = message.getParseConfig();
         Timestamp frameInsertTime = message.getFrameInsertTime();
-
         /* 处理包数据 */
         List<BPackageData> pgPackageDataList = Collections.synchronizedList(new ArrayList<>());
         List<BPackageData> tdPackageDataList = Collections.synchronizedList(new ArrayList<>());
@@ -111,8 +111,6 @@ public class HealthCheckConsumer {
                         /* 参数判读 */
                         paramDataHealthCheck(parseConfig, packageData);
                         /* 待入库遥测包归类 */
-                        packageData.setParamDataList(null);
-                        packageData.setBPackage(null);
                         if (packageData.getCorrectedSatelliteTime() == null) {
                             tdPackageDataList.add(packageData);
                         } else {
@@ -211,7 +209,6 @@ public class HealthCheckConsumer {
 
         /* 开始进行健康判读 */
         BSatellite satellite = CacheManager.getSatellite(packageData.getBPackage().getSatelliteId());
-        TimerUtil.begin("参数判读");
         paramDataList.forEach(paramData -> {
             try {
                 /* 不需要判读直接推WebSocket */
@@ -245,7 +242,7 @@ public class HealthCheckConsumer {
                                     msgBuilder.append(errorMsg).append(MarkdownUtil.LINE_BREAK);
                                 });
                                 String errorMsg = msgBuilder.toString();
-                                RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, paramData.getParamId(), satellite, null);
+                                RUserMessage userMessage = new RUserMessage(2, handleWatchRule.getRuleTitle(), errorMsg, JacksonUtil.toJsonString(handleWatchRule.getJoinParamIdList()), satellite, null);
                                 userMessageList.add(userMessage);
                                 DingHandleConfigDTO dingHandleConfigDTO = handleWatchRule.getHandleConfig().getDingHandleConfig();
                                 userMessage.setDingHandleConfig(dingHandleConfigDTO);
@@ -258,7 +255,6 @@ public class HealthCheckConsumer {
                         CacheManager.getBParam(paramData.getParamId()).getParaCode()), e);
             }
         });
-        TimerUtil.finish("参数判读");
         // 参数数据推送至MQ转发至前端
         pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
         if (CollectionUtil.isNotEmpty(userMessageList)) {
@@ -338,11 +334,7 @@ public class HealthCheckConsumer {
                 .syncBatchSendOrderly(
                         RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
                         packageDataList.stream()
-                                .map(e -> {
-                                    e.setBPackage(null);
-                                    e.setParamDataList(null);
-                                    return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
-                                })
+                                .map(e -> MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build())
                                 .toList()
                 );
     }
@@ -356,11 +348,7 @@ public class HealthCheckConsumer {
                 .syncBatchSendOrderly(
                         RocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG,
                         packageDataList.stream()
-                                .map(e -> {
-                                    e.setBPackage(null);
-                                    e.setParamDataList(null);
-                                    return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
-                                })
+                                .map(e -> MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build())
                                 .toList()
                 );
     }

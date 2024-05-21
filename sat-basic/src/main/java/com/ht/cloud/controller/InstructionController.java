@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -19,13 +20,13 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.excel.ImportExcelConfig;
 import com.ht.cloud.model.dto.InstructionApplyInfoDTO;
-import com.ht.cloud.model.dto.PageDTO;
+import com.ht.cloud.model.dto.QuerySatelliteDTO;
 import com.ht.cloud.model.dto.ins.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.SelectVO;
-import com.ht.cloud.model.vo.ins.InsLogJoinParamVO;
 import com.ht.cloud.model.vo.ins.InstructionApplyLog;
+import com.ht.cloud.model.vo.ins.InstructionJoinVo;
 import com.ht.cloud.model.vo.ins.InstructionLogVo;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
@@ -50,6 +51,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -1126,17 +1128,33 @@ public class InstructionController {
     }
 
     /* 指令关联查询 */
-    @PostMapping
-    @RequestMapping("/joinParam")
-    @SaCheckPermission(value = "关闭")
-    public CommonResponse<PageDTO<InsLogJoinParamVO>> joinParam(@Valid @RequestBody InsJoinParamDTO query) {
-        if (ObjectUtil.isNull(query.getEndTime())) {
-            query.setEndTime(LocalDateTime.now());
+    @PostMapping("/joinParam")
+    public CommonResponse<List<InstructionJoinVo>> joinParam(@Valid @RequestBody InsJoinParamDTO query) {
+        long betweenHour = LocalDateTimeUtil.between(query.getStartTime(), query.getEndTime(), ChronoUnit.HOURS);
+        if (betweenHour > 24) {
+            return CommonResponse.error("查询周期不能超过24小时");
         }
-        if (ObjectUtil.isNull(query.getEndTime())) {
-            query.setEndTime(query.getEndTime().minusDays(7));
+        return CommonResponse.success(telemetryPlanInstructionService.joinParam(query));
+    }
+
+    /* 指令下拉列表 */
+    @PostMapping("/getSelectList")//#AIT(getCmdList)
+    public CommonResponse<List<SelectVO>> getSelectList(@Valid @RequestBody QuerySatelliteDTO query) {
+        Map<Long, List<BInstruction>> insGroupMap = instructionService.lambdaQuery().select(BInstruction::getId, BInstruction::getCode, BInstruction::getName, BInstruction::getGroupId)
+                .eq(BInstruction::getSatelliteId, query.getSatelliteId()).list().stream().collect(Collectors.groupingBy(BInstruction::getGroupId));
+        if (CollectionUtil.isEmpty(insGroupMap)) {
+            return CommonResponse.success();
         }
-        return telemetryPlanInstructionService.joinParam(query);
+        List<SelectVO> selectVOS = new ArrayList<>();
+        instructionGroupService.lambdaQuery().select(BInstructionGroup::getCode, BInstructionGroup::getName, BInstructionGroup::getId).eq(BInstructionGroup::getSatelliteId, query.getSatelliteId()).orderByAsc(BInstructionGroup::getCode).list().forEach(groupItem -> {
+            SelectVO colSelect = new SelectVO(groupItem.showCode());
+            selectVOS.add(colSelect);
+            insGroupMap.getOrDefault(groupItem.getId(), new ArrayList<>()).stream().sorted(Comparator.comparing(BInstruction::getCode)).forEach(insItem -> {
+                colSelect.getChildren().add(new SelectVO(insItem.getCode() + "_" + insItem.getName(), insItem.getId()));
+            });
+
+        });
+        return CommonResponse.success(selectVOS);
     }
 
 }

@@ -1348,4 +1348,18 @@ public class UserController {
         return CommonResponse.success(userSubscribeMessageService.getUserMessage(query));
     }
 
+    @PostMapping(value = "/getUserScreenMessage")
+    @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
+    public CommonResponse<?> getUserScreenMessage(@Valid @RequestBody QueryUserScreenMessageDTO query) {
+        LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(1);
+        if (ObjectUtil.isNull(query.getStartTime())) {
+            query.setStartTime(startTime);
+        }
+        if (ObjectUtil.isNull(query.getEndTime())) {
+            query.setEndTime(endTime);
+        }
+        query.setUserId(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success(userSubscribeMessageService.getUserScreenMessage(query));
+    }
+
 }

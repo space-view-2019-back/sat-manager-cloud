@@ -1,5 +1,6 @@
 package com.ht.cloud.model.entity;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.*;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -328,18 +329,18 @@ public class BSatellite implements Serializable {
     @TableField(exist = false)
     private ALNESFrameParseConfig alnesFrameParseConfig;
 
-    public void setFrameType(FrameTypeEnum frameType) {
-        this.frameType = frameType;
-        if (frameType != null) {
-            switch (frameType) {
-                case REGULAR:
-                    this.regularFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, RegularFrameParseConfig.class);
-                    break;
-                case ALNES:
-                    this.alnesFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, ALNESFrameParseConfig.class);
-                    break;
-            }
-        }
+    public static void main(String[] args) {
+        AesParseConfig aesParseConfig = new AesParseConfig();
+        aesParseConfig.setLockParamInfoA("YY0011#01");
+        aesParseConfig.setTelemetryEncryptInfoA("YY0026#01");
+        aesParseConfig.setInstructionEncryptInfoA("YY0027#01");
+        aesParseConfig.setEncryptSeqParamA("YY0028");
+
+        aesParseConfig.setLockParamInfoB("YY0039#01");
+        aesParseConfig.setTelemetryEncryptInfoB("YY0054#01");
+        aesParseConfig.setInstructionEncryptInfoB("YY0055#01");
+        aesParseConfig.setEncryptSeqParamB("YY0056");
+        System.out.println(JacksonUtil.toJsonString(aesParseConfig));
     }
 
     @Override
@@ -397,6 +398,24 @@ public class BSatellite implements Serializable {
         @JsonValue
         public Integer getType() {
             return type;
+        }
+    }
+
+    public void setFrameType(FrameTypeEnum frameType) {
+        this.frameType = frameType;
+        if (frameType != null) {
+            switch (frameType) {
+                case REGULAR:
+                    this.regularFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, RegularFrameParseConfig.class);
+                    if (ObjectUtil.isNotNull(regularFrameParseConfig.getAesParseConfig())) {
+                        regularFrameParseConfig.resetAesDataConfig();
+                        regularFrameParseConfig.getAesParseConfig().initCfg();
+                    }
+                    break;
+                case ALNES:
+                    this.alnesFrameParseConfig = JacksonUtil.parseObject(this.frameParseConfig, ALNESFrameParseConfig.class);
+                    break;
+            }
         }
     }
 
@@ -493,6 +512,8 @@ public class BSatellite implements Serializable {
          */
         private Integer checksumByteLen;
 
+        private AesParseConfig aesParseConfig;
+
         /**
          * 在设置frameRegex时，补全自动生成字段
          */
@@ -543,6 +564,102 @@ public class BSatellite implements Serializable {
             // 设置帧字节长度
             this.frameByteLen = byteIndex;
         }
+
+        public void resetAesDataConfig() {
+            //AES加密数据域为：帧数据域+差错控制域
+            checksumByteStart = dataByteLen;
+            dataByteLen = dataByteLen + checksumByteLen;
+        }
+    }
+
+    /**
+     * AES加密配置
+     */
+    @Data
+    public static class AesParseConfig {
+        /**
+         * 测控机下行配置(A)
+         */
+        private String lockParamInfoA;
+
+        /**
+         * 遥控明密状态(A)
+         */
+        private String telemetryEncryptInfoA;
+
+        /**
+         * 遥测明密状态(A)
+         */
+        private String instructionEncryptInfoA;
+
+        /**
+         * 活动密钥索引(A)
+         */
+        private String encryptSeqParamA;
+
+        /**
+         * 测控机下行配置(B)
+         */
+        private String lockParamInfoB;
+
+        /**
+         * 遥控明密状态(B)
+         */
+        private String telemetryEncryptInfoB;
+
+        /**
+         * 遥测明密状态(B)
+         */
+        private String instructionEncryptInfoB;
+
+        /**
+         * 活动密钥索引(B)
+         */
+        private String encryptSeqParamB;
+
+        /*=======实体转换=====*/
+
+        /**
+         * 测控机下行配置(A)(备用)
+         */
+        private AesParamParseConfig lockParamCfgA;
+
+        /**
+         * 遥控明密状态(A)
+         */
+        private AesParamParseConfig telemetryEncryptCfgA;
+
+        /**
+         * 遥测明密状态(A)
+         */
+        private AesParamParseConfig instructionEncryptCfgA;
+
+
+        /**
+         * 测控机下行配置(B)
+         */
+        private AesParamParseConfig lockParamCfgB;
+
+        /**
+         * 遥控明密状态(B)
+         */
+        private AesParamParseConfig telemetryEncryptCfgB;
+
+        /**
+         * 遥测明密状态(B)
+         */
+        private AesParamParseConfig instructionEncryptCfgB;
+
+        public void initCfg() {
+            this.lockParamCfgA = AesParamParseConfig.transEty(lockParamInfoA);
+            this.telemetryEncryptCfgA = AesParamParseConfig.transEty(telemetryEncryptInfoA);
+            this.instructionEncryptCfgA = AesParamParseConfig.transEty(instructionEncryptInfoA);
+
+            this.lockParamCfgB = AesParamParseConfig.transEty(lockParamInfoB);
+            this.telemetryEncryptCfgB = AesParamParseConfig.transEty(telemetryEncryptInfoB);
+            this.instructionEncryptCfgB = AesParamParseConfig.transEty(instructionEncryptInfoB);
+        }
+
     }
 
     /**
@@ -613,6 +730,31 @@ public class BSatellite implements Serializable {
             public String getType() {
                 return type;
             }
+        }
+    }
+
+    /**
+     * AES参数加密配置
+     */
+    @Data
+    public static class AesParamParseConfig {
+
+        /**
+         * 参数代号
+         */
+        private String pramCode;
+
+        /**
+         * 正确值(源码)
+         */
+        private String value;
+
+        public static AesParamParseConfig transEty(String cfgInfo) {
+            AesParamParseConfig aesParamParseConfig = new AesParamParseConfig();
+            String[] cfgInfos = cfgInfo.split("#");
+            aesParamParseConfig.setPramCode(cfgInfos[0]);
+            aesParamParseConfig.setValue(cfgInfos[1]);
+            return aesParamParseConfig;
         }
     }
 }
