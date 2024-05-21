@@ -14,7 +14,7 @@
         <if test="query.satelliteName != null">
             AND title ~ #{query.satelliteName}
         </if>
-        order by rum.insert_time desc limit 50
+        order by rum.insert_time asc limit 50
     </select>
 
 </mapper>
