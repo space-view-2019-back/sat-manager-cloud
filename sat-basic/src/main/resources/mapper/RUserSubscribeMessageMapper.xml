@@ -12,9 +12,9 @@
         rum.insert_time BETWEEN #{query.startTime} AND #{query.endTime}
         AND rum.msg_type in(1,4)
         <if test="query.satelliteName != null">
-            AND title ~ #{query.satelliteName}
+            AND title like #{query.satelliteName}
         </if>
-        order by rum.insert_time asc limit 50
+        order by rum.insert_time DESC limit 50
     </select>
 
 </mapper>
