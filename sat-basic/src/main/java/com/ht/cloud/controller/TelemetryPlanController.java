@@ -965,8 +965,12 @@ public class TelemetryPlanController {
         if (CollectionUtil.isEmpty(satelliteSet)) {
             return CommonResponse.success(TelemetryTotalVo.builder().build());
         }
+        if (!satelliteSet.contains(satelliteId)) {
+            return CommonResponse.error("无此卫星权限");
+        }
         if (ObjectUtil.isNotNull(satelliteId)) {
-            satelliteSet.remove(satelliteId);
+            satelliteSet.clear();
+            satelliteSet.add(satelliteId);
         }
         List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery()
                 .in(BTelemetryPlan::getSatelliteId, satelliteSet)
