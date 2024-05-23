@@ -96,7 +96,7 @@ public class BatchParamStatistics {
         // 构建参数历史查询条件
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
                 .paramIds(paramIdSet.toArray(new Long[0]))
-                .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME, TelemetryTypeEnum.DELAYED, TelemetryTypeEnum.CAN_REALTIME})
+                .paramTypes(new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME})
                 .timeType(TimeTypeEnum.SATELLITE_TIME)
                 .searchTimeRange(new LocalDateTime[]{startTime, endTime})
                 .showParamValue(true)
