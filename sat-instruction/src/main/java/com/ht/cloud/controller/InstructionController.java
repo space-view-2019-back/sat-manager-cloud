@@ -1315,9 +1315,9 @@ public class InstructionController {
                     String.format("telemetryId:%s,insertType:%s,insList:%s", telemetryId, insertType, insList),
                     telemetryId, satelliteId);
             rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, logInfo);
-            if (ObjectUtil.isNotNull(logInfo)) {
-                return CommonResponse.success("已写入日志");
-            }
+//            if (ObjectUtil.isNotNull(logInfo)) {
+//                return CommonResponse.success("已写入日志");
+//            }
             /* 先暂停*/
             CommonResponse<Object> susRet = suspendInsSending(telemetryId, user);
             if (!susRet.isStatus()) {
