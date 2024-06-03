@@ -19,10 +19,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 public interface SatTelemetryConsumerFeignService {
 
     /**
-     * 遥测帧回放
+     * 遥测帧回放(OBS)
      */
     @PostMapping("/telemetryFrame/playBackObsDat")
     CommonResponse<?> playBackObsDat(@RequestBody FramePlaybackConfig config);
+
+    /**
+     * 遥测帧回放(绝对地址)
+     */
+    @PostMapping("/telemetryFrame/playBackByFile")
+    CommonResponse<?> playBackByFile(@RequestBody FramePlaybackConfig config);
 
     /**
      * 遥测数据回放统计

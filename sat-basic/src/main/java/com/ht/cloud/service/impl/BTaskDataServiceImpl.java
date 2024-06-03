@@ -118,9 +118,24 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 taskData.getPathConfig(), taskData.getPath(),
                 Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
                 parseConfig);
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            satTelemetryConsumerFeignService.playBackObsDat(config);
-        });
+        //区分文件来源进行按需回放
+        switch (taskData.getPathType()) {
+            case OBS -> {
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    satTelemetryConsumerFeignService.playBackObsDat(config);
+                });
+            }
+            case LOCAL_ABSOLUTE -> {
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    satTelemetryConsumerFeignService.playBackByFile(config);
+                });
+            }
+            default -> {
+                return CommonResponse.error("暂不支持的文件存储类型## " + taskData.getPathType().getDesc());
+            }
+        }
+
+
         lambdaUpdate().set(BTaskData::getUpdateTime, LocalDateTime.now())
                 .set(BTaskData::getStatus, TaskDataStatusEnum.HANDLE_SUCCESS)
                 .set(BTaskData::getStatusDesc, TaskDataStatusEnum.HANDLE_SUCCESS.getDesc())

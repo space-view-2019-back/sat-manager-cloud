@@ -24,7 +24,6 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBPackageService;
-import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.RocketMQService;
 import com.ht.cloud.util.ServiceUtil;
 import com.ht.cloud.utils.*;
@@ -320,41 +319,17 @@ public class DataHandleThread extends Thread {
     }
 
     public void extractRS485Data(File datFile, BTaskData data485) {
+        //由于458数据已经进行拆分了，所以直接进行数据的提取,数据过多，直接入PG
         Long satelliteId = handleInfo.getHandleConfig().getSatelliteId();
         log.info("RS485总线数据提取");
         byte[] bytes = FileUtil.readBytes(datFile);
         if (bytes.length > 1) {
             String rawData = ByteUtil.toHex(bytes);
-            StringBuilder builder = new StringBuilder();
-            StringBuilder canFrameBuilder = new StringBuilder();
-            String frameRegex = "(1ACFFC7D)(4301|4308)(.{6})(FF)(.{4})(FFFF)(.{1760})(.{4})";
-            //匹配485数据和遥测帧数据
-            RegexUtil.getAll(frameRegex, rawData).forEach(frame -> {
-                Matcher matcher = RegexUtil.getMatcher(frameRegex, frame);
-                if (!matcher.find()) {
-                    return;
-                }
-                //485
-                if ("4301".equals(matcher.group(2))) {
-                    builder.append(matcher.group(7));
-                } else {
-                    canFrameBuilder.append(matcher.group(7));
-                }
-            });
-            //匹配遥测帧数据
-            if (canFrameBuilder.length() > 0) {
-                BSatellite satellite = SpringUtil.getBean(IBSatelliteService.class).getById(satelliteId);
-                List<String> telemetryFrames = extractCanTelemetryFrame(satellite, canFrameBuilder.toString());
-                log.info("遥测帧提取共 {} 条", telemetryFrames.size());
-                this.generateCanTelemetryFrameFile485(satellite, telemetryFrames);
-                canFrameBuilder.setLength(0);
-            }
-            String hex = builder.toString();
             List<BPackageData> packageDataList = new ArrayList<>();
-            packageDataList.addAll(DFHY01Process.extractGnssMeasurementPackages(hex));
-            packageDataList.addAll(DFHY01Process.extractGyroMeasurementFrames(hex));
-            packageDataList.addAll(DFHY01Process.extractStarSensorRawMeasurementFrames(hex));
-            packageDataList.addAll(DFHY01Process.extractStarAttitudeDataFrames(hex));
+            packageDataList.addAll(DFHY01Process.extractGnssMeasurementPackages(rawData));
+            packageDataList.addAll(DFHY01Process.extractGyroMeasurementFrames(rawData));
+            packageDataList.addAll(DFHY01Process.extractStarSensorRawMeasurementFrames(rawData));
+            packageDataList.addAll(DFHY01Process.extractStarAttitudeDataFrames(rawData));
             if (CollectionUtil.isNotEmpty(packageDataList)) {
                 Timestamp timestamp = new Timestamp(System.currentTimeMillis());
                 Map<String, Long> pkgFlagMap = SpringUtil.getBean(IBPackageService.class).lambdaQuery().select(BPackage::getPkgFlag, BPackage::getId).eq(BPackage::getSatelliteId, satelliteId).list().stream().collect(Collectors.toMap(BPackage::getPkgFlag, BPackage::getId));
@@ -373,10 +348,9 @@ public class DataHandleThread extends Thread {
                 for (BPackageData packageData : packageDataList) {
                     /* 将BPackageData置入数据同步队列 */
                     rocketMQService.asyncSendOrderly(
-                            RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
+                            RocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG,
                             JacksonUtil.toJsonString(packageData));
                 }
-
                 log.info("数据保存完成,耗时 {} s", timeInterval.intervalSecond());
             }
         }
