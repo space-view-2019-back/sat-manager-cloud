@@ -136,7 +136,7 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                             taskData.getPath(), Boolean.FALSE,
                             Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
                             parseConfig);
-                    satTelemetryConsumerFeignService.playBackByFile(config);
+                    satTelemetryConsumerFeignService.playBackByDat(config);
                 });
             }
             default -> {
