@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -102,6 +103,9 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     private CommonResponse<?> handleTelemetryFile(BTaskData taskData, TaskDataHandleDTO handleInfo) {
         LocalDateTime frameInsertTime = taskDataMapper.getFrameInsertTime(taskData.getTaskType().getType(), taskData.getTaskId());
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
+        if (ObjectUtil.isNull(frameInsertTime)) {
+            frameInsertTime = LocalDateTimeUtil.parse((CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME)), "yyyy-MM-dd HH:mm:ss");
+        }
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(taskData.getTaskId())
                 .frameInsertTime(DateUtil.toTimestamp(frameInsertTime))
