@@ -118,19 +118,24 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(taskData.getSatelliteId(),
-                taskData.getPathConfig(), taskData.getPath(),
-                Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
-                parseConfig);
+
         //区分文件来源进行按需回放
         switch (taskData.getPathType()) {
             case OBS -> {
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(taskData.getSatelliteId(),
+                            taskData.getPathConfig(), taskData.getPath(),
+                            Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
+                            parseConfig);
                     satTelemetryConsumerFeignService.playBackObsDat(config);
                 });
             }
             case LOCAL_ABSOLUTE -> {
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(taskData.getSatelliteId(),
+                            taskData.getPath(), Boolean.FALSE,
+                            Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
+                            parseConfig);
                     satTelemetryConsumerFeignService.playBackByFile(config);
                 });
             }
