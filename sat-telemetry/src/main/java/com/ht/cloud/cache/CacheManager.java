@@ -29,6 +29,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.*;
@@ -262,6 +263,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static Map<Long, String> satelliteUseAesKeyMap = new HashMap<>();
     @Getter
     private static boolean isParamQuery;
+    /**
+     * 临时路径的获取
+     */
+    @Getter
+    private static String tempPath = "";
     /*******************推送线程缓存*********************/
     private static HyParamPushThread hyParamPushThread;
     private static EfParamPushThread efParamPushThread;
@@ -280,6 +286,90 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static String getCacheAesKey(Long satelliteId, boolean isTelemetry, int keySeq) {
         return satelliteAesKeyMap.get(getAesKeyFmt(satelliteId, isTelemetry, keySeq));
+    }
+
+    /**
+     * 修复遥测解析参数的procId
+     */
+    private static Boolean fixProcId(Iterator<BParam> iterator, BParam param) {
+        String paraCode = param.getParaCode();
+        Long satelliteId = param.getSatelliteId();
+        ProcIdTypeEnum procId = param.getProcId();
+        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
+        Integer paraLen = param.getParaLen();
+
+        if (RegexUtil.test(procDesc, DESCRIPTION_REGEX) && procId != ProcIdTypeEnum.DESCRIPTION) {
+            // 如果是解析类型描述为“描述类型模式”，直接修正其解析协议为描述
+            log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                    satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
+            param.setProcId(ProcIdTypeEnum.DESCRIPTION);
+            return true;
+        }
+
+        /* 描述类型为曲线 */
+        if (RegexUtil.test(procDesc, CURVE_REGEX)) {
+            if (procId == ProcIdTypeEnum.TEMPERATURE) {
+                // 温度类型采用b_temperature表，不使用AIT基础库中的曲线表
+                return true;
+            } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
+                // 如果解析类型为补码，直接修正为补码曲线
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
+                param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
+                return true;
+            } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
+                // 其他直接修正为曲线类型
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                param.setProcId(ProcIdTypeEnum.CURVE);
+                return true;
+            }
+        }
+
+        switch (procId) {
+            case UNSIGNED_INT, COMPLEMENT, TEMPERATURE, ASCII, DESCRIPTION, SOURCE_CODE -> {
+                // do nothing...
+                return true;
+            }
+            case FLOAT -> {
+                if (RegexUtil.test(procDesc, CURVE_REGEX)) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                            satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                    param.setProcId(ProcIdTypeEnum.CURVE);
+                    return true;
+                } else if (paraLen != 4) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
+                            satelliteId, paraCode, paraLen, procId.getDesc());
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+            case DOUBLE -> {
+                if (paraLen == 4) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                            satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
+                    param.setProcId(ProcIdTypeEnum.FLOAT);
+                    return true;
+                } else if (paraLen != 8) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
+                            satelliteId, paraCode, paraLen, procId.getDesc());
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+            case CURVE, COMPLEMENT_CURVE -> {
+                if (StrUtil.isBlank(procDesc)) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
+                            satelliteId, paraCode, procId.getDesc(), procDesc);
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -305,6 +395,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 //        loadingPushThread();
 //        log.info("========遥测解析微服务加载推送线程完毕==========");
         loadingAesKey();
+        initTempPath();
     }
 
     private void loadingAesKey() {
@@ -752,88 +843,14 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return true;
     }
 
-    /**
-     * 修复遥测解析参数的procId
-     */
-    private static Boolean fixProcId(Iterator<BParam> iterator, BParam param) {
-        String paraCode = param.getParaCode();
-        Long satelliteId = param.getSatelliteId();
-        ProcIdTypeEnum procId = param.getProcId();
-        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
-        Integer paraLen = param.getParaLen();
-
-        if (RegexUtil.test(procDesc, DESCRIPTION_REGEX) && procId != ProcIdTypeEnum.DESCRIPTION) {
-            // 如果是解析类型描述为“描述类型模式”，直接修正其解析协议为描述
-            log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                    satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
-            param.setProcId(ProcIdTypeEnum.DESCRIPTION);
-            return true;
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempPath = tempFile.getParent() + File.separator;
+            tempFile.deleteOnExit();
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
         }
-
-        /* 描述类型为曲线 */
-        if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-            if (procId == ProcIdTypeEnum.TEMPERATURE) {
-                // 温度类型采用b_temperature表，不使用AIT基础库中的曲线表
-                return true;
-            } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
-                // 如果解析类型为补码，直接修正为补码曲线
-                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
-                param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
-                return true;
-            } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
-                // 其他直接修正为曲线类型
-                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
-                param.setProcId(ProcIdTypeEnum.CURVE);
-                return true;
-            }
-        }
-
-        switch (procId) {
-            case UNSIGNED_INT, COMPLEMENT, TEMPERATURE, ASCII, DESCRIPTION -> {
-                // do nothing...
-                return true;
-            }
-            case FLOAT -> {
-                if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                            satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
-                    param.setProcId(ProcIdTypeEnum.CURVE);
-                    return true;
-                } else if (paraLen != 4) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
-                            satelliteId, paraCode, paraLen, procId.getDesc());
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-            case DOUBLE -> {
-                if (paraLen == 4) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                            satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
-                    param.setProcId(ProcIdTypeEnum.FLOAT);
-                    return true;
-                } else if (paraLen != 8) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
-                            satelliteId, paraCode, paraLen, procId.getDesc());
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-            case CURVE, COMPLEMENT_CURVE -> {
-                if (StrUtil.isBlank(procDesc)) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
-                            satelliteId, paraCode, procId.getDesc(), procDesc);
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-        }
-        return true;
     }
 
     /**
@@ -1281,5 +1298,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         log.info("applicationName # {}", applicationName);
         isParamQuery = "sat-telemetry".equals(applicationName);
     }
+
 
 }

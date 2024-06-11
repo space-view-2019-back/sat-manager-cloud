@@ -8,20 +8,17 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.model.entity.BParam;
-import com.ht.cloud.model.entity.BParamData;
-import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.report.ParamReportVO;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.IBParamService;
-import com.ht.cloud.service.InstructionFeignService;
+import com.ht.cloud.service.*;
+import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.ht.cloud.utils.BatchParamStatistics;
 import com.ht.cloud.utils.DateUtil;
@@ -65,6 +62,15 @@ public class ParamDataController {
 
     @Autowired
     private IBParamService paramService;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBPackageService packageService;
 
     /**
      * 获得历史遥测遥测参数数据(按照星时分组)
@@ -497,6 +503,19 @@ public class ParamDataController {
                 .sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
         return CommonResponse.success(result);
+    }
+
+    @RequestMapping("/imageGenerate")
+    public CommonResponse<?> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan) {
+        if (ObjectUtil.isNull(telemetryPlan)) {
+            log.info("图像生成未匹配到圈次");
+            return CommonResponse.error("图像生成未匹配到圈次");
+        }
+        //确定卫星配置了图形参数
+        BSatellite satellite = satelliteService.getById(telemetryPlan.getSatelliteId());
+        BPackage bPackage = packageService.lambdaQuery().eq(BPackage::getPkgFlag, satellite.getAlnesFrameParseConfig().getImagePackageFlag()).one();
+        CachedThreadPoolSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
+        return CommonResponse.success();
     }
 
     /**

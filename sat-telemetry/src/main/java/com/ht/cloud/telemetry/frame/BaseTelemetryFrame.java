@@ -2,13 +2,12 @@ package com.ht.cloud.telemetry.frame;
 
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.bo.HealthCheckMessageBO;
-import com.ht.cloud.model.entity.BFrameData;
-import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.telemetry.param.ProtocolParam;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 
@@ -154,5 +153,17 @@ public abstract class BaseTelemetryFrame {
         frameMsg.setFrameData(unpackResult.getFrameData());
         frameMsg.setParseConfig(this.parseConfig);
         return frameMsg;
+    }
+
+    public BParamData getFixedData(String paramCode, byte[] data) {
+        BParam param = CacheManager.getBParam(satelliteId, paramCode);
+        ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(param.getId());
+        try {
+            return protocolParam.unpack(null, delayFlag, data, null, null, Boolean.FALSE);
+        } catch (Exception e) {
+            log.error("卫星[{}]参数[{}]提取异常！", param.getSatelliteId(), param.getParaCode());
+            e.printStackTrace();
+            return null;
+        }
     }
 }

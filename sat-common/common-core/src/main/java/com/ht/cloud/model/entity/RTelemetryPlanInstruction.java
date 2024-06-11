@@ -132,11 +132,16 @@ public class RTelemetryPlanInstruction implements Serializable {
      * 指令插入人员
      */
     private Long insertUserId;
-    
+
     /**
      * 卫星ID，软件上注指令，必存，其他类型可为空
      */
     private Long satelliteId;
+
+    /**
+     * 8511指令上注申请ID
+     */
+    private Long applicationId;
 
     @TableField(exist = false)
     private Boolean isPass = false;

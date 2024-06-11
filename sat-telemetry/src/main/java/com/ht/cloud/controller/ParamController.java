@@ -202,7 +202,7 @@ public class ParamController {
         syncParamBoList.forEach(param -> {
             switch (param.getPI()) {
                 case CURVE, COMPLEMENT_CURVE -> {
-                    curveCodeList.add(param.getPC());
+                    curveCodeList.add(param.getPD());
                     SyncCurveBo syncCurveBo = JacksonUtil.parseObject(param.getHl(), SyncCurveBo.class);
                     BCurve curve = syncCurveBo.tranEny(satelliteId);
                     curveList.add(curve);
@@ -228,7 +228,6 @@ public class ParamController {
         }
         curveService.saveBatch(curveList);
         curvePointService.saveBatch(curvePointList);
-
         if (CollectionUtil.isNotEmpty(tempCodeList)) {
             temperatureService.lambdaUpdate().in(BTemperature::getParamCode, tempCodeList).remove();
         }

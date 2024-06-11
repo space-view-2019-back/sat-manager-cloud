@@ -12,14 +12,12 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IRedisService;
-import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
@@ -139,13 +137,13 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         if (aesParseConfig.getLockParamCfgB().getValue().equals(controlParamB.getRawValue())) {
             telemetryEncrypt = getAesFixedData(aesParseConfig.getTelemetryEncryptCfgB(), fixedPackageData);
             instructionEncrypt = getAesFixedData(aesParseConfig.getInstructionEncryptCfgB(), fixedPackageData);
-            encryptSeq = getAesFixedData(aesParseConfig.getEncryptSeqParamB(), fixedPackageData);
+            encryptSeq = getFixedData(aesParseConfig.getEncryptSeqParamB(), fixedPackageData);
             telemetryEncryptCfg = aesParseConfig.getTelemetryEncryptCfgB();
             instructionEncryptCfg = aesParseConfig.getInstructionEncryptCfgB();
         } else {
             telemetryEncrypt = getAesFixedData(aesParseConfig.getTelemetryEncryptCfgA(), fixedPackageData);
             instructionEncrypt = getAesFixedData(aesParseConfig.getInstructionEncryptCfgA(), fixedPackageData);
-            encryptSeq = getAesFixedData(aesParseConfig.getEncryptSeqParamA(), fixedPackageData);
+            encryptSeq = getFixedData(aesParseConfig.getEncryptSeqParamA(), fixedPackageData);
             telemetryEncryptCfg = aesParseConfig.getTelemetryEncryptCfgA();
             instructionEncryptCfg = aesParseConfig.getInstructionEncryptCfgA();
         }
@@ -194,20 +192,9 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
 
     public BParamData getAesFixedData(BSatellite.AesParamParseConfig aesParamParseConfig, byte[] data) {
-        return getAesFixedData(aesParamParseConfig.getPramCode(), data);
+        return getFixedData(aesParamParseConfig.getPramCode(), data);
     }
 
-    public BParamData getAesFixedData(String paramCode, byte[] data) {
-        BParam param = CacheManager.getBParam(satelliteId, paramCode);
-        ProtocolParam protocolParam = CacheManager.getParamIdProtocolParamCache(param.getId());
-        try {
-            return protocolParam.unpack(null, delayFlag, data, null, null, Boolean.FALSE);
-        } catch (Exception e) {
-            log.error("卫星[{}]参数[{}]提取异常！", param.getSatelliteId(), param.getParaCode());
-            e.printStackTrace();
-            return null;
-        }
-    }
 
     /**
      * 数据解扰及验证差错控制域
