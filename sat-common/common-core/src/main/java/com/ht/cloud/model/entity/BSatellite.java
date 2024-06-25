@@ -677,6 +677,16 @@ public class BSatellite implements Serializable {
          */
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
         private LocalDateTime satelliteTimeBaseTime;
+
+        /**
+         * 图像参数
+         */
+        private String imageParam;
+
+        /**
+         * 图像包标记
+         */
+        private String imagePackageFlag;
     }
 
     @Data

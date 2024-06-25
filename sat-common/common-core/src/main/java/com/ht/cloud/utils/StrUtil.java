@@ -85,4 +85,8 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
         }
         return "%" + query + "%";
     }
+
+    public static String subByHex(String data, int startByteIdx, int subByteLength) {
+        return StrUtil.sub(data, startByteIdx * 2, (startByteIdx + subByteLength) * 2);
+    }
 }

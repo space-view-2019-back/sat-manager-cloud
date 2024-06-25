@@ -9,9 +9,10 @@
         WHERE provider_id = 3
           AND TYPE = 1
     </select>
+
     <select id="pushEfSatelliteMap" resultType="com.ht.cloud.model.entity.BSatellite">
         select id,
-               catalog_number
+               station_catalog_number
         from b_satellite
         where id in (
             select satellite_id

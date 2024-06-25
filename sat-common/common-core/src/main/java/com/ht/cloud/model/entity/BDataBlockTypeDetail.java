@@ -43,8 +43,8 @@ public class BDataBlockTypeDetail implements Serializable {
     private Integer valueDataType;
 
     /**
-     * valueType1：内容固定值
-     * valueType2：内容可选项
+     * valueType 1：内容固定值
+     * valueType 2：内容可选项
      */
     private String valueOption;
 

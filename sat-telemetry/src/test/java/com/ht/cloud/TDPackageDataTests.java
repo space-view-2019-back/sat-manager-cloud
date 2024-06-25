@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
+import com.ht.cloud.model.vo.SelectVO;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IConsumerService;
@@ -66,6 +67,21 @@ public class TDPackageDataTests {
         DelayFlagEnum delayFlag = satellite.getDelayOffsetRange() < 0L ? DelayFlagEnum.REALTIME :
                 (DelayFlagEnum.getEnum(LocalDateTimeUtil.between(satelliteTime, insertTime, ChronoUnit.SECONDS) > satellite.getDelayOffsetRange()));
         log.info("delayFlag {}", delayFlag);
+    }
+
+    @Test
+    public void testMq() {
+        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        AtomicInteger integer = new AtomicInteger(1);
+        while (integer.get() > 0) {
+            SelectVO selectVO = new SelectVO();
+            selectVO.setLabel(String.valueOf(System.currentTimeMillis() / 1000));
+            satelliteList.forEach(satellite -> {
+                rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satellite.getId().toString()), selectVO);
+            });
+            integer.incrementAndGet();
+            ThreadUtil.safeSleep(1000);
+        }
     }
 
     /**

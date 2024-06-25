@@ -9,17 +9,12 @@ package com.ht.cloud.telemetry.frame;
 
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.model.entity.BPackage;
-import com.ht.cloud.model.entity.BPackageData;
-import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
-import com.ht.cloud.utils.ByteUtil;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.HexUtil;
-import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -98,8 +93,9 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
             return null;
         }
         // 设定延遥标识
-        this.delayFlag = this.satellite.getDelayOffsetRange() < 0L? DelayFlagEnum.REALTIME:
+        this.delayFlag = this.satellite.getDelayOffsetRange() < 0L ? DelayFlagEnum.REALTIME :
                 (DelayFlagEnum.getEnum(DateUtil.durationSeconds(this.satelliteTime, this.insertTime) > this.satellite.getDelayOffsetRange()));
+        this.delayFlag = DelayFlagEnum.REALTIME;
 
         // 将星时放入缓存
         CacheManager.cacheAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
@@ -107,16 +103,30 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
         // 获取防重复处理过的星上时间
         this.satelliteTime = CacheManager.getAlnesSatelliteTime(satelliteId, this.delayFlag, this.satelliteTime);
 
+        //如果图形数据，直接校验是否正确，便于后面统计
+        Boolean valid = packageDataValid(pkgData, pkg);
+
         // 构造遥测包
         RegularTelemetryPackage telemetryPackage = new RegularTelemetryPackage(
                 this.taskId,
                 this.satellite, this.insertTime, pkg,
-                this.delayFlag, false, true,
+                this.delayFlag, false, valid,
                 this.parseConfig.getParseParam(),
                 pkgData);
 
         telemetryPackage.setSatelliteTime(this.satelliteTime);
         return telemetryPackage;
+    }
+
+    private Boolean packageDataValid(byte[] pkgData, BPackage pkg) {
+        if (StrUtil.isNotBlank(frameParseConfig.getImagePackageFlag())
+                && pkg.getPkgFlag().equals(frameParseConfig.getImagePackageFlag())) {
+            BParam validParam = CacheManager.getBParam(satelliteId, frameParseConfig.getImageParam());
+            String checkSUm = CalculateUtil.getSumForHex(ByteUtil.toHex(ByteUtil.subByLength(pkgData, 0, validParam.getParaOffset())));
+            BParamData validData = getFixedData(frameParseConfig.getImageParam(), pkgData);
+            return validData.getRawValue().equals(checkSUm);
+        }
+        return true;
     }
 
     /**

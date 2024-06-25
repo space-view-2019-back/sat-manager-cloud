@@ -19,10 +19,7 @@ import com.ht.cloud.model.bo.*;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.NettyMessage;
-import com.ht.cloud.service.IBStationService;
-import com.ht.cloud.service.IBTaskDataService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +53,8 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
     private IBTaskDataService taskDataService;
     @Autowired
     private IBStationService stationService;
+    @Autowired
+    private IBSatelliteService satelliteService;
 
     @Override
     public List<BTelemetryPlan> queryStartTimeIsNullTelemetryPlan(Integer beforMinutes, Integer afterMinutes) {
@@ -256,7 +255,7 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         BSatellite satellite = receiveInfo.getSatellite();
         BTelemetryPlan currentPlan = receiveInfo.getCurrentPlan();
         BProvider provider = receiveInfo.getProvider();
-
+        currentPlan.setActualEndTime(endTime);
         // 超过十分钟，认为已经出境，需要中断指令发送
         InstructionDataMessage sendData = InstructionDataMessage.builder()
                 .satelliteId(satellite.getId())
@@ -300,6 +299,15 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             ServiceUtil.instance.getTelemetryPlanService().sendTelemetrySummary(1, satellite, currentPlan.getId(), currentPlan.getActualStartTime(), endTime);
         });
+        //判断是否需要进行图像生成
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            BSatellite.ALNESFrameParseConfig alnesFrameParseConfig = satelliteService.getById(satellite.getId()).getAlnesFrameParseConfig();
+            if (ObjectUtil.isNotNull(alnesFrameParseConfig)
+                    && StrUtil.isNotBlank(alnesFrameParseConfig.getImagePackageFlag())) {
+                ServiceUtil.instance.getSatTelemetryFeignService().imageGenerate(currentPlan);
+            }
+        });
+
         // 移除订阅
         String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);

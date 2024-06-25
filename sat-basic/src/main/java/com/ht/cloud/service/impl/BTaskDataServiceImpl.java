@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -102,6 +103,9 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
     private CommonResponse<?> handleTelemetryFile(BTaskData taskData, TaskDataHandleDTO handleInfo) {
         LocalDateTime frameInsertTime = taskDataMapper.getFrameInsertTime(taskData.getTaskType().getType(), taskData.getTaskId());
         List<TaskDataHandleTypeDTO> options = handleInfo.getHandleDetail().get(0).getOptions();
+        if (ObjectUtil.isNull(frameInsertTime)) {
+            frameInsertTime = LocalDateTimeUtil.parse((CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_INSERT_TIME)), "yyyy-MM-dd HH:mm:ss");
+        }
         TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
                 .telemetryPlanId(taskData.getTaskId())
                 .frameInsertTime(DateUtil.toTimestamp(frameInsertTime))
@@ -114,13 +118,33 @@ public class BTaskDataServiceImpl extends ServiceImpl<BTaskDataMapper, BTaskData
                 .pushByWebsocket(Boolean.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_PUSH_WEBSOCKET)))
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(taskData.getSatelliteId(),
-                taskData.getPathConfig(), taskData.getPath(),
-                Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
-                parseConfig);
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
-            satTelemetryConsumerFeignService.playBackObsDat(config);
-        });
+
+        //区分文件来源进行按需回放
+        switch (taskData.getPathType()) {
+            case OBS -> {
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    FramePlaybackConfig config = FramePlaybackConfig.makeOBSDatConfig(taskData.getSatelliteId(),
+                            taskData.getPathConfig(), taskData.getPath(),
+                            Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
+                            parseConfig);
+                    satTelemetryConsumerFeignService.playBackObsDat(config);
+                });
+            }
+            case LOCAL_ABSOLUTE -> {
+                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                    FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(taskData.getSatelliteId(),
+                            taskData.getPath(), Boolean.FALSE,
+                            Integer.valueOf(CommonUtil.getOptionVal(options, TaskDataSubTypeEnum.TELEMETRY_BACK_INTERVAL)),
+                            parseConfig);
+                    satTelemetryConsumerFeignService.playBackByDat(config);
+                });
+            }
+            default -> {
+                return CommonResponse.error("暂不支持的文件存储类型## " + taskData.getPathType().getDesc());
+            }
+        }
+
+
         lambdaUpdate().set(BTaskData::getUpdateTime, LocalDateTime.now())
                 .set(BTaskData::getStatus, TaskDataStatusEnum.HANDLE_SUCCESS)
                 .set(BTaskData::getStatusDesc, TaskDataStatusEnum.HANDLE_SUCCESS.getDesc())

@@ -5,7 +5,8 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
-import com.ht.cloud.service.*;
+import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -27,21 +28,6 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private IRedisService redisService;
-
-    @Autowired
-    private IBStationService stationService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
-
-    @Autowired
-    private IBDataTransmissionTaskService dataTransmissionTaskService;
-
-    @Autowired
-    private IBSecretkeyService secretkeyService;
-
-    @Autowired
-    private IBTaskDataService taskDataService;
 
     @Autowired
     private BSatelliteMapper satelliteMapper;

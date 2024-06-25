@@ -168,6 +168,9 @@ public class ProtocolParam {
             case FUNCTION ->
                 // 自定义函数
                     handleFunction(param, taskId);
+            case SOURCE_CODE ->
+                // 源码类型
+                    0.00;
             default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
         };
     }
@@ -231,7 +234,7 @@ public class ProtocolParam {
             Double paramValue = getParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
             // 工程值格式化
             String paramValueDetail = getParamValueDetail(this.param, paramValue);
-            if (cacheData) {
+            if (cacheData && !this.param.getProcId().equals(ProcIdTypeEnum.SOURCE_CODE)) {
                 // 将解析结果置入缓存
                 CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
             }

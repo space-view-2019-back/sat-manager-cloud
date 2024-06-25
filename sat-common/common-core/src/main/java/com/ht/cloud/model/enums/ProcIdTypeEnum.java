@@ -23,7 +23,9 @@ public enum ProcIdTypeEnum {
     ASCII(87, "外挂处理"),
     COMPLEMENT_CURVE(88, "补码曲线"),
     FUNCTION(90, "函数"),
-    FORMULA(91, "公式");
+    FORMULA(91, "公式"),
+    SOURCE_CODE(92, "源码"),  //这种不需要任何处理，适用于字节数较多的参数
+    ;
 
     @EnumValue
     @JsonValue
