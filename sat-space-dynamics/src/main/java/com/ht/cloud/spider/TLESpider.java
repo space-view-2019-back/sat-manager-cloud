@@ -43,9 +43,9 @@ public class TLESpider implements CommandLineRunner {
 
     /**
      * 从Space-Track.org爬取卫星的两行元素（TLE）数据。
-     * 该方法每20分钟执行一次，从Space-Track.org获取卫星的TLE数据，
+     * 该方法每小时第23分执行一次，以避免API调用高峰期，从Space-Track.org获取卫星的TLE数据，
      */
-    @Scheduled(cron = "0 0/20 * * * ?")
+    @Scheduled(cron = "0 23 * * * ? ")
     public void crawlFromSpaceTrack() {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
