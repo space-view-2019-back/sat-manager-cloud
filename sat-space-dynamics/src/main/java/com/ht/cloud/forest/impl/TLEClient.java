@@ -31,6 +31,6 @@ public interface TLEClient {
     /**
      * SpaceTrack
      */
-    @Get("https://www.space-track.org//basicspacedata/query/class/tle_latest/ORDINAL/1/NORAD_CAT_ID/{catIdArr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
+    @Get("https://www.space-track.org//basicspacedata/query/class/gp/NORAD_CAT_ID/{catIdArr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
     List<Map<String, String>> crawlFromSpaceTrack(@Var("catIdArr") String catIdArrStr);
 }
