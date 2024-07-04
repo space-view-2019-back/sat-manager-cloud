@@ -4,7 +4,6 @@ import com.ht.cloud.model.bo.push.EfParamPush;
 import com.ht.cloud.model.bo.push.EfParamPushDetail;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BProviderServiceNotify;
-import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
@@ -39,7 +38,6 @@ public class EfParamPushThread extends Thread {
         this.dataQueue = new ConcurrentLinkedQueue<>(); // 使用并发队列
         initThread();
     }
-
 
     private void initThread() {
         //加载8511卫星两行标记
@@ -101,8 +99,7 @@ public class EfParamPushThread extends Thread {
     }
 
     private void handlePackageData(List<BPackageData> pollDataList) {
-        List<BPackageData> livePkgDataList = pollDataList.stream().filter(pkgData -> pkgData.getValid()
-                && TelemetryTypeEnum.REALTIME.equals(pkgData.getTypeEnum())).collect(Collectors.toList());
+        List<BPackageData> livePkgDataList = pollDataList.stream().filter(pkgData -> pkgData.getValid()).collect(Collectors.toList());
         if (CollectionUtil.isNotEmpty(livePkgDataList)) {
             BPackageData firstPkgData = livePkgDataList.get(0);
             Long satelliteId = firstPkgData.getBPackage().getSatelliteId();

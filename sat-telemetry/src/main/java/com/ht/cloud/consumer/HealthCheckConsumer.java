@@ -89,7 +89,7 @@ public class HealthCheckConsumer {
             return;
         }
         /* 丢到会送线程里面，统一判断 */
-//        CacheManager.pushParamData(packageDataList);
+        CacheManager.pushParamData(packageDataList);
         /* 获取基本属性 */
         TelemetryParseConfig parseConfig = message.getParseConfig();
         Timestamp frameInsertTime = message.getFrameInsertTime();

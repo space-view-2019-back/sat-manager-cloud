@@ -19,14 +19,14 @@ import java.util.Map;
 @AllArgsConstructor
 public class EfParamPush {
 
-    private String satelliteCode;
+    private String satelliteIdentify;
 
     private String satelliteTime;
 
     private List<EfParamPushDetail> paramList;
 
-    public EfParamPush(String satelliteCode, String satelliteTime) {
-        this.satelliteCode = satelliteCode;
+    public EfParamPush(String satelliteIdentify, String satelliteTime) {
+        this.satelliteIdentify = satelliteIdentify;
         this.satelliteTime = satelliteTime;
         this.paramList = new ArrayList<>();
     }

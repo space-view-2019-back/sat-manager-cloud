@@ -141,6 +141,8 @@ public class BTelemetryPlan implements Serializable {
 
     /**
      * 圈次异常日志
+     * <p>
+     * "{\"53e87ace-6d36-44d1-bf44-f7e560b7a6de\":{\"type\":\"测控\",\"description\":\"123123\"}}"
      */
     private String errorLog;
 

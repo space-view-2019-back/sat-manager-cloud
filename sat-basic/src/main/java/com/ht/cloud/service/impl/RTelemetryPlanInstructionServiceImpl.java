@@ -14,6 +14,7 @@ import com.ht.cloud.model.vo.ins.InstructionJoinVo;
 import com.ht.cloud.service.IBInstructionService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.service.feign.SatTelemetryFeignService;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -48,7 +49,6 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
     public void updateUploadInstructionSort(Long satelliteId, Integer sort) {
         telemetryPlanInstructionMapper.updateUploadInstructionSort(satelliteId, sort);
     }
-
 
     @Override
     public List<InstructionJoinVo> joinParam(InsJoinParamDTO query) {
@@ -97,5 +97,10 @@ public class RTelemetryPlanInstructionServiceImpl extends ServiceImpl<RTelemetry
             retList.add(addJoinVo);
         });
         return retList;
+    }
+
+    @Override
+    public void updateApplicationInfo(Long applicationId, String updateMsg) {
+        telemetryPlanInstructionMapper.updateApplicationInfo(applicationId, ExtendedStpUtil.getLoginInfo().getNickname(), updateMsg);
     }
 }

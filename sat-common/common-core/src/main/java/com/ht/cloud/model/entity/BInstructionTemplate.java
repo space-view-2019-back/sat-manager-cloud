@@ -76,7 +76,7 @@ public class BInstructionTemplate implements Serializable {
     private Integer sort;
 
     /**
-     * API对外开放
+     * 对外开放API
      */
     private boolean openApi;
 

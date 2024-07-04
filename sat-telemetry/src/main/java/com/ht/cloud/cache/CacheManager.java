@@ -14,6 +14,7 @@ import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
@@ -53,115 +54,6 @@ import java.util.stream.Collectors;
 public class CacheManager extends CacheUtil implements CommandLineRunner {
     /* ++++++++++++++++++++++++++++++++++BSatellite相关缓存++++++++++++++++++++++++++++++++++ */
     /**
-     * 卫星对象缓存
-     */
-    private static Map<Long, BSatellite> satelliteCache;
-
-    /* ++++++++++++++++++++++++++++++++++BParam相关缓存++++++++++++++++++++++++++++++++++ */
-
-    /**
-     * 遥测参数代号与遥测参数映射缓存
-     * key-satelliteId+paramCode
-     * value-BParam
-     */
-    private static Map<DoubleCompositeCacheKey, BParam> paramCodeBParamCache;
-
-    /**
-     * 遥测参数代号与遥测参数映射缓存
-     * key-paramId
-     * value-BParam
-     */
-    private static Map<Long, BParam> paramIdBParamCache;
-
-    /* ++++++++++++++++++++++++++++++++++BPackage相关缓存++++++++++++++++++++++++++++++++++ */
-
-    /**
-     * 遥测包匹配模式缓存
-     * key-satelliteId
-     * value-Pattern
-     */
-    private static Map<Long, Pattern> alnesPkgPatternCache;
-
-    /**
-     * 卫星与遥测包基础数据缓存
-     * key-satelliteId
-     * value-List<BPackage>
-     */
-    private static Map<Long, List<BPackage>> satIdPkgsMap;
-
-    /**
-     * 遥测包基础数据缓存
-     * key-satelliteId+pkgFlag
-     * value-BPackage
-     */
-    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagPkgsMap;
-
-    /**
-     * 遥测包基础数据缓存
-     * key-satelliteId+pkgFlagByte
-     * value-BPackage
-     */
-    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagBytesPkgsMap;
-
-    /**
-     * 遥测参数代号与遥测参数映射缓存
-     * key-pkgId
-     * value-BPackage
-     */
-    private static Map<Long, BPackage> pkgIdBPkgCache;
-
-    /**
-     * 遥测包对应的遥测参数缓存
-     * key-pkgId
-     * value-BParams
-     */
-    private static Map<Long, List<BParam>> pkgBParamsCache;
-
-    /* ++++++++++++++++++++++++++++++++++曲线表解析相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 曲线表缓存
-     * key-satelliteId+curveCode
-     * value-BCurve
-     */
-    private static Map<DoubleCompositeCacheKey, BCurve> codeBCurveCache;
-
-    /**
-     * 曲线点表缓存
-     * key-satelliteId+curveId
-     * value-List<BCurvePoint>
-     */
-    private static Map<DoubleCompositeCacheKey, List<BCurvePoint>> curveIdBCurvePointsCache;
-
-    /**
-     * 温度表缓存
-     * key-satelliteId+paramCode
-     * value-BTemperature
-     */
-    private static Map<DoubleCompositeCacheKey, BTemperature> paramCodeBTemperatureCache;
-
-    /**
-     * 热敏电阻表缓存
-     * key-thermistorId
-     * value-BThermistor
-     */
-    private static Map<Long, BThermistor> idBThermistorCache;
-
-    /* ++++++++++++++++++++++++++++++++++RegularTelemetryFrame解析相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 参数id与参数解析器映射缓存
-     * key-参数id
-     * value-ProtocolParam
-     */
-    private static Map<Long, ProtocolParam> paramIdProtocolParamMap;
-
-    /**
-     * 遥测帧数据缓存，用于遥测帧去重
-     * key-satelliteId
-     * value-CaffeineCache<frame,flag>
-     */
-    private static final Cache<Long, Cache<BytesWrapper, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
-
-    /**
      * 遥测参数解析映射存储
      * key-ParamProcessCacheKey
      * value-CaffeineCache<rawValue,ParamProcessCache>
@@ -169,6 +61,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     public static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
 
+    /* ++++++++++++++++++++++++++++++++++BParam相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 遥测帧数据缓存，用于遥测帧去重
+     * key-satelliteId
+     * value-CaffeineCache<frame,flag>
+     */
+    private static final Cache<Long, Cache<BytesWrapper, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
      * key-paramId&taskId&delayFlag
@@ -176,86 +75,168 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     private static final Map<ParamDataCacheKey, BParamData> paramIdParamDataMap = new ConcurrentHashMap<>();
 
+    /* ++++++++++++++++++++++++++++++++++BPackage相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 卫星实遥/延遥当前解析星上时间缓存
      * key-satelliteId+delayFlag
      * value-SatelliteTime
      */
     private static final Cache<SatelliteTimeCacheKey, Timestamp> satelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).build();
-
     /**
      * 微厘卫星实遥/延遥当前解析星上时间缓存
      * key-satelliteId+delayFlag+satelliteTime
      * value-count
      */
     private static final Cache<String, AtomicInteger> alnesSatelliteTimeCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofSeconds(5)).build();
-
     /**
      * 卫星遥测帧解析对象缓存
      * key-satelliteId+taskId
      * value-RegularTelemetryFrame
      */
     private static final Cache<DoubleCompositeCacheKey, RegularTelemetryFrame> RegularTelemetryFrameCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(10)).build();
-
-    /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 自定义参数id-自定义参数解析工厂映射缓存
-     * key-自定义参数id
-     * value-自定义参数解析工厂
-     */
-    private static Map<Long, CustomFunctionFactory> paramIdCustomFunctionFactoryMap;
-
-    /* ++++++++++++++++++++++++++++++++++健康判读相关缓存++++++++++++++++++++++++++++++++++ */
-
     /**
      * 历史遥测参数值缓存
      * key-用户ID
      * key-paramId value-BParamData
      */
     private static final Map<Long, Map<Long, BParamData>> preParamDataCache = new ConcurrentHashMap<>();
-
     /**
      * 当前遥测参数值缓存
      * key-用户ID
      * key-paramId value-BParamData
      */
     private static final Map<Long, Map<Long, BParamData>> currentParamDataCache = new ConcurrentHashMap<>();
-
     /**
      * 参数表达式缓存
      */
     private static final Map<Long, Map<Long, List<HandleWatchRule>>> watchRuleCache = new ConcurrentHashMap<>();
 
+    /* ++++++++++++++++++++++++++++++++++曲线表解析相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 表达式缓存
      */
     private static final Map<Long, Map<Long, String>> watchRuleIdCache = new ConcurrentHashMap<>();
-
-    /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 测控圈次的遥测帧缓存，默认20分钟无人访问则过期
      * key-taskId
      * value-遥测帧缓存
      */
     private final static Cache<Long, List<BFrameData>> taskIdFrameDataListCache = Caffeine.newBuilder().expireAfterAccess(Duration.ofMinutes(20)).build();
-
     /**
      * 表达式判断次数缓存
      */
     private static final Cache<Long, Map<Long, AtomicInteger>> paramFormulaValidCountCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
-
     /**
      * 参数报警缓存
      */
     private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
+    /* ++++++++++++++++++++++++++++++++++RegularTelemetryFrame解析相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
+     */
+    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
+    private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
+    /**
+     * 卫星对象缓存
+     */
+    private static Map<Long, BSatellite> satelliteCache;
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-satelliteId+paramCode
+     * value-BParam
+     */
+    private static Map<DoubleCompositeCacheKey, BParam> paramCodeBParamCache;
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-paramId
+     * value-BParam
+     */
+    private static Map<Long, BParam> paramIdBParamCache;
+    /**
+     * 遥测包匹配模式缓存
+     * key-satelliteId
+     * value-Pattern
+     */
+    private static Map<Long, Pattern> alnesPkgPatternCache;
+    /**
+     * 卫星与遥测包基础数据缓存
+     * key-satelliteId
+     * value-List<BPackage>
+     */
+    private static Map<Long, List<BPackage>> satIdPkgsMap;
+
+    /* ++++++++++++++++++++++++++++++++++自定义包/自定义参相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 遥测包基础数据缓存
+     * key-satelliteId+pkgFlag
+     * value-BPackage
+     */
+    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagPkgsMap;
+
+    /* ++++++++++++++++++++++++++++++++++健康判读相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 遥测包基础数据缓存
+     * key-satelliteId+pkgFlagByte
+     * value-BPackage
+     */
+    private static Map<DoubleCompositeCacheKey, BPackage> pkgFlagBytesPkgsMap;
+    /**
+     * 遥测参数代号与遥测参数映射缓存
+     * key-pkgId
+     * value-BPackage
+     */
+    private static Map<Long, BPackage> pkgIdBPkgCache;
+    /**
+     * 遥测包对应的遥测参数缓存
+     * key-pkgId
+     * value-BParams
+     */
+    private static Map<Long, List<BParam>> pkgBParamsCache;
+    /**
+     * 曲线表缓存
+     * key-satelliteId+curveCode
+     * value-BCurve
+     */
+    private static Map<DoubleCompositeCacheKey, BCurve> codeBCurveCache;
+
+    /* ++++++++++++++++++++++++++++++++++测控圈次相关缓存++++++++++++++++++++++++++++++++++ */
+    /**
+     * 曲线点表缓存
+     * key-satelliteId+curveId
+     * value-List<BCurvePoint>
+     */
+    private static Map<DoubleCompositeCacheKey, List<BCurvePoint>> curveIdBCurvePointsCache;
+    /**
+     * 温度表缓存
+     * key-satelliteId+paramCode
+     * value-BTemperature
+     */
+    private static Map<DoubleCompositeCacheKey, BTemperature> paramCodeBTemperatureCache;
+    /**
+     * 热敏电阻表缓存
+     * key-thermistorId
+     * value-BThermistor
+     */
+    private static Map<Long, BThermistor> idBThermistorCache;
+    /**
+     * 参数id与参数解析器映射缓存
+     * key-参数id
+     * value-ProtocolParam
+     */
+    private static Map<Long, ProtocolParam> paramIdProtocolParamMap;
+    /**
+     * 自定义参数id-自定义参数解析工厂映射缓存
+     * key-自定义参数id
+     * value-自定义参数解析工厂
+     */
+    private static Map<Long, CustomFunctionFactory> paramIdCustomFunctionFactoryMap;
     /**
      * 上下行秘钥存储
      * key  卫星ID 遥控/遥测   +  序号
      * value    秘钥
      */
     private static Map<String, String> satelliteAesKeyMap;
-
     /**
      * 卫星正在使用的AES秘钥
      */
@@ -271,13 +252,17 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /*******************推送线程缓存*********************/
     private static HyParamPushThread hyParamPushThread;
     private static EfParamPushThread efParamPushThread;
+    private static List<TelemetryTypeEnum> pushTelemetryTypeList = Arrays.asList(TelemetryTypeEnum.DELAYED, TelemetryTypeEnum.REALTIME);
     /*******************注解信息加载*********************/
     @Value("${spring.application.name}")
     private String applicationName;
 
     public static void pushParamData(List<BPackageData> packageDataList) {
-        hyParamPushThread.addData(packageDataList);
-        efParamPushThread.addData(packageDataList);
+        TelemetryTypeEnum typeEnum = packageDataList.get(0).getTypeEnum();
+        if (pushTelemetryTypeList.contains(typeEnum)) {
+            hyParamPushThread.addData(packageDataList);
+//            efParamPushThread.addData(packageDataList);
+        }
     }
 
     private static String getAesKeyFmt(Long satelliteId, boolean isTelemetry, int keySeq) {
@@ -370,55 +355,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             }
         }
         return true;
-    }
-
-    @Override
-    public void run(String... args) {
-        /* 等待ServiceUtil初始化完毕 */
-        log.info("========遥测解析微服务热点数据开始创建...==========");
-        initApplicationAttribute();
-        buildSatelliteCache();
-        buildSatIdPkgListCache();
-        buildPkgFlagPkgsCache();
-        buildAlnesPkgPatternCache();
-        buildPkgIdBPackageCache();
-        buildPkgBParamsCache();
-        buildCodeBCurveCache();
-        buildCurveIdBCurvePointsCache();
-        buildTemperatureCache();
-        buildIdThermistorCache();
-        buildParamCodeBParamCache();
-        buildParamIdBParamCache();
-        buildParamIdProtocolParamCache();
-        log.info("========遥测解析微服务热点数据创建完毕==========");
-//        log.info("========遥测解析微服务加载推送线程==========");
-//        loadingPushThread();
-//        log.info("========遥测解析微服务加载推送线程完毕==========");
-        loadingAesKey();
-        initTempPath();
-    }
-
-    private void loadingAesKey() {
-        satelliteAesKeyMap = new HashMap<>();
-        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
-        if (ObjectUtil.isNotNull(aesConfig)) {
-            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
-            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
-                log.info("========Aes秘钥加载========== {}", satIdInfos);
-                AtomicInteger sortAtomic = new AtomicInteger(0);
-                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
-                for (String aesKeyInfo : aesKeyData.split("#")) {
-                    String[] aesKeyInfos = aesKeyInfo.split("@");
-                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
-                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
-                    for (Object satObj : satIdInfos) {
-                        Long satId = Long.parseLong(satObj.toString());
-                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
-                    }
-                }
-            });
-        }
-        log.info("========Aes秘钥加载完毕========== ");
     }
 
     /**
@@ -681,12 +617,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return alnesPkgPatternCache.get(satelliteId);
     }
 
-    /**
-     * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
-     */
-    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
-    private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
-
     private static void buildPkgBParamsCache() {
         Map<Long, List<BParam>> pkgIdParamsMap = SpringUtil.getBean(IBParamService.class)
                 .lambdaQuery()
@@ -841,16 +771,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                     satelliteId, paraCode, "0x" + paraMask, paraOffset, paraLen, fixedParamMask, param.getParaOffset(), param.getParaLen());
         }
         return true;
-    }
-
-    private void initTempPath() {
-        try {
-            File tempFile = File.createTempFile("test", ".dat");
-            tempPath = tempFile.getParent() + File.separator;
-            tempFile.deleteOnExit();
-        } catch (Exception e) {
-            log.error(e.getMessage(), e);
-        }
     }
 
     /**
@@ -1020,7 +940,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                         curveIdBCurvePointsCache.put(new DoubleCompositeCacheKey(satelliteId, param.getCurve().getId()), param.getCurve().getCurvePointList());
                     }
                     //刷新：温度解析规则
-                    case TEMPERATURE -> paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, param.getParaCode()), param.getTemperature());
+                    case TEMPERATURE ->
+                            paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, param.getParaCode()), param.getTemperature());
                 }
             });
         }
@@ -1128,8 +1049,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return paramIdCustomFunctionFactoryMap.computeIfAbsent(param.getId(), id -> CustomFunctionFactory.make(param));
     }
 
-    /* ++++++++++++++++++++++++++++++++++++++++++++++++++健康判读缓存++++++++++++++++++++++++++++++++++++++++++++++++++ */
-
     /**
      * 缓存测控圈次遥测帧
      *
@@ -1163,6 +1082,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public static List<BFrameData> getTaskFrameDataList(Long taskId) {
         return taskIdFrameDataListCache.getIfPresent(taskId);
     }
+
+    /* ++++++++++++++++++++++++++++++++++++++++++++++++++健康判读缓存++++++++++++++++++++++++++++++++++++++++++++++++++ */
 
     /**
      * 获取历史遥测参数
@@ -1274,7 +1195,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         paramFormulaValidCountCache.put(userId, new HashMap<>());
     }
 
-
     public static void putWatchFormula(Long userId, Long ruleId, String formula) {
         watchRuleIdCache.get(userId).put(ruleId, formula);
     }
@@ -1285,6 +1205,65 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static String getWatchFormula(Long userId, Long ruleId) {
         return watchRuleIdCache.get(userId).get(ruleId);
+    }
+
+    @Override
+    public void run(String... args) {
+        /* 等待ServiceUtil初始化完毕 */
+        log.info("========遥测解析微服务热点数据开始创建...==========");
+        initApplicationAttribute();
+        buildSatelliteCache();
+        buildSatIdPkgListCache();
+        buildPkgFlagPkgsCache();
+        buildAlnesPkgPatternCache();
+        buildPkgIdBPackageCache();
+        buildPkgBParamsCache();
+        buildCodeBCurveCache();
+        buildCurveIdBCurvePointsCache();
+        buildTemperatureCache();
+        buildIdThermistorCache();
+        buildParamCodeBParamCache();
+        buildParamIdBParamCache();
+        buildParamIdProtocolParamCache();
+        log.info("========遥测解析微服务热点数据创建完毕==========");
+        log.info("========遥测解析微服务加载推送线程==========");
+        loadingPushThread();
+        log.info("========遥测解析微服务加载推送线程完毕==========");
+        loadingAesKey();
+        initTempPath();
+    }
+
+    private void loadingAesKey() {
+        satelliteAesKeyMap = new HashMap<>();
+        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
+        if (ObjectUtil.isNotNull(aesConfig)) {
+            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
+            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
+                log.info("========Aes秘钥加载========== {}", satIdInfos);
+                AtomicInteger sortAtomic = new AtomicInteger(0);
+                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
+                for (String aesKeyInfo : aesKeyData.split("#")) {
+                    String[] aesKeyInfos = aesKeyInfo.split("@");
+                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
+                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
+                    for (Object satObj : satIdInfos) {
+                        Long satId = Long.parseLong(satObj.toString());
+                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
+                    }
+                }
+            });
+        }
+        log.info("========Aes秘钥加载完毕========== ");
+    }
+
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempPath = tempFile.getParent() + File.separator;
+            tempFile.deleteOnExit();
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
+        }
     }
 
     private void loadingPushThread() {

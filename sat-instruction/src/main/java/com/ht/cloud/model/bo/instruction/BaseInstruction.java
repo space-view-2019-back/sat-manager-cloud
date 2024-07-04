@@ -1,9 +1,11 @@
 package com.ht.cloud.model.bo.instruction;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.ht.cloud.model.entity.BBlockCategory;
 import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.entity.RTemplateBlockCategory;
+import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
 import com.ht.cloud.utils.ServiceUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -74,11 +76,13 @@ public abstract class BaseInstruction {
             switch (type) {
                 case 1: { // 程控指令块:
                     List<BInstructionBlockCategoryDetail> categoryDetails = blockCategory.getInstructionBlockCategoryDetailList();
+                    categoryDetails.forEach(item -> item.setApplicationId(blockCategory.getApplicationId()));
                     instruction = this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap);
                 }
                 break;
                 case 2: { // 程控数据块:
                     List<RDataBlockInstructionCategoryType> categoryTypes = blockCategory.getDataBlockInstructionCategoryTypeList();
+                    categoryTypes.forEach(item -> item.setApplicationId(blockCategory.getApplicationId()));
                     instruction = this.generateDataBlock(categoryTypes, startTime, endTime, idSelectedOptionMap);
                 }
                 break;
@@ -241,5 +245,36 @@ public abstract class BaseInstruction {
          * 程控数据块内容
          */
         private String content;
+
+        /**
+         * 数据块描述，这个字段目前只用在TMP系列的【4.5.4.6 载荷专用加长数据块格式上】，用来区分载荷A、载荷B
+         */
+        private String desc;
+
+        /**
+         * 数据块生成的格式，这个字段目前只用在TMP系列上
+         */
+        private CustomBlockGenerateFormat generateFormat;
+
+        /**
+         * 申请ID
+         */
+        @TableField(exist = false)
+        private Long applicationId;
+
+        public DataBlockContent(String channelCode, Long offsetTime, String content) {
+            this.channelCode = channelCode;
+            this.offsetTime = offsetTime;
+            this.content = content;
+        }
+
+        public DataBlockContent(String channelCode, Long offsetTime, String content, String desc, CustomBlockGenerateFormat generateFormat) {
+            this.channelCode = channelCode;
+            this.offsetTime = offsetTime;
+            this.content = content;
+            this.desc = desc;
+            this.generateFormat = generateFormat;
+        }
     }
+
 }

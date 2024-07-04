@@ -81,5 +81,6 @@ public class BFileHistory implements Serializable {
      */
     private String type;
 
+    private String description;
 
 }

@@ -38,16 +38,20 @@ public class AESUtil {
     }
 
     public static String aesCbcNoPaddingEncrypt(String key, String plainText) throws Exception {
-        SecretKeySpec keySpec = new SecretKeySpec(HexUtil.hexToBytes(key.toUpperCase()), "AES");
         byte[] plainTextBytes = HexUtil.hexToBytes(plainText.toUpperCase());
-        Cipher cipher = Cipher.getInstance("AES/ECB/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, keySpec);
-        byte[] encryptedBytes = cipher.doFinal(plainTextBytes);
+        byte[] encryptedBytes = aesCbcNoPaddingEncrypt(key, plainTextBytes);
         StringBuilder sb = new StringBuilder();
         for (byte b : encryptedBytes) {
             sb.append(String.format("%02x", b));
         }
         return sb.toString().toUpperCase();
+    }
+
+    public static byte[] aesCbcNoPaddingEncrypt(String key, byte[] plainTextBytes) throws Exception {
+        SecretKeySpec keySpec = new SecretKeySpec(HexUtil.hexToBytes(key.toUpperCase()), "AES");
+        Cipher cipher = Cipher.getInstance("AES/ECB/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, keySpec);
+        return cipher.doFinal(plainTextBytes);
     }
 
     public static String aesCbcNoPaddingDecrypt(String key, String plainText) throws Exception {

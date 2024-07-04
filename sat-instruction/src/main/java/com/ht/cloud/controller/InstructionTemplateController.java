@@ -8,10 +8,13 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.instruction.InstructionFactory;
+import com.ht.cloud.model.dto.QueryEfTemplateDetailDto;
 import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.vo.ef.*;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StringUtil;
+import jakarta.validation.Valid;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +57,9 @@ public class InstructionTemplateController {
 
     @Autowired
     public ISUserService userService;
+
+    @Autowired
+    public IBSatelliteService satelliteService;
 
     /**
      * 根据卫星ID获取指令模板及模板详情
@@ -263,6 +269,17 @@ public class InstructionTemplateController {
         return CommonResponse.success();
     }
 
+    @RequestMapping("/changeOpenApiStatus")
+    @SaCheckPermission(value = "instructionManagement:display")
+    public CommonResponse<?> changeOpenApiStatus(@RequestBody BInstructionTemplate template) {
+        if (ObjectUtil.isNull(template.getId())
+                || ObjectUtil.isNull(instructionTemplateService.getById(template.getId()))) {
+            return CommonResponse.error("ID错误");
+        }
+        instructionTemplateService.lambdaUpdate().eq(BInstructionTemplate::getId, template.getId()).set(BInstructionTemplate::isOpenApi, template.isOpenApi()).update();
+        return CommonResponse.success();
+    }
+
     /**
      * 根据卫星ID获取数据块数据域模板及详情
      *
@@ -421,6 +438,7 @@ public class InstructionTemplateController {
             String startTime = templateParam.getStartTime();
             String endTime = templateParam.getEndTime();
             Map<Long, String> idSelectedOptionMap = templateParam.getIdSelectedOptionMap();
+            blockCategories.forEach(item -> item.setApplicationId(templateParam.getApplicationId()));
             List<String> instructions = new InstructionFactory(satelliteId)
                     .generateTemplateInstruction(blockCategories, startTime, endTime, idSelectedOptionMap);
             return CommonResponse.success(instructions);
@@ -519,6 +537,104 @@ public class InstructionTemplateController {
         }
     }
 
+    @RequestMapping("/getAssignList")
+    public CommonResponse<List<EfInsTempVo>> getAssignList(@RequestBody @Valid QueryEfTemplateDetailDto templateDetailDto) {
+        //统一转大写
+        Long satelliteId = null;
+        if (StringUtil.isNotEmpty(templateDetailDto.getSatelliteIdentify())) {
+            templateDetailDto.setSatelliteIdentify(templateDetailDto.getSatelliteIdentify().toUpperCase());
+            satelliteId = satelliteService.getAssignSatellite(templateDetailDto.getSatelliteIdentify());
+            if (ObjectUtil.isNull(satelliteId) && ObjectUtil.isNull(templateDetailDto.getTemplateId())) {
+                return CommonResponse.errorMsg("未分配权限：" + templateDetailDto.getSatelliteIdentify());
+            }
+        }
+        /* 获取卫星的所有指令模板 */
+        List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
+                .eq(ObjectUtil.isNotNull(satelliteId), BInstructionTemplate::getSatelliteId, satelliteId)
+                .eq(ObjectUtil.isNotNull(templateDetailDto.getTemplateId()), BInstructionTemplate::getId, templateDetailDto.getTemplateId())
+                .eq(BInstructionTemplate::isOpenApi, Boolean.TRUE)
+                .orderByAsc(BInstructionTemplate::getSort)
+                .list();
+        List<EfInsTempVo> insTempVoList = new ArrayList<>();
+
+        /* 获取指令模板的具体详情 */
+        instructionTemplates.forEach(instructionTemplate -> {
+
+            EfInsTempVo efInsTempVo = EfInsTempVo.makeVo(instructionTemplate);
+            insTempVoList.add(efInsTempVo);
+
+            /* 获取指令模板块类详情 */
+            List<Long> blockCategoryIdList = this.templateBlockCategoryService.lambdaQuery()
+                    .eq(RTemplateBlockCategory::getInstructionTemplateId, instructionTemplate.getId())
+                    .orderByAsc(RTemplateBlockCategory::getSort)
+                    .list()
+                    .stream()
+                    .map(RTemplateBlockCategory::getBlockCategoryId)
+                    .collect(Collectors.toList());
+            // 确保数组顺序与blockCategorySort一致
+            List<BBlockCategory> blockCategoryList = new ArrayList<>();
+            Map<Long, BBlockCategory> idBlockCategoryMap =
+                    this.blockCategoryService.lambdaQuery()
+                            .in(BBlockCategory::getId, blockCategoryIdList)
+                            .list()
+                            .stream()
+                            .collect(Collectors.toMap(BBlockCategory::getId, e -> e));
+            blockCategoryIdList.forEach(blockCategoryId -> {
+                blockCategoryList.add(idBlockCategoryMap.get(blockCategoryId));
+            });
+
+            /* 获取块类型中的指令详情 或 数据块类型详情 */
+            blockCategoryList.forEach(blockCategory -> {
+                EfBlockCategoryVo efBlockCategoryVo = EfBlockCategoryVo.makeVo(blockCategory);
+                efInsTempVo.getTemplateDetailList().add(efBlockCategoryVo);
+                Long categoryId = blockCategory.getId();
+                switch (blockCategory.getType()) {
+                    case 1:
+                        List<BInstructionBlockCategoryDetail> instructionBlockCategoryDetails =
+                                this.instructionBlockCategoryDetailService.lambdaQuery()
+                                        .eq(BInstructionBlockCategoryDetail::getCategoryId, categoryId)
+                                        .eq(BInstructionBlockCategoryDetail::isOpenApi, Boolean.TRUE)
+                                        .orderByAsc(BInstructionBlockCategoryDetail::getOffsetTimeType, BInstructionBlockCategoryDetail::getOffsetTime)
+                                        .list();
+                        instructionBlockCategoryDetails.forEach(item -> {
+                            efBlockCategoryVo.getInstructionBlockList().add(EfInstructionBlockVo.makeVo(item));
+                        });
+                        break;
+                    case 2:
+                        List<RDataBlockInstructionCategoryType> dataBlockInstructionCategoryTypes =
+                                this.dataBlockInstructionCategoryTypeService.lambdaQuery()
+                                        .eq(RDataBlockInstructionCategoryType::getCategoryId, categoryId)
+                                        .orderByAsc(RDataBlockInstructionCategoryType::getSort).list();
+
+                        /* 再获取数据块条数据类型 */
+                        dataBlockInstructionCategoryTypes.forEach(dataBlockInstructionCategoryType -> {
+                            EfDataBlockDetailVo efDataBlockDetailVo = EfDataBlockDetailVo.makeVo(dataBlockInstructionCategoryType);
+                            efBlockCategoryVo.getDataBlockList().add(efDataBlockDetailVo);
+
+                            BDataBlockType dataBlockType = this.dataBlockTypeService.lambdaQuery()
+                                    .eq(BDataBlockType::getId, dataBlockInstructionCategoryType.getTypeId())
+                                    .one();
+                            EfDataBlockTypeVo efDataBlockTypeVo = EfDataBlockTypeVo.makeVo(dataBlockType);
+                            efDataBlockDetailVo.setDataBlockType(efDataBlockTypeVo);
+
+                            /* 在获取数据块条数据类型详情数据 */
+                            List<BDataBlockTypeDetail> dataBlockTypeDetails = dataBlockTypeDetailService.lambdaQuery()
+                                    .eq(BDataBlockTypeDetail::getDataBlockTypeId, dataBlockType.getId())
+                                    .eq(BDataBlockTypeDetail::isOpenApi, Boolean.TRUE)
+                                    .orderByAsc(BDataBlockTypeDetail::getByteOffset)
+                                    .list();
+                            dataBlockTypeDetails.forEach(item -> {
+                                efDataBlockTypeVo.getDataBlockTypeDetailList().add(EfDataBlockTypeDetailVo.makeVo(item));
+                            });
+                        });
+                        break;
+                    default:
+                }
+            });
+        });
+        return CommonResponse.success(insTempVoList);
+    }
+
     /**
      * 指令模板生成所用入参对象
      */
@@ -553,5 +669,10 @@ public class InstructionTemplateController {
          * 用户输入/选择项
          */
         private Map<Long, String> idSelectedOptionMap;
+
+        /**
+         * 申请ID
+         */
+        private Long applicationId;
     }
 }

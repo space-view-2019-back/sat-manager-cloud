@@ -195,6 +195,11 @@ public class BDataTransmissionTask implements Serializable {
      */
     private Boolean isTest;
 
+    /**
+     * 状态 1 正常 2 取消  3禁用编辑
+     */
+    private Integer status = 1;
+
     /*==================自定义字段=================*/
 
     /**

@@ -3,6 +3,8 @@ package com.ht.cloud.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.entity.BSatellite;
 
+import java.util.Map;
+
 /**
  * <p>
  * 服务类
@@ -29,4 +31,6 @@ public interface IBSatelliteService extends IService<BSatellite> {
     BSatellite getEntityByEnName(String enName);
 
     String getCommonBeforeExp(Long satelliteId);
+
+    Map<String, BSatellite> getSatelliteAutoListHY();
 }

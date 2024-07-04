@@ -2,6 +2,7 @@ package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.DataBlockValueType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -33,9 +34,9 @@ public class BDataBlockTypeDetail implements Serializable {
     private String description;
 
     /**
-     * 参数类型 1-固定值 2-可选值 3-用户输入值
+     * 参数类型 1-固定值 2-可选值 3-用户输入值  4-数据块  5 角度转换
      */
-    private Integer valueType;
+    private DataBlockValueType valueType;
 
     /**
      * 参数值类型，1-Double 2-Float 3-Integer 4-Long1
@@ -78,5 +79,10 @@ public class BDataBlockTypeDetail implements Serializable {
      * 数据块类型表id，对应b_data_block_type表id
      */
     private Long dataBlockTypeId;
+
+    /**
+     * 对外开放API
+     */
+    private boolean openApi;
 
 }

@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.HexUtil;
+import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +30,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Autowired
     private BSatelliteMapper satelliteMapper;
 
+    @Autowired
+    private IDEnumerateService enumerateService;
+
     @Override
     public List<BSatellite> queryAll() {
         return this.list();
@@ -47,6 +52,11 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Override
     public Map<Long, String> pushEfSatelliteMap() {
-        return satelliteMapper.pushEfSatelliteMap().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCatalogNumber));
+        Map<String, Long> sateCfgMap = JacksonUtil.jsonToMap(enumerateService.getByLabel("SATELLITE_LIST_8511").getValue(), String.class, Long.class);
+        Map<Long, String> retMap = new HashMap<>();
+        sateCfgMap.forEach((catalogNumber, sateId) -> {
+            retMap.put(sateId, catalogNumber);
+        });
+        return retMap;
     }
 }

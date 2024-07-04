@@ -1,5 +1,8 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.model.entity.BProviderServiceNotify;
+import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
@@ -71,11 +74,32 @@ public class ServiceUtil {
 
     private static CountDownLatch initCountDownLatch = new CountDownLatch(1);
 
+    @Autowired
+    public IBProviderServiceNotifyService providerServiceNotifyService;
+    @Getter
+    private BProviderServiceNotify planStationHyAppNotify;
+    @Getter
+    private BProviderServiceNotify stationListHySyncNotify;
+
     @PostConstruct
     public void init() {
         util = this;
         initTempPath();
+        initNotifyService();
         initCountDownLatch.countDown();
+    }
+
+    private void initNotifyService() {
+        planStationHyAppNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 3L)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.PLAN_STATION_HY_APP.getFunCode()).one();
+        if (ObjectUtil.isNull(planStationHyAppNotify)) {
+            throw new RuntimeException("【寰宇地面站计划资源申请】配置异常");
+        }
+        stationListHySyncNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 3L)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.STATION_LIST_HY_SYNC.getFunCode()).one();
+        if (ObjectUtil.isNull(stationListHySyncNotify)) {
+            throw new RuntimeException("【寰宇地面站列表同步】配置异常");
+        }
     }
 
     private static void checkReady() {

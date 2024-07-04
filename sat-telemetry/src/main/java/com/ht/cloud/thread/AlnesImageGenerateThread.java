@@ -42,6 +42,8 @@ public class AlnesImageGenerateThread extends Thread {
     public AlnesImageGenerateThread(BTelemetryPlan telemetryPlan, BSatellite satellite, BPackage imgPackage) {
         super("图像生成##" + satellite.getCnName());
         this.telemetryPlan = telemetryPlan;
+        this.telemetryPlan.setActualStartTime(telemetryPlan.getActualStartTime().minusMinutes(5));
+        this.telemetryPlan.setActualEndTime(telemetryPlan.getActualEndTime().plusMinutes(5));
         this.satellite = satellite;
         this.imgPackage = imgPackage;
         this.paramImageService = SpringUtil.getBean(IBParamImageService.class);
@@ -124,7 +126,8 @@ public class AlnesImageGenerateThread extends Thread {
                     paramImage.setUnEmpty(true);
                     //由于图片不大，所以直接存到内存里面去
                     log.info("[{}]==>>{}", paramImage.getImagePkgTotal(), imageCountData.getParamValue().intValue());
-                    if (imageCountData.getParamValue().intValue() == paramImage.getImagePkgTotal()) {
+                    if (ObjectUtil.isNotNull(paramImage.getImagePkgTotal())
+                            && imageCountData.getParamValue().intValue() == paramImage.getImagePkgTotal()) {
                         paramImage.setEndTime(DateUtil.toLocalDateTime(bPackageData.getSatelliteTime()));
                         //最后一行图像数据
                         imageBuffer.append(imageData.substring(0, imageData.indexOf("FFD976003200") + 4));

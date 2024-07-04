@@ -12,6 +12,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.HttpMessage;
 import com.ht.cloud.model.dto.SaveAutoJobDto;
@@ -114,6 +115,7 @@ public class TelemetryPlanController {
     @RequestMapping(value = "/saveBatch", method = RequestMethod.POST)
     @SaCheckPermission(value = "taskManagement:manage")
     public CommonResponse<Object> saveBatch(HttpServletRequest request, String task) {
+        //###寰宇自动化通知
         LinkedList<TaskPlanVO> taskPlanList = JacksonUtil.parseObject(task, new TypeReference<LinkedList<TaskPlanVO>>() {
         });
         if (CollectionUtils.isEmpty(taskPlanList)) {
@@ -139,14 +141,19 @@ public class TelemetryPlanController {
         StringBuffer info = new StringBuffer();
         Long curUserId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
         // 先找出所有运管人员
-        List<SUser> userList = userService.getUserByRoleName("运管人员", taskPlanList.get(0).getSatelliteId());
+        Long satelliteId = taskPlanList.get(0).getSatelliteId();
+        List<SUser> userList = userService.getUserByRoleName("运管人员", satelliteId);
+        BSatellite satellite = satelliteService.getById(satelliteId);
+        if (ObjectUtil.isNull(satellite)) {
+            info.append(String.format("序号：%s , 卫星ID错误【%s】\r\n", 0, satelliteId));
+            return CommonResponse.error(info.toString());
+        }
         Map<Long, SUser> userMap = userList.stream().collect(Collectors.toMap(SUser::getId, e -> e));
         /*校验参数准确性*/
         for (int index = 0; index < taskPlanList.size(); index++) {
             TaskPlanVO taskPlan = taskPlanList.get(index);
             final int fIndex = index + 1;
-            BSatellite satellite = satelliteService.getById(taskPlan.getSatelliteId());
-            if (null == satellite) {
+            if (!taskPlan.getSatelliteId().equals(satelliteId)) {
                 info.append(String.format("序号：%s , 卫星ID错误【%s】\r\n", fIndex, taskPlan.getSatelliteId()));
                 continue;
             }
@@ -237,6 +244,7 @@ public class TelemetryPlanController {
             BeanUtils.copyProperties(taskPlan, ety);
         }
         telemetryPlanService.saveOrUpdate(ety);
+        providerServiceNotifyService.pushPlanServiceNotify(ety);
         removeScheduleJobByPlanId(ety.getId());
         saveScheduleJob(satellite, curUserId, ety);
 
@@ -780,6 +788,15 @@ public class TelemetryPlanController {
             saveInsList.add(planInstruction);
         });
         this.planInstructionService.saveBatch(saveInsList);
+
+        List<RTelemetryPlanInstruction> appList = saveInsList.stream().filter(item -> ObjectUtil.isNotNull(item.getApplicationId())).collect(Collectors.toList());
+        if (CollectionUtil.isNotEmpty(appList)) {
+            Long applicationId = appList.get(0).getApplicationId();
+            planInstructionService.updateApplicationInfo(applicationId, String.format("上注圈次：[%s],计划时间：%s", telemetryPlan.getCode(), LocalDateTimeUtil.formatNormal(telemetryPlan.getScheduledStartTime())));
+            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                satInstructionFeignService.acceptResult(applicationId, Boolean.TRUE);
+            });
+        }
         return CommonResponse.success();
     }
 

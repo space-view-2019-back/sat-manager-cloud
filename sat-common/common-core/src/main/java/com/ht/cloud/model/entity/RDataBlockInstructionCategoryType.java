@@ -68,4 +68,10 @@ public class RDataBlockInstructionCategoryType implements Serializable {
      */
     @TableField(exist = false)
     private BDataBlockType dataBlockType;
+
+    /**
+     * 申请ID
+     */
+    @TableField(exist = false)
+    private Long applicationId;
 }

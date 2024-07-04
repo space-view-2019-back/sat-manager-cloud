@@ -2,6 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper">
 
+
     <select id="queryInsSendLog" resultType="com.ht.cloud.model.vo.ins.InstructionJoinVo">
         select
         sti.new_desc as send_desc,
@@ -19,4 +20,13 @@
         </foreach>
         ORDER BY sti.insert_time asc
     </select>
+
+    <update id="updateApplicationInfo">
+        update b_instruction_application
+        set accept_status = true,
+            accept_desc=#{updateMsg},
+            handle_time   = now(),
+            handle_user   = #{handleUser}
+        where application_id = #{applicationId}
+    </update>
 </mapper>

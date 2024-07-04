@@ -20,4 +20,6 @@ public interface IRTelemetryPlanInstructionService extends IService<RTelemetryPl
     void updateUploadInstructionSort(Long satelliteId, Integer sort);
 
     List<InstructionJoinVo> joinParam(InsJoinParamDTO query);
+
+    void updateApplicationInfo(Long applicationId, String format);
 }

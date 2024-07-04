@@ -65,4 +65,10 @@ public class BBlockCategory implements Serializable {
      */
     @TableField(exist = false)
     private List<RDataBlockInstructionCategoryType> dataBlockInstructionCategoryTypeList;
+
+    /**
+     * 申请ID
+     */
+    @TableField(exist = false)
+    private Long applicationId;
 }
