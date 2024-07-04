@@ -14,6 +14,7 @@ import com.ht.cloud.utils.RegexUtil;
 import com.ht.cloud.utils.SpringUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -32,12 +33,19 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @Order()
-public class TLESpider {
+public class TLESpider implements CommandLineRunner {
+
+    @Override
+    public void run(String... args) throws Exception {
+        crawlFromSpaceTrack();
+        crawlFromCelestrak();
+    }
+
     /**
      * 从Space-Track.org爬取卫星的两行元素（TLE）数据。
-     * 该方法每5分钟执行一次，从Space-Track.org获取卫星的TLE数据，
+     * 该方法每小时第23分执行一次，以避免API调用高峰期，从Space-Track.org获取卫星的TLE数据，
      */
-    @Scheduled(cron = "0 0/5 * * * ?")
+    @Scheduled(cron = "0 23 * * * ? ")
     public void crawlFromSpaceTrack() {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
