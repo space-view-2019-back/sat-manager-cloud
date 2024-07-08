@@ -58,8 +58,7 @@ public class RUserMessage implements Serializable {
 
     private MessageTypeEnum msgType;
 
-    @TableField(exist = false)
-    private Long paramId;
+    private String paramInfo;
 
     @TableField(exist = false)
     private BSatellite satellite;
@@ -79,11 +78,11 @@ public class RUserMessage implements Serializable {
     public RUserMessage() {
     }
 
-    public RUserMessage(Integer type, String title, String message, Long paramId, BSatellite satellite,String label) {
+    public RUserMessage(Integer type, String title, String message, String paramInfo, BSatellite satellite, String label) {
         this.type = type;
         this.title = title;
         this.message = message;
-        this.paramId = paramId;
+        this.paramInfo = paramInfo;
         this.satellite = satellite;
         this.label = label;
         this.msgType = MessageTypeEnum.PARAM_ERROR;

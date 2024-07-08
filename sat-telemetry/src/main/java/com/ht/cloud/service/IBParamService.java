@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * <p>
- *  服务类
+ * 服务类
  * </p>
  *
  * @author JiachengLai
@@ -15,4 +15,8 @@ import java.util.List;
  */
 public interface IBParamService extends IService<BParam> {
     List<BParam> listParamByCondition(BParam param);
+
+    void dropRoleParam(List<Long> paramIdList);
+
+    void dropUserParam(List<Long> paramIdList);
 }

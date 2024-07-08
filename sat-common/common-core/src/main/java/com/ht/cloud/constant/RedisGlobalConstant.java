@@ -299,6 +299,11 @@ public class RedisGlobalConstant {
      */
     public static String LIST_SMC_ERROR_LOGS = "SMC:CUSTOMIZED23:ERROR_LOGS";
 
+    /**
+     * 指令AES秘钥
+     */
+    public static final String HASH_SMC_INSTRUCTION_AES_KEY = "SMC:INSTRUCTION:AES_KEY";
+
     /* ======================= sat-image-processor ========================= */
     /**
      * 文件处理状态

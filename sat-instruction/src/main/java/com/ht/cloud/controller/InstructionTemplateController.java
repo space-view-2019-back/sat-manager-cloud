@@ -523,7 +523,7 @@ public class InstructionTemplateController {
      * 指令模板生成所用入参对象
      */
     @Data
-    static class InstructionTemplateParam {
+    public static class InstructionTemplateParam {
         /**
          * 卫星ID
          */

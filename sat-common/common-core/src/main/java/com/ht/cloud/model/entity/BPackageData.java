@@ -101,6 +101,7 @@ public class BPackageData implements Serializable {
      * 数据对应的遥测包
      */
     @TableField(exist = false)
+    @JsonIgnore
     private BPackage bPackage;
 
     @TableField(exist = false)
@@ -110,6 +111,7 @@ public class BPackageData implements Serializable {
      * 包下面解析出来的数据
      */
     @TableField(exist = false)
+    @JsonIgnore
     private List<BParamData> paramDataList;
 
     public BPackageData(byte[] data,

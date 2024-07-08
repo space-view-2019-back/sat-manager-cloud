@@ -90,46 +90,44 @@ public class ProtocolParam {
     }
 
     /**
+     * 将paramValue进行格式化，小数保留到小数点后4位，整数直接返回
+     *
+     * @param paramVal 工程值
+     */
+    public static StringBuilder formatParamValue(double paramVal) {
+        /* 处理0的情况 */
+        if (paramVal == 0) {
+            return new StringBuilder("0");
+        }
+
+        StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
+
+        if (paramVal < 0) {
+            sb.append('-'); // 添加负号
+            paramVal = -paramVal; // 取绝对值
+        }
+
+        long intPart = (long) paramVal; // 获取整数部分
+        long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
+
+        sb.append(intPart);// 添加整数部分
+        if (fracPart > 0) {
+            /* 如果小数部分不为0 */
+            sb.append('.'); // 添加小数点
+            String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
+            sb.append("0".repeat(Math.max(0, 4 - fracStr.length()))); // 补齐四位小数
+            sb.append(fracStr); // 添加小数部分
+        }
+        return sb;
+    }
+
+    /**
      * 参数解析
      */
     public BParamData unpack(Long taskId, DelayFlagEnum delayFlag,
                              byte[] data,
                              Timestamp satelliteTime, Timestamp insertTime) throws Exception {
-        try {
-            /* 根据byteOffset与byteLen提取未掩码的源码 */
-            byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
-            /* 先拿历史缓存 */
-            Long paramId = this.param.getId();
-            ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
-            if (paramProcessCache != null) {
-                /* 如果存在解析缓存，直接读取解析缓存 */
-                return new BParamData(
-                        this.param, delayFlag.isDelayed(),
-                        paramProcessCache.getRawValue(), paramProcessCache.getParamValue(), paramProcessCache.getParamValueDetail(),
-                        satelliteTime, insertTime, taskId);
-            }
-
-            /* 不存在解析缓存，开始解析 */
-            // log.info("参数[{}]未命中，解析方式为[{}]", this.param.getParaCode() + "_" + this.param.getParaName(), this.param.getProcId().getDesc());
-            // 将源码值与掩码值相与
-            byte[] maskedRawValue = maskRawValue(param, unmaskedRawValue);
-            String rawValueHex = ByteUtil.toHex(maskedRawValue);
-            // 源码值解析值根据协议转换为工程值
-            Double paramValue = getParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
-            // 工程值格式化
-            String paramValueDetail = getParamValueDetail(this.param, paramValue);
-            // 将解析结果置入缓存
-            CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
-            /* 构建BParamData对象 */
-            return new BParamData(
-                    this.param, delayFlag == DelayFlagEnum.DELAYED,
-                    rawValueHex, paramValue, paramValueDetail,
-                    satelliteTime, insertTime, taskId);
-        } catch (Exception e) {
-            log.error("卫星[{}]参数[{}]解析异常！", this.param.getSatelliteId(), this.param.getParaCode());
-            e.printStackTrace();
-            return null;
-        }
+        return unpack(taskId, delayFlag, data, satelliteTime, insertTime, Boolean.TRUE);
     }
 
     /**
@@ -170,6 +168,9 @@ public class ProtocolParam {
             case FUNCTION ->
                 // 自定义函数
                     handleFunction(param, taskId);
+            case SOURCE_CODE ->
+                // 源码类型
+                    0.00;
             default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
         };
     }
@@ -205,35 +206,48 @@ public class ProtocolParam {
     }
 
     /**
-     * 将paramValue进行格式化，小数保留到小数点后4位，整数直接返回
-     *
-     * @param paramVal 工程值
+     * 参数解析
      */
-    private static StringBuilder formatParamValue(double paramVal) {
-        /* 处理0的情况 */
-        if (paramVal == 0) {
-            return new StringBuilder("0");
+    public BParamData unpack(Long taskId, DelayFlagEnum delayFlag,
+                             byte[] data,
+                             Timestamp satelliteTime, Timestamp insertTime, boolean cacheData) throws Exception {
+        try {
+            /* 根据byteOffset与byteLen提取未掩码的源码 */
+            byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
+            /* 先拿历史缓存 */
+            Long paramId = this.param.getId();
+            ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
+            if (paramProcessCache != null) {
+                /* 如果存在解析缓存，直接读取解析缓存 */
+                return new BParamData(
+                        this.param, delayFlag.isDelayed(),
+                        paramProcessCache.getRawValue(), paramProcessCache.getParamValue(), paramProcessCache.getParamValueDetail(),
+                        satelliteTime, insertTime, taskId);
+            }
+
+            /* 不存在解析缓存，开始解析 */
+            // log.info("参数[{}]未命中，解析方式为[{}]", this.param.getParaCode() + "_" + this.param.getParaName(), this.param.getProcId().getDesc());
+            // 将源码值与掩码值相与
+            byte[] maskedRawValue = maskRawValue(param, unmaskedRawValue);
+            String rawValueHex = ByteUtil.toHex(maskedRawValue);
+            // 源码值解析值根据协议转换为工程值
+            Double paramValue = getParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
+            // 工程值格式化
+            String paramValueDetail = getParamValueDetail(this.param, paramValue);
+            if (cacheData && !this.param.getProcId().equals(ProcIdTypeEnum.SOURCE_CODE)) {
+                // 将解析结果置入缓存
+                CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
+            }
+            /* 构建BParamData对象 */
+            return new BParamData(
+                    this.param, delayFlag == DelayFlagEnum.DELAYED,
+                    rawValueHex, paramValue, paramValueDetail,
+                    satelliteTime, insertTime, taskId);
+        } catch (Exception e) {
+            log.error("卫星[{}]参数[{}]解析异常！", this.param.getSatelliteId(), this.param.getParaCode());
+            e.printStackTrace();
+            return null;
         }
-
-        StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
-
-        if (paramVal < 0) {
-            sb.append('-'); // 添加负号
-            paramVal = -paramVal; // 取绝对值
-        }
-
-        long intPart = (long) paramVal; // 获取整数部分
-        long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
-
-        sb.append(intPart);// 添加整数部分
-        if (fracPart > 0) {
-            /* 如果小数部分不为0 */
-            sb.append('.'); // 添加小数点
-            String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
-            sb.append("0".repeat(Math.max(0, 4 - fracStr.length()))); // 补齐四位小数
-            sb.append(fracStr); // 添加小数部分
-        }
-        return sb;
     }
 
     /**

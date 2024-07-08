@@ -27,7 +27,7 @@ public class TelemetryReceiveHandler extends BaseHandler {
     }
 
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
+    public void channelRead0(ChannelHandlerContext ctx, NettyMessage msg) {
         switch (msg.getTypeEnum()) {
             case HEARTBEAT:
             case SMALL_COMPARE:

@@ -1,11 +1,11 @@
 package com.ht.cloud.forest.impl;
 
-import com.dtflys.forest.annotation.BaseRequest;
-import com.dtflys.forest.annotation.Body;
-import com.dtflys.forest.annotation.Get;
-import com.dtflys.forest.annotation.Post;
+import com.dtflys.forest.annotation.*;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.interceptor.CookieInterceptor;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * @program: sat-manager-cloud
@@ -19,8 +19,8 @@ public interface TLEClient {
     /**
      * Celestrak
      */
-    @Get("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={0}")
-    String crawlFromCelestrak(String catId);
+    @Get("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={catId}")
+    String crawlFromCelestrak(@Var("catId") String catId);
 
     /**
      * 登录SpaceTrack
@@ -29,8 +29,8 @@ public interface TLEClient {
     String loginSpaceTrack(@Body SpaceTrackLoginDTO loginDTO);
 
     /**
-     * Celestrak
+     * SpaceTrack
      */
-    @Get("https://www.space-track.org//basicspacedata/query/class/tle_latest/ORDINAL/1/NORAD_CAT_ID/{0}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
-    String crawlFromSpaceTrack(String catIdArrStr);
+    @Get("https://www.space-track.org//basicspacedata/query/class/gp/NORAD_CAT_ID/{catIdArr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
+    List<Map<String, String>> crawlFromSpaceTrack(@Var("catIdArr") String catIdArrStr);
 }

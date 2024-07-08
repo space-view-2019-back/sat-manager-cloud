@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.ht.cloud.model.enums.TelemetryCategoryTypeEnum;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -94,5 +95,14 @@ public class BPackage implements Serializable {
         pkg.setTempPackageName(pkg.getId().toString());
         pkg.setSort(2);
         return pkg;
+    }
+
+    public String showCode() {
+        if (StrUtil.isEmpty(pkgDesc)) {
+            return pkgCode;
+        } else if (pkgDesc.contains("_")) {
+            return pkgCode + pkgDesc;
+        }
+        return pkgCode + "_" + pkgDesc;
     }
 }

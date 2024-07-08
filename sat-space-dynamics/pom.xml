@@ -16,8 +16,6 @@
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <skipTests>true</skipTests>
-
-        <geotools.version>30.2</geotools.version>
     </properties>
 
     <dependencies>
@@ -25,6 +23,12 @@
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>common-core</artifactId>
+        </dependency>
+
+        <!-- common-documents -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-documents</artifactId>
         </dependency>
 
         <!-- Orekit相关依赖 -->
@@ -58,6 +62,13 @@
             <groupId>org.geotools</groupId>
             <artifactId>gt-geojson</artifactId>
             <version>${geotools.version}</version>
+        </dependency>
+
+        <!-- https://mvnrepository.com/artifact/org.jfree/jfreechart -->
+        <dependency>
+            <groupId>org.jfree</groupId>
+            <artifactId>jfreechart</artifactId>
+            <version>1.5.4</version>
         </dependency>
     </dependencies>
 

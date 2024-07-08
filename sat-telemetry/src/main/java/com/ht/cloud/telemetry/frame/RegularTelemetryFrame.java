@@ -7,13 +7,17 @@ package com.ht.cloud.telemetry.frame;
  * @create: 2021-03-16
  **/
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.entity.BPackageData;
+import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
+import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.telemetry.pkg.RegularTelemetryPackage;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
@@ -109,10 +113,88 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         this.data = ByteUtil.subByLength(this.data, index, config.getFrameByteLen());
         this.fixedPackageData = ByteUtil.subByLength(this.data, config.getFixedPackageDataByteStart(), config.getFixedPackageDataByteLen());
         this.count = ByteUtil.subByLength(this.data, config.getFrameCountByteStart(), config.getFrameCountByteLen());
+        this.data = ByteUtil.subByLength(this.data, index, config.getFrameByteLen());
         this.firstPackageHeaderPointer = ByteUtil.subByLength(this.data, config.getFirstPackageHeaderPointerByteStart(), config.getFirstPackageHeaderPointerByteLen());
-        this.encryptedData = ByteUtil.subByLength(this.data, config.getDataByteStart(), config.getDataByteLen());
-        this.checksum = ByteUtil.subByLength(this.data, config.getChecksumByteStart(), config.getChecksumByteLen());
+        aesDecryptedData(config, fixedPackageData, data);
     }
+
+    /* 数据AES解密 */
+    public void aesDecryptedData(BSatellite.RegularFrameParseConfig config, byte[] fixedPackageData, byte[] frameData) {
+        BSatellite.AesParseConfig aesParseConfig = frameParseConfig.getAesParseConfig();
+        if (ObjectUtil.isNull(aesParseConfig)) {
+            this.encryptedData = ByteUtil.subByLength(frameData, config.getDataByteStart(), config.getDataByteLen());
+            this.checksum = ByteUtil.subByLength(frameData, config.getChecksumByteStart(), config.getChecksumByteLen());
+            return;
+        }
+        byte[] aesPackageData = ByteUtil.subByLength(frameData, config.getDataByteStart(), config.getDataByteLen());
+        //判断主参数
+        BParamData controlParamB = getAesFixedData(aesParseConfig.getLockParamCfgB(), fixedPackageData);
+        BParamData controlParamA = getAesFixedData(aesParseConfig.getLockParamCfgA(), fixedPackageData);
+        log.info("{}@{} #### {}@{}", controlParamB.getParaCode(), controlParamB.getParamValueDetail(), controlParamA.getParaCode(), controlParamA.getParamValueDetail());
+        BParamData telemetryEncrypt, instructionEncrypt, encryptSeq;
+        BSatellite.AesParamParseConfig telemetryEncryptCfg, instructionEncryptCfg;
+        //测控B锁定，使用B机
+        if (aesParseConfig.getLockParamCfgB().getValue().equals(controlParamB.getRawValue())) {
+            telemetryEncrypt = getAesFixedData(aesParseConfig.getTelemetryEncryptCfgB(), fixedPackageData);
+            instructionEncrypt = getAesFixedData(aesParseConfig.getInstructionEncryptCfgB(), fixedPackageData);
+            encryptSeq = getFixedData(aesParseConfig.getEncryptSeqParamB(), fixedPackageData);
+            telemetryEncryptCfg = aesParseConfig.getTelemetryEncryptCfgB();
+            instructionEncryptCfg = aesParseConfig.getInstructionEncryptCfgB();
+        } else {
+            telemetryEncrypt = getAesFixedData(aesParseConfig.getTelemetryEncryptCfgA(), fixedPackageData);
+            instructionEncrypt = getAesFixedData(aesParseConfig.getInstructionEncryptCfgA(), fixedPackageData);
+            encryptSeq = getFixedData(aesParseConfig.getEncryptSeqParamA(), fixedPackageData);
+            telemetryEncryptCfg = aesParseConfig.getTelemetryEncryptCfgA();
+            instructionEncryptCfg = aesParseConfig.getInstructionEncryptCfgA();
+        }
+        int keySeq = encryptSeq.getParamValue().intValue();
+        setAesKey(telemetryEncryptCfg, telemetryEncrypt, Boolean.TRUE, keySeq);
+        setAesKey(instructionEncryptCfg, instructionEncrypt, Boolean.FALSE, keySeq);
+        String useKey = CacheManager.getSatelliteUseAesKeyMap().get(satelliteId);
+        if (StrUtil.isBlank(useKey)) {
+            setAesData(config, aesPackageData);
+            return;
+        }
+        try {
+            //数据解密
+            setAesData(config, HexUtil.hexToBytes(AESUtil.aesCbcNoPaddingDecrypt(useKey, ByteUtil.toHex(aesPackageData))));
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    public void setAesData(BSatellite.RegularFrameParseConfig config, byte[] aesPackageData) {
+        this.encryptedData = ByteUtil.subByLength(aesPackageData, 0, config.getDataByteLen() - config.getChecksumByteLen());
+        this.checksum = ByteUtil.subByLength(aesPackageData, config.getChecksumByteStart(), config.getChecksumByteLen());
+    }
+
+
+    public void setAesKey(BSatellite.AesParamParseConfig aesParamParseConfig, BParamData paramData, boolean isTelemetry, int keySeq) {
+        //进入密码模式
+        if (aesParamParseConfig.getValue().equals(paramData.getRawValue())) {
+            String aesKey = CacheManager.getCacheAesKey(this.satelliteId, isTelemetry, keySeq);
+            log.info("isTelemetry[{}],{}状态{},使用秘钥{}@{}", isTelemetry, paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
+            //设置秘钥
+            if (isTelemetry) {
+                CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);
+            } else {
+                SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString(), aesKey);
+            }
+        } else {
+            //清除密码模式
+            if (isTelemetry) {
+                CacheManager.getSatelliteUseAesKeyMap().remove(this.satelliteId);
+            } else {
+                SpringUtil.getBean(IRedisService.class).hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString());
+            }
+        }
+    }
+
+
+    public BParamData getAesFixedData(BSatellite.AesParamParseConfig aesParamParseConfig, byte[] data) {
+        return getFixedData(aesParamParseConfig.getPramCode(), data);
+    }
+
 
     /**
      * 数据解扰及验证差错控制域
@@ -233,7 +315,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         this.leftData = packageSearchResult.getLeftData();
 
         /* 输出拆出的遥测包 */
-        packageSearchResult.printPackages();
+        packageSearchResult.printPackages(packageSearchResult.getFixedPackage().getSatelliteTime());
         return packageSearchResult;
     }
 

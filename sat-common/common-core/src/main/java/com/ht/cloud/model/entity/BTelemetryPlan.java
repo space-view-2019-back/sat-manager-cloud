@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -20,6 +21,7 @@ import java.util.List;
  * @since 2020-09-28
  */
 @Data
+@NoArgsConstructor
 @EqualsAndHashCode(callSuper = false)
 public class BTelemetryPlan implements Serializable {
 
@@ -261,4 +263,9 @@ public class BTelemetryPlan implements Serializable {
     @TableField(exist = false)
     private Long betweenMinutes;
 
+    public BTelemetryPlan(Long id, LocalDateTime actualStartTime, LocalDateTime actualEndTime) {
+        this.id = id;
+        this.actualStartTime = actualStartTime;
+        this.actualEndTime = actualEndTime;
+    }
 }

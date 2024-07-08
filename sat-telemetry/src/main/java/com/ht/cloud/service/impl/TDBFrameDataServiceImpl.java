@@ -60,4 +60,11 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     public List<BFrameData> queryByCost(Long satelliteId, Set<Long> taskIds, LocalDateTime startTime, LocalDateTime endTime) {
         return frameDataMapper.queryByCost(satelliteId, taskIds, TelemetryTypeEnum.MIXED, DateUtil.getUnixTime(startTime), DateUtil.getUnixTime(endTime));
     }
+
+
+    @Override
+    public BFrameData queryLatestSatelliteTime(Long satelliteId, TelemetryTypeEnum[] typeEnums, LocalDateTime t0) {
+        return frameDataMapper.queryLatest(satelliteId, typeEnums, DateUtil.getUnixTime(t0));
+    }
+
 }

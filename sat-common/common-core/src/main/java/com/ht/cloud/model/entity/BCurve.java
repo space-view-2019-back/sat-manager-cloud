@@ -1,15 +1,17 @@
 package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * <p>
- * 
+ *
  * </p>
  *
  * @author JiachengLai
@@ -47,5 +49,11 @@ public class BCurve implements Serializable {
      */
     private Long satelliteId;
 
+    /*============参数同步时用 ==============*/
+    /**
+     * 曲线点表
+     */
+    @TableField(exist = false)
+    private List<BCurvePoint> curvePointList;
 
 }

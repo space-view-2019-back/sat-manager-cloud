@@ -76,6 +76,11 @@ public class BInstructionTemplate implements Serializable {
     private Integer sort;
 
     /**
+     * API对外开放
+     */
+    private boolean openApi;
+
+    /**
      * 任务模板中含有的块种类数据
      */
     @TableField(exist = false)

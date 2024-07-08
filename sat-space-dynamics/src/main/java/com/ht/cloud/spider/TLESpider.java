@@ -1,6 +1,7 @@
 package com.ht.cloud.spider;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TLEClient;
@@ -8,8 +9,12 @@ import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBTleService;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.CollectionUtil;
+import com.ht.cloud.utils.RegexUtil;
+import com.ht.cloud.utils.SpringUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -28,12 +33,20 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @Order()
-public class TLESpider {
+public class TLESpider implements CommandLineRunner {
+
+    @Override
+    public void run(String... args) throws Exception {
+        crawlFromSpaceTrack();
+        crawlFromCelestrak();
+    }
+
     /**
-     * 爬取卫星两行数数据
+     * 从Space-Track.org爬取卫星的两行元素（TLE）数据。
+     * 该方法每小时第23分执行一次，以避免API调用高峰期，从Space-Track.org获取卫星的TLE数据，
      */
-    @Scheduled(cron = "0 0/5 * * * ?")
-    public void crawl() {
+    @Scheduled(cron = "0 23 * * * ? ")
+    public void crawlFromSpaceTrack() {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
                 .stream()
@@ -42,13 +55,32 @@ public class TLESpider {
 
         /* 两行数据爬取,两种方案同时运行，数据互相弥补 */
         List<BTle> saveTles = new ArrayList<>(satellites.size() << 1);
-        log.info("TLE爬取开始！正在从[space-track]爬取数据...");
+        log.info("TLE爬取开始，正在从[space-track]爬取数据...");
         try {
             saveTles.addAll(crawlFromSpaceTrack(satellites));
         } catch (Exception e1) {
             log.error("TLE方案[space-track]爬取失败！", e1);
         }
 
+        if (CollectionUtil.isNotEmpty(saveTles)) {
+            SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
+        }
+    }
+
+    /**
+     * 从Celestrak获取卫星的两行元素（TLE）数据。
+     * 该方法每小时整点执行一次，尝试从Celestrak获取卫星的TLE数据。
+     */
+    @Scheduled(cron = "0 0 0/1 * * ?")
+    public void crawlFromCelestrak() {
+        List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
+                .values()
+                .stream()
+                .filter(e -> StrUtil.isNotEmpty(e.getCatalogNumber()))
+                .toList();
+
+        /* 两行数据爬取,两种方案同时运行，数据互相弥补 */
+        List<BTle> saveTles = new ArrayList<>(satellites.size() << 1);
         log.info("TLE爬取开始，正在从[celestrak]爬取数据...");
         /* 获取数据失败 采用备份方案 */
         satellites.forEach(satellite -> {
@@ -76,12 +108,22 @@ public class TLESpider {
     public static BTle crawlFromCelestrak(BSatellite satellite) {
         Long satelliteId = satellite.getId();
         String dbCatId = satellite.getCatalogNumber();
-        String response = SpringUtil.getBean(TLEClient.class).crawlFromCelestrak(dbCatId);
-        if ("No GP data found".equals(response)) {
+        String crawlInfo;
+        try {
+            crawlInfo = SpringUtil.getBean(TLEClient.class).crawlFromCelestrak(dbCatId);
+        } catch (ForestRuntimeException ex) {
+            // 忽略连接超时报错
+            if (ex.getMessage().contains("Connect timed out")) {
+                return null;
+            }
+            throw ex;
+        }
+
+        if ("No GP data found".equals(crawlInfo)) {
             log.error(String.format("卫星[%s]两行编号[%s]错误", satelliteId, dbCatId));
             return null;
         }
-        String[] split = response.split("\r\n");
+        String[] split = crawlInfo.split("\r\n");
 
         /* 构建BTle对象 */
         String line1 = split[1];
@@ -127,14 +169,12 @@ public class TLESpider {
         Set<String> catIdList = satellites.stream()
                 .map(BSatellite::getCatalogNumber)
                 .collect(Collectors.toSet());
-        String catIdArrStr = String.join(",", catIdList);
-        String response = tleClient.crawlFromSpaceTrack(catIdArrStr);
-        return JacksonUtil.jsonToList(response, Map.class)
+        return tleClient.crawlFromSpaceTrack(String.join(",", catIdList))
                 .stream()
                 .map(tleMap -> {
                     // 获取属性
-                    String line1 = tleMap.get("TLE_LINE1").toString();
-                    String line2 = tleMap.get("TLE_LINE2").toString();
+                    String line1 = tleMap.get("TLE_LINE1");
+                    String line2 = tleMap.get("TLE_LINE2");
 
                     // 获取当前卫星
                     String tleCatId = getCatIdByTleLine1(line1);

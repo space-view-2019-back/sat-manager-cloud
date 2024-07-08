@@ -7,7 +7,6 @@ import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
-import com.ht.cloud.crawler.SpaceEnvironmentReportCrawler;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.netty.NettyClientFactory;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
@@ -22,6 +21,7 @@ import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
+import com.ht.cloud.spider.SpaceEnvironmentReportSpider;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
@@ -160,7 +160,7 @@ public class RunAtStart implements ApplicationRunner {
     @Scheduled(cron = "0/30 * * * * ?")
     public void checkSpaceEnvironmentReportUpdate() {
         try {
-            SpaceEnvironmentReportCrawler.checkUpdate();
+            SpaceEnvironmentReportSpider.checkUpdate();
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

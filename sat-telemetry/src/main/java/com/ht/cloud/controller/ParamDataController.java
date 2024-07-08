@@ -8,18 +8,17 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
+import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
-import com.ht.cloud.model.entity.BParam;
-import com.ht.cloud.model.entity.BParamData;
-import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
-import com.ht.cloud.model.entity.STelemetryPlanInstructionLog;
+import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.report.ParamReportVO;
-import com.ht.cloud.service.IBParamDataService;
-import com.ht.cloud.service.InstructionFeignService;
+import com.ht.cloud.service.*;
+import com.ht.cloud.thread.AlnesImageGenerateThread;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.ht.cloud.utils.BatchParamStatistics;
 import com.ht.cloud.utils.DateUtil;
@@ -60,6 +59,18 @@ public class ParamDataController {
 
     @Autowired
     private IBParamDataService paramDataService;
+
+    @Autowired
+    private IBParamService paramService;
+
+    @Autowired
+    private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private IBSatelliteService satelliteService;
+
+    @Autowired
+    private IBPackageService packageService;
 
     /**
      * 获得历史遥测遥测参数数据(按照星时分组)
@@ -116,21 +127,19 @@ public class ParamDataController {
         }
 
         /* 历史数据查询 */
-        Long satelliteId = queryCondition.getSatelliteId();
         TelemetryTypeEnum[] paramTypes = queryCondition.getParamTypes();
         TimeTypeEnum timeType = queryCondition.getTimeType();
         boolean showInstructionInfo = queryCondition.isShowInstructionInfo();
         boolean accurateSatelliteTime = queryCondition.isAccurateSatelliteTime();
         boolean isSatelliteTime = timeType.equals(TimeTypeEnum.SATELLITE_TIME);
         boolean showErrorSatelliteTimeData = queryCondition.isShowErrorSatelliteTimeData();
-
         /* 遥测参数查询 */
         List<BParamData> paramDatas = paramDataService.queryFromPackage(
                 paramIds, timeType, paramTypes, showErrorSatelliteTimeData,
                 searchTimeRange[0], searchTimeRange[1]);
-
         /* 查询指令发送日志 */
         if (showInstructionInfo) {
+            Long satelliteId = paramService.getById(paramIds[0]).getSatelliteId();
             // 查询对应时间段指令发送日志
             LocalDateTime insLogStartTime = DateUtil.toLocalDateTime(paramDatas.get(0).getSatelliteTime()).minusMinutes(1);
             LocalDateTime insLogEndTime = DateUtil.toLocalDateTime(paramDatas.get(paramDatas.size() - 1).getSatelliteTime()).plusMinutes(1);
@@ -169,7 +178,6 @@ public class ParamDataController {
                 StringBuilder paramValueDetail = new StringBuilder();
                 for (STelemetryPlanInstructionLog insLog : insLogList) {
                     RTelemetryPlanInstruction planInstruction = insLog.getPlanInstruction();
-                    bParamData.setSatelliteId(satelliteId);
                     bParamData.setParamId(-1L);
                     bParamData.setRawValue(insLog.getInstructionId().toString());
                     bParamData.setDelayFlag(false);
@@ -477,6 +485,37 @@ public class ParamDataController {
         } catch (Exception e) {
             return CommonResponse.error("请求参数错误");
         }
+    }
+
+    @RequestMapping("/queryParam")
+    @SaCheckPermission(value = "内部使用")
+    public CommonResponse<Map<String, List<BParamData>>> queryParam(@RequestBody QueryParamDataDTO queryCondition) {
+        /* 历史数据查询 */
+        List<BParamData> paramDatas = this.paramDataService.queryFromPackage(queryCondition.getParamIdList().toArray(new Long[0]),
+                TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME},
+                Boolean.FALSE, queryCondition.getStartTime(), queryCondition.getEndTime());
+        /* 指令根据星时分组 */
+        Map<String, List<BParamData>> result = new LinkedHashMap<>();
+        paramDatas.stream()
+                .collect(Collectors.groupingBy(item -> DateUtil.formatAccurately(item.getSatelliteTime())))
+                .entrySet()
+                .stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEachOrdered(e -> result.put(e.getKey(), e.getValue()));
+        return CommonResponse.success(result);
+    }
+
+    @RequestMapping("/imageGenerate")
+    public CommonResponse<?> imageGenerate(@RequestBody BTelemetryPlan telemetryPlan) {
+        if (ObjectUtil.isNull(telemetryPlan)) {
+            log.info("图像生成未匹配到圈次");
+            return CommonResponse.error("图像生成未匹配到圈次");
+        }
+        //确定卫星配置了图形参数
+        BSatellite satellite = satelliteService.getById(telemetryPlan.getSatelliteId());
+        BPackage bPackage = packageService.lambdaQuery().eq(BPackage::getPkgFlag, satellite.getAlnesFrameParseConfig().getImagePackageFlag()).one();
+        CachedThreadPoolSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
+        return CommonResponse.success();
     }
 
     /**

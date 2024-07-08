@@ -6,14 +6,19 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.SMenuResource;
+import com.ht.cloud.model.entity.SUser;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -54,6 +59,16 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public void updateSatellite(SaveSatelliteVo vo) {
         satelliteMapper.updateSatellite(vo);
+    }
+
+    @Override
+    public Set<Long> getAssignSatelliteId() {
+        SUser user = ExtendedStpUtil.getLoginInfo();
+        return user.getMenuResources()
+                .stream()
+                .filter(e -> "screen".equals(e.getCode()))
+                .map(SMenuResource::getSatelliteId)
+                .collect(Collectors.toSet());
     }
 
 }

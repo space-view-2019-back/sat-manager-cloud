@@ -7,6 +7,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatBasicFeignService;
 import com.ht.cloud.service.feign.SatInstructionFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
+import com.ht.cloud.service.feign.SatTelemetryFeignService;
 import com.ht.cloud.thread.TelemetryDataThread;
 import jakarta.annotation.PostConstruct;
 import lombok.Data;
@@ -72,6 +73,9 @@ public class ServiceUtil {
 
     @Autowired
     private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
+
+    @Autowired
+    private SatTelemetryFeignService satTelemetryFeignService;
 
     @Autowired
     private IBDataTransmissionTaskService dataTransmissionTaskService;

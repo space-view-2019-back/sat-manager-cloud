@@ -1,6 +1,5 @@
 package com.ht.cloud.utils;
 
-import com.ht.cloud.model.bo.SatelliteKeyGroup;
 import com.ht.cloud.service.*;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
@@ -9,9 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 
@@ -108,13 +105,6 @@ public class ServiceUtil {
         return aitRedirectUrl;
     }
 
-    public List<SatelliteKeyGroup> getKeyGroups(List<String> checkIds) {
-        List<SatelliteKeyGroup> retList = new ArrayList<>();
-        checkIds.forEach(item -> {
-            retList.add(SatelliteKeyGroup.makeGroup(item));
-        });
-        return retList;
-    }
 
     public static IBSatelliteService getSatelliteService() {
         checkReady();

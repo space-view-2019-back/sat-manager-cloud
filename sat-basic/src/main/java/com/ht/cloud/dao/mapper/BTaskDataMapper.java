@@ -9,6 +9,8 @@ import com.ht.cloud.model.entity.BTaskData;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.time.LocalDateTime;
+
 /**
  * <p>
  * Mapper 接口
@@ -21,4 +23,6 @@ public interface BTaskDataMapper extends BaseMapper<BTaskData> {
 
     @Select("select * from b_task_data ${ew.customSqlSegment}")
     IPage<BTaskData> listPaging(Page<BTaskData> page, @Param(Constants.WRAPPER) LambdaQueryWrapper<BTaskData> wrapper);
+
+    LocalDateTime getFrameInsertTime(@Param("taskType") Integer taskType, @Param("taskId") Long taskId);
 }

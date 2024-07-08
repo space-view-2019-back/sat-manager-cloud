@@ -10,10 +10,12 @@ public enum HuanYuApiEnum {
     FILE_PUSH_NOTIFY("file_push_notify", "文件推送到达通知接口"),
     INSTRUCTION_RECORD("instruction_record", "遥控操作记录通知接口"),
     EMERGENCY_APPLY("emergency_apply", "设备应急申请接口"),
-    STATION_INFO("station_info", "地面站实时信息");
+    STATION_INFO("station_info", "地面站实时信息"),
+    PARAM_PUSH("param_push", "参数推送");
 
     private String funCode;
-    private String funDesc;;
+    private String funDesc;
+    ;
 
     public static HuanYuApiEnum getEnumByType(String code) {
         HuanYuApiEnum[] enums = HuanYuApiEnum.values();

@@ -18,6 +18,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.*;
+import com.ht.cloud.model.bo.sys.LogoConfigDto;
 import com.ht.cloud.model.bo.user.UserCacheInfo;
 import com.ht.cloud.model.bo.user.UserCachePackage;
 import com.ht.cloud.model.bo.user.UserCacheParam;
@@ -42,6 +43,7 @@ import org.springframework.web.servlet.view.RedirectView;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -1346,6 +1348,32 @@ public class UserController {
         query.setEndTime(endTime);
         query.setUserId(StpUtil.getLoginIdAsLong());
         return CommonResponse.success(userSubscribeMessageService.getUserMessage(query));
+    }
+
+    @PostMapping(value = "/getUserScreenMessage")
+    @SaCheckPermission(value = {"satelliteManagement:display", "screen:screen"}, mode = SaMode.OR)
+    public CommonResponse<?> getUserScreenMessage(@Valid @RequestBody QueryUserScreenMessageDTO query) {
+        LocalDateTime endTime = LocalDateTime.now(), startTime = endTime.minusDays(1);
+        if (ObjectUtil.isNull(query.getStartTime())) {
+            query.setStartTime(startTime);
+        }
+        if (ObjectUtil.isNull(query.getEndTime())) {
+            query.setEndTime(endTime);
+        }
+        query.setUserId(StpUtil.getLoginIdAsLong());
+        return CommonResponse.success(userSubscribeMessageService.getUserScreenMessage(query));
+    }
+
+    @GetMapping(value = "/getLogoInfo")
+    public CommonResponse<?> getLogoInfo() {
+        String loginSource = ExtendedStpUtil.getLoginInfo().getSource();
+        List<LogoConfigDto> dbConfigList = JacksonUtil.jsonToList(enumerateService.getValue("SYSTEM_LOGO_CFG"), LogoConfigDto.class);
+        Map<String, LogoConfigDto> logoSourceMap = dbConfigList.stream().collect(Collectors.toMap(LogoConfigDto::getSource, Function.identity()));
+        LogoConfigDto configDto = logoSourceMap.get(loginSource);
+        if (ObjectUtil.isNull(configDto)) {
+            return CommonResponse.success(new LogoConfigDto("DEF"));
+        }
+        return CommonResponse.success(configDto);
     }
 
 }

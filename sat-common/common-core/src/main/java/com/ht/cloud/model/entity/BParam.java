@@ -210,6 +210,20 @@ public class BParam implements Serializable, Cloneable {
     @TableField(exist = false)
     private FunctionConfig functionConfig;
 
+
+    /*============参数同步时用 ==============*/
+    /**
+     * 参数的温度解析规则
+     */
+    @TableField(exist = false)
+    private BTemperature temperature;
+
+    /**
+     * 参数的曲线解析规则
+     */
+    @TableField(exist = false)
+    private BCurve curve;
+
     /**
      * 函数类型参数解析方式
      */

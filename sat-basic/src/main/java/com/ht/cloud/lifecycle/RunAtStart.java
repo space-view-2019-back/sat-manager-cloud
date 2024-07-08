@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.controller.TaskDataController;
 import com.ht.cloud.controller.WeatherController;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.BWorkPlansBO;
@@ -16,7 +17,7 @@ import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.user.FixResourceCodeDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
-import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.model.enums.ProviderTcpTypeEnum;
 import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.model.vo.hy.ReqWorkPlanVO;
 import com.ht.cloud.model.vo.hy.ResultWorkPlanVO;
@@ -77,6 +78,9 @@ public class RunAtStart implements ApplicationRunner {
     private IBProviderServiceNotifyService providerServiceNotifyService;
 
     @Resource
+    private IBProviderTcpService providerTcpService;
+
+    @Resource
     private IBParamService paramService;
 
     @Autowired
@@ -93,6 +97,12 @@ public class RunAtStart implements ApplicationRunner {
 
     @Resource
     private ISUserService userService;
+
+    @Resource
+    private TaskDataController taskDataController;
+
+    @Resource
+    private IBTaskDataService taskDataService;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -111,20 +121,7 @@ public class RunAtStart implements ApplicationRunner {
             log.info("修复资源代号=》》》{}条", resourceCodeDtoList.size());
         }
     }
-    private Map<Integer, String> paramInfoMap(String proDesc) {
-        Map<Integer, String> retMap = new HashMap<>();
-        StrUtil.split(proDesc.replaceAll(StrUtil.SPACE, StrUtil.EMPTY), "|").forEach(item -> {
-            String[] itemInfo = item.split("-");
-            if (itemInfo.length == 2) {
-                try {
-                    retMap.put(Integer.valueOf(itemInfo[0]), itemInfo[1]);
-                } catch (Exception e) {
-                    log.error("错误描述值{}", item);
-                }
-            }
-        });
-        return retMap;
-    }
+
 
     public void fixInsGroup() {
         Map<Long, List<BInstruction>> satInsGroupMap = instructionService.lambdaQuery().isNull(BInstruction::getGroupId).list().stream().collect(Collectors.groupingBy(BInstruction::getSatelliteId));
@@ -154,13 +151,7 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void initParamCodeMap() {
-        paramService.list().forEach(item -> {
-            CacheService.putParamCache(item);
-            if (ProcIdTypeEnum.DESCRIPTION.equals(item.getProcId()) && StrUtil.isNotEmpty(item.getProcDesc())) {
-                ServiceUtil.util.getParamDescMap().put(item.getId(), paramInfoMap(item.getProcDesc()));
-            }
-        });
-        log.info("==参数初始化完毕== ");
+        CacheService.initParamCodeMap(null);
     }
 
     private void initStationProvider() {
@@ -213,11 +204,12 @@ public class RunAtStart implements ApplicationRunner {
                 providerServiceNotifyService.lambdaQuery().eq(BProviderServiceNotify::getProviderId, provider.getId())
                         .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.WORK_PLAN.getFunCode()).one();
         ReqWorkPlanVO planVo = new ReqWorkPlanVO();
-        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        planVo.setEndTime(LocalDateTime.now().plusDays(7));
-        planVo.setStartTime(LocalDateTime.now().minusDays(7));
-        for (BSatellite sat : satList) {
-            planVo.setSatelliteCatlogNum(sat.getStationCatalogNumber());
+        List<BProviderTcp> providerTcpList = providerTcpService.lambdaQuery().eq(BProviderTcp::getProviderId, 3L).eq(BProviderTcp::getType, ProviderTcpTypeEnum.RECEIVE_TELEMETRY).list();
+        planVo.setEndTime(LocalDateTime.now().plusDays(1));
+        planVo.setStartTime(LocalDateTime.now().minusDays(1));
+        for (BProviderTcp providerTcp : providerTcpList) {
+            planVo.setSatelliteCatlogNum(providerTcp.getCatalogNumber());
+            Long satelliteId = providerTcp.getSatelliteId();
             ResultWorkPlanVO result = SatHttpUtil.execute(service, planVo, ResultWorkPlanVO.class);
             if (ObjectUtil.isNotEmpty(result)
                     && CollectionUtil.isNotEmpty(result.getTaskData())) {
@@ -227,13 +219,13 @@ public class RunAtStart implements ApplicationRunner {
                     String bitMakr = Long.toHexString(Long.valueOf(planInfo.getDeviceName())).toUpperCase();
                     planInfo.setDeviceName(bitMakr);
                     if ("TTC".equals(planInfo.getWorkType())) {
-                        getPlanData(planList, planInfo, sat.getId(), false, interval);
+                        getPlanData(planList, planInfo, satelliteId, false, interval);
                     } else if ("HDT".equals(planInfo.getWorkType())) {
-                        getTaskData(dataList, planInfo, sat.getId(), interval);
+                        getTaskData(dataList, planInfo, satelliteId, interval);
                     } else {
-                        BTelemetryPlan plan = getPlanData(planList, planInfo, sat.getId(), true, interval);
+                        BTelemetryPlan plan = getPlanData(planList, planInfo, satelliteId, true, interval);
                         if (null != plan) {
-                            BDataTransmissionTask task = getTaskData(dataList, planInfo, sat.getId(), interval);
+                            BDataTransmissionTask task = getTaskData(dataList, planInfo, satelliteId, interval);
                             if (null != task) {
                                 task.setTelemetryPlanId(plan.getId());
                             }

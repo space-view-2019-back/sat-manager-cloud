@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.RTelemetryPlanInstructionMapper">
+
+    <select id="queryInsSendLog" resultType="com.ht.cloud.model.vo.ins.InstructionJoinVo">
+        select
+        sti.new_desc as send_desc,
+        sti.satellite_time,
+        sti.insert_time,
+        rti.instruction_id as ins_id
+        from
+        s_telemetry_plan_instruction_log sti inner join
+        r_telemetry_plan_instruction rti
+        on sti.instruction_id = rti.id
+        and sti.satellite_time BETWEEN #{startTime} and #{endTime}
+        and rti.instruction_id in
+        <foreach collection='mainList' item='id' open='(' separator=',' close=')'>
+            #{id}
+        </foreach>
+        ORDER BY sti.insert_time asc
+    </select>
 </mapper>

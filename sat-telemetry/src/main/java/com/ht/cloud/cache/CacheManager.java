@@ -7,10 +7,9 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
-import com.ht.cloud.cache.key.ParamProcessCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
-import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
@@ -20,12 +19,17 @@ import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
+import com.ht.cloud.thread.EfParamPushThread;
+import com.ht.cloud.thread.HyParamPushThread;
 import com.ht.cloud.utils.*;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.*;
@@ -111,7 +115,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * key-pkgId
      * value-BParams
      */
-    private static Map<Long, BParam[]> pkgBParamsCache;
+    private static Map<Long, List<BParam>> pkgBParamsCache;
 
     /* ++++++++++++++++++++++++++++++++++曲线表解析相关缓存++++++++++++++++++++++++++++++++++ */
     /**
@@ -163,7 +167,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * value-CaffeineCache<rawValue,ParamProcessCache>
      * 单星内存占用约50MB
      */
-    private static final Cache<ParamProcessCacheKey, ParamProcessCache> ParamProcessCacheMap = Caffeine.newBuilder().expireAfterAccess(Duration.ofDays(1)).build();
+    public static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
 
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
@@ -245,10 +249,134 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     private static final Cache<Long, Map<String, String>> paramErrorMessageCache = Caffeine.newBuilder().expireAfterWrite(Duration.ofMinutes(10)).build();
 
+    /**
+     * 上下行秘钥存储
+     * key  卫星ID 遥控/遥测   +  序号
+     * value    秘钥
+     */
+    private static Map<String, String> satelliteAesKeyMap;
+
+    /**
+     * 卫星正在使用的AES秘钥
+     */
+    @Getter
+    private static Map<Long, String> satelliteUseAesKeyMap = new HashMap<>();
+    @Getter
+    private static boolean isParamQuery;
+    /**
+     * 临时路径的获取
+     */
+    @Getter
+    private static String tempPath = "";
+    /*******************推送线程缓存*********************/
+    private static HyParamPushThread hyParamPushThread;
+    private static EfParamPushThread efParamPushThread;
+    /*******************注解信息加载*********************/
+    @Value("${spring.application.name}")
+    private String applicationName;
+
+    public static void pushParamData(List<BPackageData> packageDataList) {
+        hyParamPushThread.addData(packageDataList);
+        efParamPushThread.addData(packageDataList);
+    }
+
+    private static String getAesKeyFmt(Long satelliteId, boolean isTelemetry, int keySeq) {
+        return String.format("%s_%s_%s", satelliteId, isTelemetry, keySeq);
+    }
+
+    public static String getCacheAesKey(Long satelliteId, boolean isTelemetry, int keySeq) {
+        return satelliteAesKeyMap.get(getAesKeyFmt(satelliteId, isTelemetry, keySeq));
+    }
+
+    /**
+     * 修复遥测解析参数的procId
+     */
+    private static Boolean fixProcId(Iterator<BParam> iterator, BParam param) {
+        String paraCode = param.getParaCode();
+        Long satelliteId = param.getSatelliteId();
+        ProcIdTypeEnum procId = param.getProcId();
+        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
+        Integer paraLen = param.getParaLen();
+
+        if (RegexUtil.test(procDesc, DESCRIPTION_REGEX) && procId != ProcIdTypeEnum.DESCRIPTION) {
+            // 如果是解析类型描述为“描述类型模式”，直接修正其解析协议为描述
+            log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                    satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
+            param.setProcId(ProcIdTypeEnum.DESCRIPTION);
+            return true;
+        }
+
+        /* 描述类型为曲线 */
+        if (RegexUtil.test(procDesc, CURVE_REGEX)) {
+            if (procId == ProcIdTypeEnum.TEMPERATURE) {
+                // 温度类型采用b_temperature表，不使用AIT基础库中的曲线表
+                return true;
+            } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
+                // 如果解析类型为补码，直接修正为补码曲线
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
+                param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
+                return true;
+            } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
+                // 其他直接修正为曲线类型
+                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                param.setProcId(ProcIdTypeEnum.CURVE);
+                return true;
+            }
+        }
+
+        switch (procId) {
+            case UNSIGNED_INT, COMPLEMENT, TEMPERATURE, ASCII, DESCRIPTION, SOURCE_CODE -> {
+                // do nothing...
+                return true;
+            }
+            case FLOAT -> {
+                if (RegexUtil.test(procDesc, CURVE_REGEX)) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                            satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
+                    param.setProcId(ProcIdTypeEnum.CURVE);
+                    return true;
+                } else if (paraLen != 4) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
+                            satelliteId, paraCode, paraLen, procId.getDesc());
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+            case DOUBLE -> {
+                if (paraLen == 4) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
+                            satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
+                    param.setProcId(ProcIdTypeEnum.FLOAT);
+                    return true;
+                } else if (paraLen != 8) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
+                            satelliteId, paraCode, paraLen, procId.getDesc());
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+            case CURVE, COMPLEMENT_CURVE -> {
+                if (StrUtil.isBlank(procDesc)) {
+                    log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
+                            satelliteId, paraCode, procId.getDesc(), procDesc);
+                    iterator.remove();
+                    return false;
+                }
+                return true;
+            }
+        }
+        return true;
+    }
+
     @Override
     public void run(String... args) {
         /* 等待ServiceUtil初始化完毕 */
         log.info("========遥测解析微服务热点数据开始创建...==========");
+        initApplicationAttribute();
         buildSatelliteCache();
         buildSatIdPkgListCache();
         buildPkgFlagPkgsCache();
@@ -263,6 +391,34 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         buildParamIdBParamCache();
         buildParamIdProtocolParamCache();
         log.info("========遥测解析微服务热点数据创建完毕==========");
+//        log.info("========遥测解析微服务加载推送线程==========");
+//        loadingPushThread();
+//        log.info("========遥测解析微服务加载推送线程完毕==========");
+        loadingAesKey();
+        initTempPath();
+    }
+
+    private void loadingAesKey() {
+        satelliteAesKeyMap = new HashMap<>();
+        DEnumerate aesConfig = SpringUtil.getBean(IDEnumerateService.class).getByLabel("SAT_AES_KEY");
+        if (ObjectUtil.isNotNull(aesConfig)) {
+            Map<String, List> aseKeyMap = JacksonUtil.jsonToMap(aesConfig.getValue(), String.class, List.class);
+            aseKeyMap.forEach((aesKeyEncInfo, satIdInfos) -> {
+                log.info("========Aes秘钥加载========== {}", satIdInfos);
+                AtomicInteger sortAtomic = new AtomicInteger(0);
+                String aesKeyData = AESUtil.decrypt(aesKeyEncInfo);
+                for (String aesKeyInfo : aesKeyData.split("#")) {
+                    String[] aesKeyInfos = aesKeyInfo.split("@");
+                    boolean isTelemetry = Boolean.valueOf(aesKeyInfos[0]);
+                    int seq = !isTelemetry ? sortAtomic.incrementAndGet() : sortAtomic.get();
+                    for (Object satObj : satIdInfos) {
+                        Long satId = Long.parseLong(satObj.toString());
+                        satelliteAesKeyMap.put(getAesKeyFmt(satId, isTelemetry, seq), aesKeyInfos[1]);
+                    }
+                }
+            });
+        }
+        log.info("========Aes秘钥加载完毕========== ");
     }
 
     /**
@@ -395,7 +551,18 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * 缓存参数解析映射
      */
     public static void putParamProcessCache(Long paramId, byte[] unmaskedRawValue, String rawValue, Double paramValue, String paramValueDetail) {
-        ParamProcessCacheMap.put(new ParamProcessCacheKey(paramId, unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
+        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
+        /* 先判断对应参数是否存在缓存 */
+        if (rawValueParamProcessCacheMap == null) {
+            rawValueParamProcessCacheMap = Caffeine
+                    .newBuilder()
+                    .maximumSize(9999)
+                    .build();
+            paramIdProcessCacheMap.put(paramId, rawValueParamProcessCacheMap);
+        }
+
+        /* 将源码值与工程值映射关系置入缓存 */
+        rawValueParamProcessCacheMap.put(new BytesWrapper(unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
     }
 
     /**
@@ -405,7 +572,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * @param rawValue 源码值
      */
     public static ParamProcessCache getParamProcessCache(Long paramId, byte[] rawValue) {
-        return ParamProcessCacheMap.getIfPresent(new ParamProcessCacheKey(paramId, rawValue));
+        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
+        if (rawValueParamProcessCacheMap == null) {
+            return null;
+        }
+        return rawValueParamProcessCacheMap.getIfPresent(new BytesWrapper(rawValue));
     }
 
     /**
@@ -573,37 +744,42 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 if (!valid) {
                     continue;
                 }
-                /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
-                ProcIdTypeEnum procId = param.getProcId(); // 使用修正后的procId
-                if (procId == ProcIdTypeEnum.DESCRIPTION && StrUtil.isNotEmpty(procDesc) && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
-                    HashMap<Long, String> descriptionMap = new HashMap<>();
-                    String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
-                    for (String procDescTemp : splitProcDesc) {
-                        String[] split = procDescTemp.split("-");
-                        try {
-                            descriptionMap.put(Long.parseLong(split[0]), split[1]);
-                        } catch (Exception e) {
-                            // “描述类型“描述错误，报错并修正，用于处理"51表示阳极电流判读延时设置成功"缺少中间"-"类型错误
-                            log.info("卫星[{}]中参数[{}]协议描述错误，解析方式[{}]，解析描述[{}]，已将协议描述修正！", satelliteId, paraCode, procDesc, procId.getDesc());
-                            final String regex = "(\\d+)(.*)"; // 匹配数字作为键，后面的所有字符作为值
-                            Matcher matcher = RegexUtil.getMatcher(regex, procDescTemp);
-                            if (matcher.find()) {
-                                // 提取匹配到的键和值
-                                descriptionMap.put(Long.parseLong(matcher.group(1)), matcher.group(2).trim());
-                            }
-                        }
-                    }
-                    param.setDescriptionMap(descriptionMap);
-                }
+                initPramDescHandle(param);
             }
         }
-
-        pkgBParamsCache = pkgIdParamsMap.entrySet().stream()
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        entry -> entry.getValue().toArray(new BParam[0])
-                ));
+        pkgBParamsCache = pkgIdParamsMap;
         log.info("========pkgId-bParams映射创建完毕...==========");
+    }
+
+    /**
+     * 初始化参数描述类型
+     */
+    public static void initPramDescHandle(BParam param) {
+        String paraCode = param.getParaCode();
+        Long satelliteId = param.getSatelliteId();
+        String procDesc = param.getProcDesc();
+        /* 生成descriptionMap，若发现错误的描述类型说明则一同修正 */
+        ProcIdTypeEnum procId = param.getProcId(); // 使用修正后的procId
+        if (procId == ProcIdTypeEnum.DESCRIPTION && StrUtil.isNotEmpty(procDesc) && RegexUtil.test(procDesc, DESCRIPTION_REGEX)) {
+            HashMap<Long, String> descriptionMap = new HashMap<>();
+            String[] splitProcDesc = procDesc.split("\\|"); // 根据|将每种描述分隔开
+            for (String procDescTemp : splitProcDesc) {
+                String[] split = procDescTemp.split("-");
+                try {
+                    descriptionMap.put(Long.parseLong(split[0]), split[1]);
+                } catch (Exception e) {
+                    // “描述类型“描述错误，报错并修正，用于处理"51表示阳极电流判读延时设置成功"缺少中间"-"类型错误
+                    log.info("卫星[{}]中参数[{}]协议描述错误，解析方式[{}]，解析描述[{}]，已将协议描述修正！", satelliteId, paraCode, procDesc, procId.getDesc());
+                    final String regex = "(\\d+)(.*)"; // 匹配数字作为键，后面的所有字符作为值
+                    Matcher matcher = RegexUtil.getMatcher(regex, procDescTemp);
+                    if (matcher.find()) {
+                        // 提取匹配到的键和值
+                        descriptionMap.put(Long.parseLong(matcher.group(1)), matcher.group(2).trim());
+                    }
+                }
+            }
+            param.setDescriptionMap(descriptionMap);
+        }
     }
 
     /**
@@ -667,94 +843,20 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return true;
     }
 
-    /**
-     * 修复遥测解析参数的procId
-     */
-    private static Boolean fixProcId(Iterator<BParam> iterator, BParam param) {
-        String paraCode = param.getParaCode();
-        Long satelliteId = param.getSatelliteId();
-        ProcIdTypeEnum procId = param.getProcId();
-        String procDesc = StrUtil.deleteWhitespace(param.getProcDesc());
-        Integer paraLen = param.getParaLen();
-
-        if (RegexUtil.test(procDesc, DESCRIPTION_REGEX) && procId != ProcIdTypeEnum.DESCRIPTION) {
-            // 如果是解析类型描述为“描述类型模式”，直接修正其解析协议为描述
-            log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                    satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.DESCRIPTION.getDesc());
-            param.setProcId(ProcIdTypeEnum.DESCRIPTION);
-            return true;
+    private void initTempPath() {
+        try {
+            File tempFile = File.createTempFile("test", ".dat");
+            tempPath = tempFile.getParent() + File.separator;
+            tempFile.deleteOnExit();
+        } catch (Exception e) {
+            log.error(e.getMessage(), e);
         }
-
-        /* 描述类型为曲线 */
-        if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-            if (procId == ProcIdTypeEnum.TEMPERATURE) {
-                // 温度类型采用b_temperature表，不使用AIT基础库中的曲线表
-                return true;
-            } else if (procId == ProcIdTypeEnum.COMPLEMENT) {
-                // 如果解析类型为补码，直接修正为补码曲线
-                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.COMPLEMENT_CURVE.getDesc());
-                param.setProcId(ProcIdTypeEnum.COMPLEMENT_CURVE);
-                return true;
-            } else if (procId != ProcIdTypeEnum.CURVE && procId != ProcIdTypeEnum.COMPLEMENT_CURVE) {
-                // 其他直接修正为曲线类型
-                log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                        satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
-                param.setProcId(ProcIdTypeEnum.CURVE);
-                return true;
-            }
-        }
-
-        switch (procId) {
-            case UNSIGNED_INT, COMPLEMENT, TEMPERATURE, ASCII, DESCRIPTION -> {
-                // do nothing...
-                return true;
-            }
-            case FLOAT -> {
-                if (RegexUtil.test(procDesc, CURVE_REGEX)) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，解析描述[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                            satelliteId, paraCode, procDesc, procId.getDesc(), ProcIdTypeEnum.CURVE.getDesc());
-                    param.setProcId(ProcIdTypeEnum.CURVE);
-                    return true;
-                } else if (paraLen != 4) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
-                            satelliteId, paraCode, paraLen, procId.getDesc());
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-            case DOUBLE -> {
-                if (paraLen == 4) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，字节长度[{}]，原解析方式[{}]，修正后解析方式[{}]！",
-                            satelliteId, paraCode, paraLen, procId.getDesc(), ProcIdTypeEnum.FLOAT.getDesc());
-                    param.setProcId(ProcIdTypeEnum.FLOAT);
-                    return true;
-                } else if (paraLen != 8) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，源码值长度[{}]，解析方式[{}]，已移除！",
-                            satelliteId, paraCode, paraLen, procId.getDesc());
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-            case CURVE, COMPLEMENT_CURVE -> {
-                if (StrUtil.isBlank(procDesc)) {
-                    log.info("卫星[{}]中参数[{}]协议规则错误，解析方式[{}]，解析描述[{}]，已移除！",
-                            satelliteId, paraCode, procId.getDesc(), procDesc);
-                    iterator.remove();
-                    return false;
-                }
-                return true;
-            }
-        }
-        return true;
     }
 
     /**
      * 获取遥测包对应的遥测参数列表
      */
-    public static BParam[] getPkgBParams(Long pkgId) {
+    public static List<BParam> getPkgBParams(Long pkgId) {
         return pkgBParamsCache.get(pkgId);
     }
 
@@ -848,6 +950,97 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 .stream()
                 .collect(Collectors.groupingBy(BPackage::getSatelliteId));
         log.info("========卫星ID-遥测包映射创建完毕...==========");
+    }
+
+    /**
+     * 刷新包解析规则
+     *
+     * @param satelliteId 卫星ID
+     * @param packageList 需要更新的遥测包
+     */
+    public static void refreshPackageCache(Long satelliteId, List<BPackage> packageList) {
+        if (CollectionUtil.isNotEmpty(packageList)) {
+            packageList.forEach(bPackage -> {
+                String pkgFlag = bPackage.getPkgFlag();
+                //刷新：遥测包基础数据缓存
+                pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), bPackage);
+                pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), bPackage);
+                //刷新：卫星与遥测包基础数据缓存
+                List<BPackage> oldPackageList = satIdPkgsMap.getOrDefault(satelliteId, new ArrayList<>());
+                oldPackageList.removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
+                oldPackageList.add(bPackage);
+                satIdPkgsMap.putIfAbsent(satelliteId, oldPackageList);
+                //刷新：包缓存
+                pkgIdBPkgCache.put(bPackage.getId(), bPackage);
+            });
+        }
+    }
+
+    public static void clearPackageCache(Long satelliteId, List<BPackage> packageList) {
+        packageList.forEach(bPackage -> {
+            String pkgFlag = bPackage.getPkgFlag();
+            //清除：遥测包基础数据缓存
+            pkgFlagPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, pkgFlag));
+            pkgFlagBytesPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)));
+            //清除：：卫星与遥测包基础数据缓存
+            satIdPkgsMap.get(satelliteId).removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
+            //清除：包缓存
+            pkgIdBPkgCache.remove(bPackage.getId());
+        });
+        SpringUtil.getBean(IBPackageService.class).lambdaUpdate().in(BPackage::getId, packageList.stream().map(BPackage::getId).collect(Collectors.toList()))
+                .remove();
+    }
+
+    /**
+     * 刷新遥测参数解析规则
+     *
+     * @param satelliteId 卫星ID
+     * @param paramList   需要更新的参数列表
+     */
+    public static void refreshParamCache(Long satelliteId, List<BParam> paramList) {
+        if (CollectionUtil.isNotEmpty(paramList)) {
+            paramList.forEach(param -> {
+                //刷新：遥测参数代号与遥测参数映射缓存
+                paramCodeBParamCache.put(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()), param);
+                //刷新：遥测参数ID与遥测参数映射缓存
+                paramIdBParamCache.put(param.getId(), param);
+                //刷新：参数id与参数解析器映射缓存
+                paramIdProtocolParamMap.put(param.getId(), ProtocolParam.make(param));
+                //刷新：遥测包对应的遥测参数缓存
+                List<BParam> cacheParamList = pkgBParamsCache.getOrDefault(param.getPkgId(), new ArrayList<>());
+                cacheParamList.removeIf(item -> param.getId().equals(item.getId()));
+                cacheParamList.add(param);
+                pkgBParamsCache.putIfAbsent(param.getPkgId(), cacheParamList);
+                switch (param.getProcId()) {
+                    //描述类刷新
+                    case DESCRIPTION -> initPramDescHandle(param);
+                    //刷新：曲线析规则
+                    case CURVE, COMPLEMENT_CURVE -> {
+                        codeBCurveCache.put(new DoubleCompositeCacheKey(satelliteId, param.getProcDesc()), param.getCurve());
+                        curveIdBCurvePointsCache.put(new DoubleCompositeCacheKey(satelliteId, param.getCurve().getId()), param.getCurve().getCurvePointList());
+                    }
+                    //刷新：温度解析规则
+                    case TEMPERATURE -> paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, param.getParaCode()), param.getTemperature());
+                }
+            });
+        }
+    }
+
+    public static List<Long> clearParamCache(List<BParam> paramList) {
+        List<Long> paramIdList = paramList.stream().map(BParam::getId).collect(Collectors.toList());
+        paramList.forEach(param -> {
+            //清除：遥测参数代号与遥测参数映射缓存
+            paramCodeBParamCache.remove(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()));
+            //清除：遥测参数ID与遥测参数映射缓存
+            paramIdBParamCache.remove(param.getId());
+            //清除：参数id与参数解析器映射缓存
+            paramIdProtocolParamMap.remove(param.getId());
+            //清除：遥测包对应的遥测参数缓存
+            pkgBParamsCache.get(param.getPkgId()).removeIf(item -> param.getId().equals(item.getId()));
+        });
+        SpringUtil.getBean(IBParamService.class).lambdaUpdate().in(BParam::getId, paramIdList)
+                .remove();
+        return paramIdList;
     }
 
     /**
@@ -1041,7 +1234,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static void putParamErrorMessage(Long userId, String message, String data) {
         paramErrorMessageCache.getIfPresent(userId).put(message, data);
-        CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, message, data);
     }
 
     public static boolean containsParamErrorMessage(Long userId, String message, String data) {
@@ -1095,8 +1287,16 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         return watchRuleIdCache.get(userId).get(ruleId);
     }
 
-    public static boolean isParamQuery(String applicationName) {
-        return "sat-telemetry".equals(applicationName);
+    private void loadingPushThread() {
+        hyParamPushThread = new HyParamPushThread();
+        CachedThreadPoolSingleton.getInstance().execute(hyParamPushThread);
+        efParamPushThread = new EfParamPushThread();
+        CachedThreadPoolSingleton.getInstance().execute(efParamPushThread);
+    }
+
+    private void initApplicationAttribute() {
+        log.info("applicationName # {}", applicationName);
+        isParamQuery = "sat-telemetry".equals(applicationName);
     }
 
 

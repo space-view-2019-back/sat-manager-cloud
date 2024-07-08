@@ -22,10 +22,6 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ParamDataQueryConditionDTO {
-    /**
-     * 卫星ID
-     */
-    private Long satelliteId;
 
     /**
      * 参数ID数组
