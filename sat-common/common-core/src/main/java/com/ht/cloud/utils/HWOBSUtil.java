@@ -29,8 +29,6 @@ import java.util.stream.Collectors;
 public class HWOBSUtil {
     private static ObsClient obsClient;
     private static final String REALM_NAME = "obs.cn-south-1.myhuaweicloud.com";
-    private static final String ACCESS_KEY = "KSGQXZV3JOBIP2ZK8LS2";
-    private static final String SECRET_KEY = "ESLIpwRMFykF6JD7cBdE6KhVnvRqQDS4VOfjVUQs";
 
     /**
      * 构造ObsClient
@@ -40,7 +38,8 @@ public class HWOBSUtil {
         config.setSocketTimeout(30000);
         config.setConnectionTimeout(10000);
         config.setEndPoint("https://" + REALM_NAME);
-        obsClient = new ObsClient(ACCESS_KEY, SECRET_KEY, config);
+        obsClient = new ObsClient(AESUtil.decrypt("5326A9C1B78EE3F092C86BD5C8718EB97EE40905580A920807E5DC412B31783A")
+                , AESUtil.decrypt("C95BF324882EFEC277D5CC2A4A0E711EB4E4D4151E91BE045B41E3D649C63D2C31ABB66B947BE722BD49A1159EF1C2D6"), config);
     }
 
     /**
