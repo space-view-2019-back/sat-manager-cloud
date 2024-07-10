@@ -609,6 +609,11 @@ public class InstructionController {
     @RequestMapping(value = "/queryInstructionGroupBySatelliteId")
     @SaCheckPermission(value = "instructionSend:display")
     public CommonResponse<Object> queryInstructionGroupBySatelliteId(Long satelliteId) {
+        SUser user = ExtendedStpUtil.getLoginInfo();
+        Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
+        if(!satelliteIdSet.contains(satelliteId)){
+            return CommonResponse.error("未授权的卫星ID："+satelliteId);
+        }
         List<BInstructionGroup> instructionGroupList = instructionGroupService.lambdaQuery().eq(BInstructionGroup::getSatelliteId, satelliteId).orderByDesc(BInstructionGroup::getCode).list();
         CollectionUtil.sort(instructionGroupList, Comparator.comparing(BInstructionGroup::showCode));
         List<BInstruction> instructionList = instructionService.lambdaQuery()

@@ -5,6 +5,7 @@ import cesiumlanguagewriter.CesiumOutputStream;
 import cesiumlanguagewriter.CesiumStreamWriter;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.czml.writers.billboard.SatelliteBillboardInfoProvider;
 import com.ht.cloud.czml.writers.label.SatelliteLabelInfoProvider;
@@ -13,8 +14,11 @@ import com.ht.cloud.czml.writers.packet.DocumentPacketWriter;
 import com.ht.cloud.czml.writers.packet.SatellitePacketWriter;
 import com.ht.cloud.czml.writers.path.TlePathInfoProvider;
 import com.ht.cloud.czml.writers.position.TlePositionProvider;
+import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +30,8 @@ import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 
 /**
@@ -45,6 +51,14 @@ public class CesiumController {
     @RequestMapping(value = "/getCzmlByCondition")
     @SaCheckPermission(value = {"dashboard:display", "screen:screen"}, mode = SaMode.OR)
     public String getCzmlByCondition(@RequestParam List<Long> satelliteIds) {
+        //这里要后面统一优化掉
+        SUser user = ExtendedStpUtil.getLoginInfo();
+        Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
+        for (Long satelliteId:satelliteIds){
+            if(!satelliteIdSet.contains(satelliteId)){
+                return "未授权的卫星ID："+satelliteId;
+            }
+        }
         // 获取所有拥有两行编号的卫星
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
