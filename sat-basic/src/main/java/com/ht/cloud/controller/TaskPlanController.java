@@ -69,9 +69,17 @@ public class TaskPlanController {
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
         SUser user = ExtendedStpUtil.getLoginInfo();
         Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
-        for (Long satelliteId : condition.getSatelliteIds()){
-            if(!satelliteIdSet.contains(satelliteId)){
-                return CommonResponse.error("未授权的卫星ID："+satelliteId);
+
+        if(CollectionUtil.isNotEmpty(condition.getSatelliteIds())){
+            for (Long satelliteId : condition.getSatelliteIds()){
+                if(!satelliteIdSet.contains(satelliteId)){
+                    return CommonResponse.error("未授权的卫星ID："+satelliteId);
+                }
+            }
+        }
+        if(ObjectUtil.isNotNull(condition.getSatelliteId())){
+            if(!satelliteIdSet.contains(condition.getSatelliteId())){
+                return CommonResponse.error("未授权的卫星ID："+condition.getSatelliteId());
             }
         }
         List<Object> result = new ArrayList<>();
