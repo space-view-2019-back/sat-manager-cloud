@@ -40,7 +40,9 @@ public class HWOBSUtil {
         config.setSocketTimeout(30000);
         config.setConnectionTimeout(10000);
         config.setEndPoint("https://" + REALM_NAME);
-        obsClient = new ObsClient(ACCESS_KEY, SECRET_KEY, config);
+        obsClient = new ObsClient(AESUtil.decrypt("5326A9C1B78EE3F092C86BD5C8718EB97EE40905580A920807E5DC412B31783A")
+                , AESUtil.decrypt("C95BF324882EFEC277D5CC2A4A0E711EB4E4D4151E91BE045B41E3D649C63D2C31ABB66B947BE722BD49A1159EF1C2D6"), config);
+
     }
 
     /**
