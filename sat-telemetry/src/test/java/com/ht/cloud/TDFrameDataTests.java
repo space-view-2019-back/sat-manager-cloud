@@ -5,7 +5,6 @@ import com.github.liaochong.myexcel.core.CsvBuilder;
 import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.github.liaochong.myexcel.core.annotation.ExcelColumn;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.model.entity.BDataTransmissionTask;
 import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BPackage;
@@ -13,8 +12,6 @@ import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.service.IBDataTransmissionTaskService;
 import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IConsumerService;
-import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.utils.*;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
@@ -98,17 +94,18 @@ public class TDFrameDataTests {
      * @param dataList 待推送的数据列表
      */
     private void pushBatchToRocketMQ(AtomicLong counter, List<BFrameData> dataList) {
-        long mqMsgNum = SpringUtil.getBean(IConsumerService.class).queryGroupMessageNum(RocketMQGlobalConstant.CONSUMER_TDENGINE_FRAME_DATA_SAVE_MSG_GROUP);
-        if (mqMsgNum > 30000) {
-            ThreadUtil.safeSleep(2000);
-        }
-        SpringUtil.getBean(IRocketMQService.class).syncBatchSendOrderly(
-                RocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG,
-                dataList.stream()
-                        .map(e -> MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build())
-                        .toList()
-        );
-        log.info("批量推送{}条数据到RocketMQ，累计推送条数{}", dataList.size(), counter.addAndGet(dataList.size()));
+        // TODO ：适配RocketMQ5.0
+        // long mqMsgNum = SpringUtil.getBean(IConsumerService.class).queryGroupMessageNum(RocketMQGlobalConstant.CONSUMER_TDENGINE_FRAME_DATA_SAVE_MSG_GROUP);
+        // if (mqMsgNum > 30000) {
+        //     ThreadUtil.safeSleep(2000);
+        // }
+        // SpringUtil.getBean(IRocketMQService.class).syncBatchSendOrderly(
+        //         RocketMQGlobalConstant.TOPIC_TDENGINE_FRAME_DATA_SAVE_MSG,
+        //         dataList.stream()
+        //                 .map(e -> MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build())
+        //                 .toList()
+        // );
+        // log.info("批量推送{}条数据到RocketMQ，累计推送条数{}", dataList.size(), counter.addAndGet(dataList.size()));
     }
 
     @Data
