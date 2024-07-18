@@ -124,7 +124,7 @@ public class UserSubscribeController {
                 return CommonResponse.error("缺失卫星权限:" + satId);
             }
         }
-        Map<Long, RUserSatellite> userSatelliteMap = userSatelliteService.lambdaQuery().in(RUserSatellite::getSatelliteId, satellieIds).eq(RUserSatellite::getUserId, userId).list().stream().collect(Collectors.toMap(item -> item.getSatelliteId(), e -> e));
+        Map<Long, RUserSatellite> userSatelliteMap = userSatelliteService.lambdaQuery().in(RUserSatellite::getSatelliteId, (Object[]) satellieIds).eq(RUserSatellite::getUserId, userId).list().stream().collect(Collectors.toMap(item -> item.getSatelliteId(), e -> e));
         List<RUserSatellite> addUserSatList = new ArrayList<>();
         for (Long satelliteId : satellieIds) {
             if (!userSatelliteMap.containsKey(userSatelliteMap)) {
@@ -187,7 +187,7 @@ public class UserSubscribeController {
                     paramId.toString()).toString(), BParam.class);
             paramNames.add(param.getParaCode());
         }
-        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getParamId, paramIds).remove();
+        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getParamId, (Object[]) paramIds).remove();
         // 刷新用户订阅信息redis缓存
         List<RUserSubscribe> allUserPara = userSubscribeService.lambdaQuery().eq(RUserSubscribe::getUserId, userId).eq(RUserSubscribe::getIsParamErrorAlarm, true).list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getParamId));
@@ -212,8 +212,8 @@ public class UserSubscribeController {
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse deleteSatelliteSubscribe(@RequestParam Long[] satelliteIds, HttpServletRequest request) {
         Long userId = userController.getUserInfo(ExtendedStpUtil.getToken(request)).getId();
-        userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, satelliteIds).remove();
-        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getSatelliteId, satelliteIds).remove();
+        userSatelliteService.lambdaUpdate().eq(RUserSatellite::getUserId, userId).in(RUserSatellite::getSatelliteId, (Object[]) satelliteIds).remove();
+        userSubscribeService.lambdaUpdate().eq(RUserSubscribe::getUserId, userId).in(RUserSubscribe::getSatelliteId, (Object[]) satelliteIds).remove();
         // 刷新用户订阅信息redis缓存
         List<RUserSubscribe> allUserPara = userSubscribeService.list();
         Map<Long, List<RUserSubscribe>> userParamMap = allUserPara.stream().collect(Collectors.groupingBy(RUserSubscribe::getUserId));
@@ -512,11 +512,11 @@ public class UserSubscribeController {
     @RequestMapping("/setMessageRead")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse setMessageRead(@RequestParam Long[] messageIds) {
-        List<RUserSubscribeMessage> userSubscribes = userSubscribeMessageService.lambdaQuery().in(RUserSubscribeMessage::getMessageId, messageIds).list();
+        List<RUserSubscribeMessage> userSubscribes = userSubscribeMessageService.lambdaQuery().in(RUserSubscribeMessage::getMessageId, (Object[]) messageIds).list();
         for (RUserSubscribeMessage userSubscribe : userSubscribes) {
             userSubscribe.setReadTime(LocalDateTime.now());
         }
-        userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, messageIds).remove();
+        userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, (Object[]) messageIds).remove();
         userSubscribeMessageService.saveBatch(userSubscribes);
         return CommonResponse.success("success");
     }
@@ -566,8 +566,8 @@ public class UserSubscribeController {
     @RequestMapping("/deleteUserMessage")
     @SaCheckPermission(value = "userProfile:display")
     public CommonResponse deleteUserMessage(@RequestParam Long[] messageIds) {
-        userMessageService.lambdaUpdate().in(RUserMessage::getId, messageIds).remove();
-        userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, messageIds).remove();
+        userMessageService.lambdaUpdate().in(RUserMessage::getId, (Object[]) messageIds).remove();
+        userSubscribeMessageService.lambdaUpdate().in(RUserSubscribeMessage::getMessageId, (Object[]) messageIds).remove();
         return CommonResponse.success("success");
     }
 

@@ -428,7 +428,7 @@ public class TelemetryPlanController {
                 || mergeIds.length <= 1) {
             return CommonResponse.error("合并圈次最低为2圈！！");
         }
-        List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, mergeIds)
+        List<BTelemetryPlan> planList = telemetryPlanService.lambdaQuery().in(BTelemetryPlan::getId, (Object[]) mergeIds)
                 .isNull(BTelemetryPlan::getMergeDetail)
                 .isNull(BTelemetryPlan::getActualStartTime)
                 .orderByAsc(BTelemetryPlan::getScheduledStartTime).list();
@@ -484,18 +484,18 @@ public class TelemetryPlanController {
         saveScheduleJob(satellite, curUserId, ety);
         List<RTelemetryPlanInstruction> planIns = telemetryPlanInstructionService.lambdaQuery()
                 .eq(RTelemetryPlanInstruction::getTaskType, TaskTypeEnum.TELEMETRY_PLAN.getType())
-                .in(RTelemetryPlanInstruction::getTelemetryPlanId, planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
+                .in(RTelemetryPlanInstruction::getTelemetryPlanId, (Object[]) planIds).orderByAsc(RTelemetryPlanInstruction::getTelemetryPlanId).list();
         if (CollectionUtil.isNotEmpty(planIns)) {
             for (int index = 0; index < planIns.size(); index++) {
                 RTelemetryPlanInstruction ins = planIns.get(index);
                 ins.setTelemetryPlanId(ety.getId());
                 ins.setSort(index + 1);
             }
-            Long[] insIds = planIns.stream().map(RTelemetryPlanInstruction::getId).collect(new ArrayCollector<Long>(Long.class));
-            telemetryPlanInstructionService.lambdaUpdate().in(RTelemetryPlanInstruction::getId, insIds).remove();
+            Long[] insIds = planIns.stream().map(RTelemetryPlanInstruction::getId).collect(new ArrayCollector<>(Long.class));
+            telemetryPlanInstructionService.lambdaUpdate().in(RTelemetryPlanInstruction::getId, (Object[]) insIds).remove();
             telemetryPlanInstructionService.saveBatch(planIns);
         }
-        telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId, mergeIds).remove();
+        telemetryPlanService.lambdaUpdate().in(BTelemetryPlan::getId, (Object[]) mergeIds).remove();
         return CommonResponse.success();
     }
 

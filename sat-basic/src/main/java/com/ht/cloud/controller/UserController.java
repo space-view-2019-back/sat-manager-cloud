@@ -159,7 +159,7 @@ public class UserController {
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, null));
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, (String) null));
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         /* 清空session用户密码 */
@@ -246,7 +246,7 @@ public class UserController {
         }
         /* 记录用户登录日志 */
         Long userId = user.getId();
-        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, null));
+        UserLogInfoBO logInfo = new UserLogInfoBO(userId, "登录系统--" + ServletUtil.getClientIP(request, (String) null));
         SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.USER_LOGIN, logInfo, userId, null, userId);
         rocketMQService.asyncSendOrderly(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, log);
         /* 清空session用户密码 */

@@ -23,4 +23,4 @@ COPY --from=builder /build/application/ ./
 # 改为每个微服务对应的端口
 EXPOSE 8081
 
-CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher
+CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher

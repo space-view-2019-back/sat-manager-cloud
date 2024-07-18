@@ -109,7 +109,6 @@ public class ServiceUtil {
     @Getter
     public String tempPath = "";
 
-    @Getter
     public String aitRedirectUrl = "";
 
     private void initTempPath() {

@@ -731,7 +731,7 @@ public class InstructionController {
             instructionService.removeBatchByIds(removeInsList.stream().map(BInstruction::getId).collect(Collectors.toList()));
             /* 清除缓存信息 */
             redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,
-                    removeInsList.stream()
+                    (Object[]) removeInsList.stream()
                             .map(item -> item.getId().toString())
                             .toList()
                             .toArray(new String[]{}));
@@ -744,7 +744,7 @@ public class InstructionController {
                     .update();
             /* 清除缓存信息 */
             redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,
-                    disableInsList.stream()
+                    (Object[]) disableInsList.stream()
                             .map(item -> item.getId().toString())
                             .toList()
                             .toArray(new String[]{})); // 将 ID 转换为 String 数组

@@ -2,7 +2,6 @@ package com.ht.cloud.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
@@ -11,7 +10,6 @@ import java.util.Objects;
 
 @Data
 @NoArgsConstructor
-@EqualsAndHashCode(callSuper = false)
 public class InstructionParamVo implements Serializable {
 
     private static final long serialVersionUID = 1L;
