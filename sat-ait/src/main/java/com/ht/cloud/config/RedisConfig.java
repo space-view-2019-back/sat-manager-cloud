@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.factory.ObjectMapperSingleton;
 import com.ht.cloud.model.bo.RedisMessage;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,7 +51,7 @@ public class RedisConfig extends BaseRedisConfig {
     @Bean
     public MessageListenerAdapter listenerAdapter(RedisMessageReceiver messageReceiver) {
         MessageListenerAdapter receiveMessage = new MessageListenerAdapter(messageReceiver, "receiveMessage");
-        ObjectMapper objectMapper = ObjectMapperSingleton.getInstance();
+        ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
         PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
                 .allowIfBaseType(Object.class)
