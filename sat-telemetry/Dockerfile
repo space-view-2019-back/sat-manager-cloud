@@ -16,8 +16,8 @@ ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8"
 
 # 安装tdengine-client
-ENV TD_GZ=3.1.1.0-Linux-x64.tar.gz
-ENV TD_VER=3.1.1.0
+ENV TD_GZ=3.2.0.0-Linux-x64.tar.gz
+ENV TD_VER=3.2.0.0
 RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
     tar -xzvf TDengine-client-$TD_GZ && \
     cd  TDengine-client-$TD_VER && \
