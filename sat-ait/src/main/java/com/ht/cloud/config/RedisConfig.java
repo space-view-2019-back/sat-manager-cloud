@@ -3,7 +3,10 @@ package com.ht.cloud.config;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.factory.ObjectMapperSingleton;
 import com.ht.cloud.model.bo.RedisMessage;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +26,11 @@ import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 public class RedisConfig extends BaseRedisConfig {
 
     /**
-     * 用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
+     * 配置Redis消息监听容器，用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
+     *
+     * @param connectionFactory Redis连接工厂
+     * @param listenerAdapter   消息监听器适配器
+     * @return Redis消息监听容器
      */
     @Bean
     RedisMessageListenerContainer container(RedisConnectionFactory connectionFactory,
@@ -35,21 +42,24 @@ public class RedisConfig extends BaseRedisConfig {
     }
 
     /**
+     * 配置消息监听器适配器
      * 这个地方是给messageListenerAdapter 传入一个消息接受的处理器，利用反射的方法调用“receiveMessage”
      * 用于数据推送，运管和查询软件的controller 须保持一致，可以减少逻辑操作
      *
-     * @param messageReceiver
+     * @param messageReceiver 消息接收器
+     * @return 消息监听器适配器
      */
     @Bean
     public MessageListenerAdapter listenerAdapter(RedisMessageReceiver messageReceiver) {
         MessageListenerAdapter receiveMessage = new MessageListenerAdapter(messageReceiver, "receiveMessage");
-        Jackson2JsonRedisSerializer seria = new Jackson2JsonRedisSerializer(RedisMessage.class);
-        ObjectMapper objectMapper = new ObjectMapper();
+        ObjectMapper objectMapper = ObjectMapperSingleton.getInstance();
         objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        objectMapper.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);
-        seria.setObjectMapper(objectMapper);
-        receiveMessage.setSerializer(seria);
+        PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+                .allowIfBaseType(Object.class)
+                .build();
+        objectMapper.activateDefaultTyping(ptv, ObjectMapper.DefaultTyping.NON_FINAL);
+        Jackson2JsonRedisSerializer<RedisMessage> serializer = new Jackson2JsonRedisSerializer<>(objectMapper, RedisMessage.class);
+        receiveMessage.setSerializer(serializer);
         return receiveMessage;
     }
-
 }
