@@ -94,15 +94,15 @@ public class PlanAndStatusController {
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
         }
-        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
-        Map<Long, List<DCustomizedEnumerate23>> enumConfigMap = idCustomizedEnumerate23Service.lambdaQuery().in(DCustomizedEnumerate23::getSatelliteId, satelliteIds).list().stream().collect(Collectors.groupingBy(DCustomizedEnumerate23::getSatelliteId));
+        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, (Object[]) satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        Map<Long, List<DCustomizedEnumerate23>> enumConfigMap = idCustomizedEnumerate23Service.lambdaQuery().in(DCustomizedEnumerate23::getSatelliteId, (Object[]) satelliteIds).list().stream().collect(Collectors.groupingBy(DCustomizedEnumerate23::getSatelliteId));
         Map<String, Map<String, Object>> queryMap = new HashMap<>();
         satelliteMap.forEach((satId, configDetailList) -> {
             Map<String, Object> map = new HashMap<>();
             List<DCustomizedEnumerate23> enumsList = enumConfigMap.get(satId);
             if (CollectionUtil.isNotEmpty(enumsList)) {
                 enumsList.forEach(configDetail -> {
-                    List<Long> ids = StrUtil.split(configDetail.getValue(), ",").stream().map(item -> Long.valueOf(item.trim())).collect(Collectors.toList());
+                    List<Long> ids = StrUtil.split(configDetail.getValue(), ",").stream().map(item -> Long.valueOf(item.trim())).toList();
                     String switchType = configDetail.getLabel().replaceAll(String.valueOf(satId), StrUtil.EMPTY);
                     switch (switchType) {
                         case "BatteryStatus":
@@ -233,12 +233,12 @@ public class PlanAndStatusController {
         if (ObjectUtil.isEmpty(scheduledStartTime) || ObjectUtil.isEmpty(scheduledEndTime)) {
             return CommonResponse.validateError("请输入正确的开始/结束时间");
         }
-        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
+        Map<Long, BSatellite> satelliteMap = satelliteService.lambdaQuery().in(BSatellite::getId, (Object[]) satelliteIds).select(BSatellite::getId, BSatellite::getCnName).list().stream().collect(Collectors.toMap(BSatellite::getId, e -> e));
 
         List<BDataTransmissionTask> dataTransmissionTasks = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getActualStartTime, BDataTransmissionTask::getActualEndTime, BDataTransmissionTask::getScheduledStartTime, BDataTransmissionTask::getScheduledEndTime)
-                .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
-                .in(ArrayUtil.isNotEmpty(stationIds), BDataTransmissionTask::getStationId, stationIds)
+                .in(BDataTransmissionTask::getSatelliteId, (Object[]) satelliteIds)
+                .in(ArrayUtil.isNotEmpty(stationIds), BDataTransmissionTask::getStationId, (Object[]) stationIds)
                 .le(BDataTransmissionTask::getScheduledEndTime, DateUtil.parseLocalDateTime(endTime))
                 .ge(BDataTransmissionTask::getScheduledStartTime, DateUtil.parseLocalDateTime(startTime))
                 .orderByAsc(BDataTransmissionTask::getScheduledStartTime).list();
@@ -292,8 +292,8 @@ public class PlanAndStatusController {
         }
         List<BDataTransmissionTask> dataTaskList = transmissionTaskService.lambdaQuery()
                 .select(BDataTransmissionTask::getSatelliteId, BDataTransmissionTask::getStationId, BDataTransmissionTask::getDatFileParseFlag)
-                .in(BDataTransmissionTask::getSatelliteId, satelliteIds)
-                .in(ArrayUtil.isNotEmpty(stationIds), BDataTransmissionTask::getStationId, stationIds)
+                .in(BDataTransmissionTask::getSatelliteId, (Object[]) satelliteIds)
+                .in(ArrayUtil.isNotEmpty(stationIds), BDataTransmissionTask::getStationId, (Object[]) stationIds)
                 .le(BDataTransmissionTask::getScheduledEndTime, scheduledEndTime)
                 .ge(BDataTransmissionTask::getScheduledStartTime, scheduledStartTime)
                 .isNotNull(BDataTransmissionTask::getStationId)
@@ -400,8 +400,8 @@ public class PlanAndStatusController {
         }
         // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
-                .in(RSatelliteStation::getSatelliteId, satelliteIds)
-                .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, stationIds).list();
+                .in(RSatelliteStation::getSatelliteId, (Object[]) satelliteIds)
+                .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, (Object[]) stationIds).list();
 
         log.info("地面站关联卫星 耗时 {} ms", timer.intervalMs());
         timer.restart();

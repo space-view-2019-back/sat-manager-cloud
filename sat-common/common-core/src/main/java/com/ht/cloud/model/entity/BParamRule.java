@@ -11,7 +11,6 @@ import com.ht.cloud.model.enums.WatchTargetEnum;
 import com.ht.cloud.model.enums.WatchTypeEnum;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.util.List;
@@ -26,7 +25,6 @@ import java.util.Objects;
  * @since 2021-03-16
  */
 @Data
-@EqualsAndHashCode(callSuper = false)
 public class BParamRule implements Serializable {
 
     private static final long serialVersionUID = 1L;

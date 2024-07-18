@@ -1,11 +1,8 @@
 package com.ht.cloud.exception;
 
-import lombok.Data;
+public class FrameException extends RuntimeException {
 
-@Data
-public class FrameException extends RuntimeException{
-
-    public FrameException(String message){
+    public FrameException(String message) {
         super(message);
     }
 }

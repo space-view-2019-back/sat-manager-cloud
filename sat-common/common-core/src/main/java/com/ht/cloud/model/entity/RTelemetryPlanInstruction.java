@@ -121,6 +121,7 @@ public class RTelemetryPlanInstruction implements Serializable {
     /**
      * 指令重新发送次数
      */
+    @Builder.Default
     private Integer resendCount = 0;
 
     /**
@@ -143,6 +144,7 @@ public class RTelemetryPlanInstruction implements Serializable {
      */
     private Long applicationId;
 
+    @Builder.Default
     @TableField(exist = false)
     private Boolean isPass = false;
 

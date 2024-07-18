@@ -220,7 +220,7 @@ public class InstructionController {
                     return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
                 }
                 Map<String, List<ImportInsExcelDTO>> insGodeGroupMap = excelDTOList.stream().collect(Collectors.groupingBy(ImportInsExcelDTO::getInsCode));
-                //指令代号重复校验
+                // 指令代号重复校验
                 for (String insCode : insGodeGroupMap.keySet()) {
                     if (insGodeGroupMap.get(insCode).size() > 1) {
                         return CommonResponse.error(String.format("【%s】 存在重复的指令代号 [%s]", sheetName, insCode));
@@ -247,7 +247,7 @@ public class InstructionController {
                 }
             }
 
-            //加密（卫星ID+内容+用户ID+用户设备）
+            // 加密（卫星ID+内容+用户ID+用户设备）
             String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
             saveInsDTO.setSignKey(signKey);
             return CommonResponse.success(saveInsDTO);
@@ -417,7 +417,7 @@ public class InstructionController {
                 if (StrUtil.isNotEmpty(errorMsg)) {
                     return CommonResponse.error(String.format("【%s】 校验错误 [%s]", sheetName, errorMsg));
                 }
-                //间接指令校验
+                // 间接指令校验
                 List<InstructionSeqDTO> insSeqList = excelDTOList.stream().filter(item -> InstructionTypeEnum.INDIRECT_INSTRUCTION.getDesc().equals(item.getInsType())).collect(Collectors.toList());
                 if (CollectionUtil.isNotEmpty(insSeqList)) {
                     for (InstructionSeqDTO curDto : insSeqList) {
@@ -463,7 +463,7 @@ public class InstructionController {
                     return CommonResponse.error(String.format("【%s】 存在错误的指令类型", sheetName));
                 }
             }
-            //加密（卫星ID+内容+用户ID+用户设备）
+            // 加密（卫星ID+内容+用户ID+用户设备）
             String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + StpUtil.getLoginIdAsString() + StpUtil.getLoginDevice());
             saveInsDTO.setSignKey(signKey);
             return CommonResponse.success(saveInsDTO);
@@ -564,7 +564,7 @@ public class InstructionController {
         redisService.set(redisKey, Boolean.TRUE.toString());
         try {
             Long curUserId = StpUtil.getLoginIdAsLong();
-            //加密校对（卫星ID+内容+用户ID+用户设备），避免修改参数
+            // 加密校对（卫星ID+内容+用户ID+用户设备），避免修改参数
             String signKey = MD5Utils.toMD5(satellite.getId() + JacksonUtil.toJsonString(saveInsDTO.getDataList()) + curUserId + StpUtil.getLoginDevice());
             if (!StrUtil.equals(signKey, saveInsDTO.getSignKey())) {
                 return CommonResponse.error("签名错误");
@@ -728,9 +728,13 @@ public class InstructionController {
                 SServiceLog log = ServiceLogUtil.getLogInfo(ServiceLogTypeEnum.BASIC_INS_REMOVE, instruction, instruction.getId(), curUserId);
                 ServiceUtil.util.rocketMQTemplate.syncSend(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, JacksonUtil.toJsonString(log));
             });
-            instructionService.removeBatchByIds(removeInsList.stream().map(item -> item.getId()).collect(Collectors.toList()));
+            instructionService.removeBatchByIds(removeInsList.stream().map(BInstruction::getId).collect(Collectors.toList()));
             /* 清除缓存信息 */
-            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, removeInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
+            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,
+                    removeInsList.stream()
+                            .map(item -> item.getId().toString())
+                            .toList()
+                            .toArray(new String[]{}));
         }
 
         if (CollectionUtil.isNotEmpty(disableInsList)) {
@@ -739,13 +743,17 @@ public class InstructionController {
                     .in(BInstruction::getId, disableInsList.stream().map(item -> item.getId()).collect(Collectors.toList()))
                     .update();
             /* 清除缓存信息 */
-            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION, disableInsList.stream().map(item -> item.getId().toString()).collect(Collectors.toList()).toArray(new String[]{}));
+            redisService.hDel(RedisGlobalConstant.HASH_SMC_INSTRUCTION_INSTRUCTIONID_BINSTRUCTION,
+                    disableInsList.stream()
+                            .map(item -> item.getId().toString())
+                            .toList()
+                            .toArray(new String[]{})); // 将 ID 转换为 String 数组
         }
 
         if (CollectionUtil.isNotEmpty(enableInsList)) {
             instructionService.lambdaUpdate()
                     .set(BInstruction::getIsDisable, Boolean.FALSE)
-                    .in(BInstruction::getId, enableInsList.stream().map(item -> item.getId()).collect(Collectors.toList()))
+                    .in(BInstruction::getId, enableInsList.stream().map(BInstruction::getId).collect(Collectors.toList()))
                     .update();
             enableInsList.forEach(instruction -> {
                 /* 添加缓存信息 */
@@ -754,7 +762,7 @@ public class InstructionController {
         }
         if (CollectionUtil.isNotEmpty(updateInsList)) {
             List<BInstruction> instructionList = instructionUpdateLogService
-                    .getLastVersionList(updateInsList.stream().map(item -> item.getVersionId()).collect(Collectors.toList()))
+                    .getLastVersionList(updateInsList.stream().map(BInstruction::getVersionId).collect(Collectors.toList()))
                     .stream().map(item -> {
                         BInstruction ins = JacksonUtil.parseObject(item.getAfterInsInfo(), BInstruction.class);
                         ins.setId(item.getInsId());
@@ -1002,7 +1010,7 @@ public class InstructionController {
         if (ObjectUtil.isNull(query.getEndTime())) {
             query.setEndTime(LocalDateTime.now());
         }
-        //默认查30天之内
+        // 默认查30天之内
         if (ObjectUtil.isNull(query.getStartTime())) {
             query.setStartTime(query.getEndTime().minusDays(7));
         }

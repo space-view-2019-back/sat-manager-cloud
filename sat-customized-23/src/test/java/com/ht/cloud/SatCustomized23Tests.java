@@ -169,10 +169,10 @@ public class SatCustomized23Tests {
         Long[] satelliteIds = new Long[]{8L, 18L, 19L};
         // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
-                .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
+                .in(RSatelliteStation::getSatelliteId, (Object[]) satelliteIds).list();
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
         Map<Long, String> providerMap = providerService.lambdaQuery().select(BProvider::getName, BProvider::getId).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e.getName()));
-        Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
+        Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(RSatelliteStation::getStationId).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));
         List<BStation> retStaList = new ArrayList<>();
         satStaMap.values().forEach(staList -> {
             staList.forEach(rSta -> {
@@ -191,7 +191,7 @@ public class SatCustomized23Tests {
         Long[] satelliteIds = new Long[]{8L, 18L, 19L};
         // 目前只让查QX
         List<RSatelliteStation> queryStaList = satelliteStationService.lambdaQuery()
-                .in(RSatelliteStation::getSatelliteId, satelliteIds).list();
+                .in(RSatelliteStation::getSatelliteId, (Object[]) satelliteIds).list();
         Map<Long, List<RSatelliteStation>> satStaMap = queryStaList.stream().collect(Collectors.groupingBy(RSatelliteStation::getSatelliteId));
         Map<Long, String> providerMap = providerService.lambdaQuery().select(BProvider::getName, BProvider::getId).list().stream().collect(Collectors.toMap(BProvider::getId, e -> e.getName()));
         Map<Long, BStation> stationMap = stationService.lambdaQuery().in(BStation::getId, queryStaList.stream().map(item -> item.getStationId()).collect(Collectors.toSet())).select(BStation::getId, BStation::getName, BStation::getProviderId, BStation::getLongitude, BStation::getAltitude, BStation::getLatitude, BStation::getStatus).list().stream().collect(Collectors.toMap(BStation::getId, e -> e));

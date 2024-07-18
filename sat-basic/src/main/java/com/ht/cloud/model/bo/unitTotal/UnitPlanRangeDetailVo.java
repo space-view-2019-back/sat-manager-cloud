@@ -15,9 +15,11 @@ import java.io.Serializable;
 public class UnitPlanRangeDetailVo implements Serializable {
 
     /*大于 */
+    @Builder.Default
     private int gt = -1;
 
     /*小于 */
+    @Builder.Default
     private int lt = -1;
 
 }

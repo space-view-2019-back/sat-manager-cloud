@@ -27,7 +27,8 @@ public class InstructionDataMessage implements Serializable{
 	/**
      * 是否为上注圈次
      */
-    private Boolean isUploadFlag = false;
+	@Builder.Default
+	private Boolean isUploadFlag = false;
 	
 	/**
 	 * 卫星ID

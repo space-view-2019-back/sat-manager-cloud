@@ -60,17 +60,17 @@ public class TelemetryReceiveBO implements Serializable {
     /**
      * 圈次信息
      */
-    private BTelemetryPlan currentPlan = null;
+    private BTelemetryPlan currentPlan;
 
     /**
      * 数传信息
      */
-    private BDataTransmissionTask currDataTask = null;
+    private BDataTransmissionTask currDataTask;
 
     /**
      * 地面站集合
      */
     @Builder.Default
-    private Map<String,LocalDateTime> stationMap = new HashMap<>();
+    private Map<String, LocalDateTime> stationMap = new HashMap<>();
 
 }

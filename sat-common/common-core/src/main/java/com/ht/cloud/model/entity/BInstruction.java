@@ -76,6 +76,7 @@ public class BInstruction implements Serializable {
     /**
      * 是否可以发送该指令  t-不可以  f - 可以
      */
+    @Builder.Default
     private Boolean isDisable = false;
 
     /**
