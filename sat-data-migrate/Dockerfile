@@ -13,9 +13,8 @@ RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 FROM eclipse-temurin:21
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
 
-# 安装tdengine-client
+# 安装 TDengine 客户端
 ENV TD_GZ=3.2.0.0-Linux-x64.tar.gz
 ENV TD_VER=3.2.0.0
 RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
@@ -38,4 +37,5 @@ COPY --from=builder /build/application/ ./
 EXPOSE 8061
 
 # 设置容器启动命令
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational"
 CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher
