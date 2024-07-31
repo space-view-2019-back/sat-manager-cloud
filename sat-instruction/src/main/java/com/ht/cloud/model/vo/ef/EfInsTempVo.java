@@ -2,6 +2,7 @@ package com.ht.cloud.model.vo.ef;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.entity.BInstructionTemplate;
+import com.ht.cloud.model.enums.InsTempType;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -26,11 +27,12 @@ public class EfInsTempVo {
     private String templateName;
 
     /**
-     * 1-指令块
-     * 2-数据块
+     * 类型
      */
+    private InsTempType type;
+
     @JsonIgnore
-    private Integer type;
+    private Long satelliteId;
 
     /**
      * 模板详情
@@ -38,19 +40,16 @@ public class EfInsTempVo {
     private List<EfBlockCategoryVo> templateDetailList;
 
 
-    public EfInsTempVo(Long templateId, String templateName, Integer type) {
+    public EfInsTempVo(Long satelliteId, Long templateId, String templateName, InsTempType type) {
         this.templateId = templateId;
+        this.satelliteId = satelliteId;
         this.templateName = templateName;
         this.type = type;
         this.templateDetailList = new ArrayList<>();
     }
 
     public static EfInsTempVo makeVo(BInstructionTemplate instructionTemplate) {
-        return new EfInsTempVo(instructionTemplate.getId(), instructionTemplate.getName(), instructionTemplate.getType());
-    }
-
-    public static boolean isInsBlock(Integer type) {
-        return type == 1;
+        return new EfInsTempVo(instructionTemplate.getSatelliteId(), instructionTemplate.getId(), instructionTemplate.getName(), instructionTemplate.getType());
     }
 
 }

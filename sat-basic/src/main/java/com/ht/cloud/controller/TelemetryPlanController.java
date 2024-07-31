@@ -794,7 +794,7 @@ public class TelemetryPlanController {
             Long applicationId = appList.get(0).getApplicationId();
             planInstructionService.updateApplicationInfo(applicationId, String.format("上注圈次：[%s],计划时间：%s", telemetryPlan.getCode(), LocalDateTimeUtil.formatNormal(telemetryPlan.getScheduledStartTime())));
             CachedThreadPoolSingleton.getInstance().execute(() -> {
-                satInstructionFeignService.acceptResult(applicationId, Boolean.TRUE);
+                satInstructionFeignService.sendAcceptResult(applicationId);
             });
         }
         return CommonResponse.success();

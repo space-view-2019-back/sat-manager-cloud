@@ -27,6 +27,6 @@
             accept_desc=#{updateMsg},
             handle_time   = now(),
             handle_user   = #{handleUser}
-        where application_id = #{applicationId}
+        where id = #{applicationId}
     </update>
 </mapper>

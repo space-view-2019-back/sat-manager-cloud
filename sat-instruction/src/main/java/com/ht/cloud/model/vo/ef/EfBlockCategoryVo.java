@@ -38,9 +38,13 @@ public class EfBlockCategoryVo {
         this.name = name;
     }
 
+    public static boolean isInsBlock(Integer type) {
+        return type == 1;
+    }
+
     public static EfBlockCategoryVo makeVo(BBlockCategory blockCategory) {
         EfBlockCategoryVo blockCategoryVo = new EfBlockCategoryVo(blockCategory.getType(), blockCategory.getName());
-        if (EfInsTempVo.isInsBlock(blockCategoryVo.getType())) {
+        if (EfBlockCategoryVo.isInsBlock(blockCategoryVo.getType())) {
             blockCategoryVo.setInstructionBlockList(new ArrayList<>());
         } else {
             blockCategoryVo.setDataBlockList(new ArrayList<>());

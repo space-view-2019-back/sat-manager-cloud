@@ -5,6 +5,8 @@ import com.ht.cloud.model.entity.BInstructionApplication;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 public class AppAcceptResultVo {
@@ -34,7 +36,17 @@ public class AppAcceptResultVo {
         }
     }
 
-    public static AppAcceptResultVo makeResult(BInstructionApplication instructionApplication) {
-        return new AppAcceptResultVo(instructionApplication.getApplicationId(), instructionApplication.getAcceptStatus(), instructionApplication.getAcceptDesc());
+    public static AppAcceptResultVo makeResult(List<BInstructionApplication> instructionApplicationList) {
+        long falseCount = instructionApplicationList.stream().filter(item -> Boolean.FALSE.equals(item.getAcceptStatus())).count();
+        long nullCount = instructionApplicationList.stream().filter(item -> ObjectUtil.isNull(item.getAcceptStatus())).count();
+        BInstructionApplication instructionApplication = instructionApplicationList.get(0);
+        Boolean curAccept = Boolean.TRUE;
+        if (falseCount > 0) {
+            curAccept = Boolean.FALSE;
+        }
+        if (nullCount > 0) {
+            curAccept = null;
+        }
+        return new AppAcceptResultVo(instructionApplication.getApplicationId(), curAccept, instructionApplication.getAcceptDesc());
     }
 }

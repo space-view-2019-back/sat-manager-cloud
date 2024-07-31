@@ -173,7 +173,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         //进入密码模式
         if (aesParamParseConfig.getValue().equals(paramData.getRawValue())) {
             String aesKey = CacheManager.getCacheAesKey(this.satelliteId, isTelemetry, keySeq);
-            log.info("isTelemetry[{}],{}状态{},使用秘钥{}@{}", isTelemetry, paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
+            log.info("[{}],{}状态{},使用秘钥{}@{}", isTelemetry ? "遥测" : "遥控", paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
             //设置秘钥
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);

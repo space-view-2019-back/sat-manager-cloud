@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.InsTempType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -68,7 +69,7 @@ public class BInstructionTemplate implements Serializable {
     /**
      * 模板类型，1-数传 2-成像
      */
-    private Integer type;
+    private InsTempType type;
 
     /**
      * 模板显示顺序

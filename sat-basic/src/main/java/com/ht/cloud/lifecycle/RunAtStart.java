@@ -410,7 +410,7 @@ public class RunAtStart implements ApplicationRunner {
      */
     @Scheduled(cron = "0 0/30 * * * ?")
     public void refreshWeather() {
-        weatherController.refreshWeatherInfo();
+//        weatherController.refreshWeatherInfo();
     }
 
     @Scheduled(cron = "0 30 08 * * ?") // 每天早上八点半执行检验

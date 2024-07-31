@@ -6,6 +6,7 @@ import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.ht.cloud.exception.InvalidParamException;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.instruction.InstructionFactory;
 import com.ht.cloud.model.dto.QueryEfTemplateDetailDto;
@@ -544,19 +545,27 @@ public class InstructionTemplateController {
         if (StringUtil.isNotEmpty(templateDetailDto.getSatelliteIdentify())) {
             templateDetailDto.setSatelliteIdentify(templateDetailDto.getSatelliteIdentify().toUpperCase());
             satelliteId = satelliteService.getAssignSatellite(templateDetailDto.getSatelliteIdentify());
-            if (ObjectUtil.isNull(satelliteId) && ObjectUtil.isNull(templateDetailDto.getTemplateId())) {
+            if (ObjectUtil.isNull(satelliteId)) {
                 return CommonResponse.errorMsg("未分配权限：" + templateDetailDto.getSatelliteIdentify());
             }
         }
         /* 获取卫星的所有指令模板 */
         List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
                 .eq(ObjectUtil.isNotNull(satelliteId), BInstructionTemplate::getSatelliteId, satelliteId)
-                .eq(ObjectUtil.isNotNull(templateDetailDto.getTemplateId()), BInstructionTemplate::getId, templateDetailDto.getTemplateId())
+                .in(CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList()), BInstructionTemplate::getId, templateDetailDto.getTemplateIdList())
                 .eq(BInstructionTemplate::isOpenApi, Boolean.TRUE)
+                .eq(ObjectUtil.isNotNull(templateDetailDto.getType()), BInstructionTemplate::getType, templateDetailDto.getType())
                 .orderByAsc(BInstructionTemplate::getSort)
                 .list();
         List<EfInsTempVo> insTempVoList = new ArrayList<>();
-
+        if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList())) {
+            instructionTemplates.forEach(item -> {
+                templateDetailDto.getTemplateIdList().remove(item.getId());
+            });
+            if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList())) {
+                throw new InvalidParamException("未授权的模板ID：" + JacksonUtil.toJsonString(templateDetailDto.getTemplateIdList()));
+            }
+        }
         /* 获取指令模板的具体详情 */
         instructionTemplates.forEach(instructionTemplate -> {
 

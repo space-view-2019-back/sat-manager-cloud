@@ -54,7 +54,7 @@ public interface SatInstructionFeignService {
     @PostMapping(value = "instructionTemplate/getInstructionTemplateDetails")
     CommonResponse<Object> getInstructionTemplateDetails(@RequestParam("satelliteId") Long satelliteId, @RequestParam("templateType") Integer templateType);
 
-    @GetMapping(value = "/instructionApplication/acceptResult")
-    CommonResponse<Object> acceptResult(@RequestParam("applicationId") Long applicationId, @RequestParam("notifyEf") boolean notifyEf);
+    @GetMapping(value = "/instructionApplication/sendAcceptResult")
+    CommonResponse<Object> sendAcceptResult(@RequestParam("dataId") Long dataId);
 
 }

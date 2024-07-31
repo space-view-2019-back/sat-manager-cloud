@@ -173,7 +173,7 @@ public class AlnesTypeTelemetryFrame extends BaseTelemetryFrame {
     }
 
     public void printPackage() {
-        log.info("卫星[{}]拆包成功，共拆出[{}]个包：{}", this.satelliteCnName, 1,
+        log.info("卫星[{}]拆包成功，{} 共拆出[{}]个包：{}", this.satelliteCnName, 1, DateUtil.formatAccurately(satelliteTime),
                 (this.regularTelemetryPackage.getDelayFlag() == DelayFlagEnum.DELAYED ? "延时" : "实时") + this.regularTelemetryPackage.getPkg().getPkgDesc());
     }
 
