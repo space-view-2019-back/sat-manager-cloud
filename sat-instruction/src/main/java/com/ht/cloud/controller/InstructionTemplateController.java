@@ -552,18 +552,18 @@ public class InstructionTemplateController {
         /* 获取卫星的所有指令模板 */
         List<BInstructionTemplate> instructionTemplates = this.instructionTemplateService.lambdaQuery()
                 .eq(ObjectUtil.isNotNull(satelliteId), BInstructionTemplate::getSatelliteId, satelliteId)
-                .in(CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList()), BInstructionTemplate::getId, templateDetailDto.getTemplateIdList())
+                .in(CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdSet()), BInstructionTemplate::getId, templateDetailDto.getTemplateIdSet())
                 .eq(BInstructionTemplate::isOpenApi, Boolean.TRUE)
                 .eq(ObjectUtil.isNotNull(templateDetailDto.getType()), BInstructionTemplate::getType, templateDetailDto.getType())
                 .orderByAsc(BInstructionTemplate::getSort)
                 .list();
         List<EfInsTempVo> insTempVoList = new ArrayList<>();
-        if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList())) {
+        if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdSet())) {
             instructionTemplates.forEach(item -> {
-                templateDetailDto.getTemplateIdList().remove(item.getId());
+                templateDetailDto.getTemplateIdSet().remove(item.getId());
             });
-            if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdList())) {
-                throw new InvalidParamException("未授权的模板ID：" + JacksonUtil.toJsonString(templateDetailDto.getTemplateIdList()));
+            if (CollectionUtil.isNotEmpty(templateDetailDto.getTemplateIdSet())) {
+                throw new InvalidParamException("未授权的模板ID：" + JacksonUtil.toJsonString(templateDetailDto.getTemplateIdSet()));
             }
         }
         /* 获取指令模板的具体详情 */

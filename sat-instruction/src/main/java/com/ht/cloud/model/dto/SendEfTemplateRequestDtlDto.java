@@ -24,7 +24,6 @@ public class SendEfTemplateRequestDtlDto {
     /**
      * 任务开始时间
      */
-    @NotNull
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DatePattern.NORM_DATETIME_PATTERN)
     private LocalDateTime startTime;
 

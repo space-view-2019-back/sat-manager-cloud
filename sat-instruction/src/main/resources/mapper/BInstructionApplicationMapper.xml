@@ -26,11 +26,23 @@
             <if test="query.templateId != null">
                 and template_id = #{query.templateId}
             </if>
-            <if test="query.startTime != null and query.endTime != null">
+
+            <if test="query.handleType == 2">
+                and handle_time is not null
+            </if>
+            <if test="query.handleType == 3">
+                and handle_time is null
+            </if>
+            <if test="query.timeType == 1">
                 and start_time BETWEEN #{query.startTime} and #{query.endTime}
+                order by handle_user desc ,start_time desc
+            </if>
+            <if test="query.timeType == 2">
+                and create_time BETWEEN #{query.startTime} and #{query.endTime}
+                order by create_time desc,handle_user
             </if>
         </where>
-        order by create_time desc
+
     </select>
 
 </mapper>

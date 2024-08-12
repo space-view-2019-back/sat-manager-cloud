@@ -332,9 +332,10 @@ public class NormalInstruction extends BaseInstruction {
             dataBlockContentGroupMap.put(insGroupAtomic.get(), new ArrayList<>());
             blockTypeDetailList.forEach(blockTypeDetail -> {
                 Long blockTypeDetailId = blockTypeDetail.getId();
+                Integer groupId = insGroupAtomic.get();
                 if (byteTotalAtomic.get() + blockTypeDetail.getByteLength() > splitSize) {
                     insGroupAtomic.incrementAndGet();
-                    dataBlockContentGroupMap.put(insGroupAtomic.get(), new ArrayList<>());
+                    dataBlockContentGroupMap.put(groupId, new ArrayList<>());
                     byteTotalAtomic.set(0);
                 }
                 byteTotalAtomic.addAndGet(blockTypeDetail.getByteLength());
@@ -408,8 +409,8 @@ public class NormalInstruction extends BaseInstruction {
                     throw new RuntimeException("【输入数据】不满足正在表达式， " + blockTypeDetail.getDescription() + " >>>>>   " + blockTypeDetail.getValueRegex());
                 }
                 DataBlockContent dataBlockContent = new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content, blockTypeDetail.getDescription(), generateFormat);
-                dataBlockContentGroupMap.get(insGroupAtomic.get()).add(dataBlockContent);
-                dataBlockContentGroupMap.get(insGroupAtomic.get()).forEach(item -> item.setGenerateFormat(dataBlockContent.getGenerateFormat()));
+                dataBlockContentGroupMap.get(groupId).add(dataBlockContent);
+                dataBlockContentGroupMap.get(groupId).forEach(item -> item.setGenerateFormat(dataBlockContent.getGenerateFormat()));
                 if (ObjectUtil.isNotNull(categoryType.getApplicationId()) && idSelectedOptionMap.containsKey(blockTypeDetailId)) {
                     dataBlockContent.setApplicationId(categoryType.getApplicationId());
                 }

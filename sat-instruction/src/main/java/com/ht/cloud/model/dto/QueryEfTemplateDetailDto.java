@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
+import java.util.Set;
 
 @Data
 @NoArgsConstructor
@@ -16,11 +16,11 @@ public class QueryEfTemplateDetailDto {
     @Pattern(regexp = "[0-9A-F]{4,6}")
     private String satelliteIdentify;
 
-    private List<Long> templateIdList;
+    private Set<Long> templateIdSet;
 
     private InsTempType type;
 
-    public QueryEfTemplateDetailDto(List<Long> templateIdList) {
-        this.templateIdList = templateIdList;
+    public QueryEfTemplateDetailDto(Set<Long> templateIdSet) {
+        this.templateIdSet = templateIdSet;
     }
 }

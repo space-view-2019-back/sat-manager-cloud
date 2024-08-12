@@ -30,7 +30,7 @@ public class EntityValidateUtil {
     public static <T> String valid(T t) {
         Validator validatorFactory = Validation.buildDefaultValidatorFactory().getValidator();
         Set<ConstraintViolation<T>> errors = validatorFactory.validate(t);
-        List<String> errorList = errors.stream().map(error -> error.getMessage()).collect(Collectors.toList());
+        List<String> errorList = errors.stream().map(error -> error.getPropertyPath().toString() + ":" + error.getMessage() + ",当前值：" + error.getInvalidValue()).collect(Collectors.toList());
         if (CollectionUtil.isNotEmpty(errorList)) {
             throw new InvalidParamException(errorList.get(0));
         }

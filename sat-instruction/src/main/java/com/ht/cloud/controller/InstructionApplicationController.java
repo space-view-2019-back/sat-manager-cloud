@@ -1,6 +1,5 @@
 package com.ht.cloud.controller;
 
-import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
@@ -16,6 +15,7 @@ import com.ht.cloud.service.IBInstructionApplicationService;
 import com.ht.cloud.service.IBInstructionTemplateService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.statistics.EntityValidateUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -45,13 +46,17 @@ public class InstructionApplicationController {
     private InstructionTemplateController instructionTemplateController;
 
     @PostMapping(value = "/listPage")
-    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<Page<BInstructionApplication>> listPage(@RequestBody QueryInsAppDto queryInsAppDto) {
         return CommonResponse.success(instructionApplicationService.listPage(queryInsAppDto));
     }
 
+    @GetMapping(value = "/unHandleCount")
+    public CommonResponse<Long> unHandleCount() {
+        return CommonResponse.success(instructionApplicationService.lambdaQuery().isNull(BInstructionApplication::getHandleTime).count());
+    }
+
+
     @PostMapping(value = "/reject")
-    @SaCheckPermission(value = "instructionManagement:display")
     public CommonResponse<?> reject(@RequestBody @Valid InsAppRejectDto rejectDto) {
         BInstructionApplication instructionApplication = instructionApplicationService.lambdaQuery().eq(BInstructionApplication::getId, rejectDto.getDataId())
                 .isNull(BInstructionApplication::getHandleTime)
@@ -153,8 +158,9 @@ public class InstructionApplicationController {
         if (count > 0) {
             return CommonResponse.errorMsg("【当前ID】已申请过指令上注！" + requestDto.getApplicationId());
         }
-        List<Long> templateIdList = requestDto.getTemplateDetailList().stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toList());
-        List<EfInsTempVo> responseList = instructionTemplateController.getAssignList(new QueryEfTemplateDetailDto(templateIdList)).getInfo();
+        EntityValidateUtil.valid(requestDto.getTemplateDetailList());
+        Set<Long> templateIdSet = requestDto.getTemplateDetailList().stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toSet());
+        List<EfInsTempVo> responseList = instructionTemplateController.getAssignList(new QueryEfTemplateDetailDto(templateIdSet)).getInfo();
         Map<Long, EfInsTempVo> efInsTempVoMap = responseList.stream().collect(Collectors.toMap(EfInsTempVo::getTemplateId, Function.identity()));
         List<BInstructionApplication> instructionApplicationList = new ArrayList<>();
         AtomicInteger atomicInteger = new AtomicInteger();

@@ -202,6 +202,7 @@ public class HighSpeedAppController {
                 highSpeedHistoryService.save(highSpeedHistory);
                 log.error("下载异常", fileName, e);
                 SatHttpUtil.execute(ServiceUtil.util.getInsHighSpeedUploadNotify(), AppHighSpeedResultVo.result(highSpeedHistory), null);
+                return;
             }
             try {
                 log.info("{}告诉上注文件写入完成，准备通知寰宇", transFile.getName());
