@@ -25,6 +25,8 @@ public enum DingTalkLogEnum {
     INS_UPLOAD_APP(15, "8511指令上注申请"),
     INS_HIGH_SPEED_UPLOAD_APP(16, "8511高速上注申请"),
     PLAN_STATION_HY_APP(17, "寰宇计划资源申请通知"),
+    AIS_RECEIVE_ERROR(18, "AIS数据接收异常"),
+    HY_TASK_PUSH(19, "HY任务推送"),
     ;
 
     @JsonValue
