@@ -261,7 +261,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         TelemetryTypeEnum typeEnum = packageDataList.get(0).getTypeEnum();
         if (pushTelemetryTypeList.contains(typeEnum)) {
             hyParamPushThread.addData(packageDataList);
-//            efParamPushThread.addData(packageDataList);
+            efParamPushThread.addData(packageDataList);
         }
     }
 
