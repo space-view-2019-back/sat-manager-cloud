@@ -2,7 +2,6 @@ package com.ht.cloud.model.dto;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -36,20 +35,12 @@ public class SendEfTemplateRequestDtlDto {
     /**
      * 申请描述
      */
-    @NotBlank
     private String description;
-
-    /**
-     * 申请ID，8511 填写,用于回调申请结果通知给8511
-     */
-    @NotNull
-    private Long applicationId;
 
     /**
      * 模板内容MAP
      */
     @NotEmpty
     private Map<Long, String> templateOptionMap;
-
 
 }
