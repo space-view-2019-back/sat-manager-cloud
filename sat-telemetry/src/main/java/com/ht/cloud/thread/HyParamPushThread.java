@@ -110,21 +110,23 @@ public class HyParamPushThread extends Thread {
                         case "GD0005" -> {
                             paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), DateUtil.formatByDefault(SatelliteTimeUtil.calcStarAttitudeDataTime(paramData.getParamValue().intValue(), 0))));
                         }
-                        case "GD0006", "GD0007", "GD0008" -> {
-                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() * 10));
-                        }
-                        case "GD0009", "GD0010", "GD0011" -> {
-                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() * 100));
-                        }
+//                        case "GD0006", "GD0007", "GD0008" -> {
+//                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() / 10));
+//                        }
+//                        case "GD0009", "GD0010", "GD0011" -> {
+//                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() / 100));
+//                        }
                         default -> {
                             paramPush.getParamList().add(HyParamPushDetail.transEty(paramData));
                         }
                     }
                 });
             });
+
             if (CollectionUtil.isNotEmpty(paramPush.getParamList())) {
                 SatHttpUtil.execute(serviceNotify, paramPush, null);
             }
+
         });
     }
 
