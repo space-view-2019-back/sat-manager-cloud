@@ -158,13 +158,26 @@ public class InstructionApplicationController {
         if (count > 0) {
             return CommonResponse.errorMsg("【当前ID】已申请过指令上注！" + requestDto.getApplicationId());
         }
-        EntityValidateUtil.valid(requestDto.getTemplateDetailList());
-        Set<Long> templateIdSet = requestDto.getTemplateDetailList().stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toSet());
+        List<SendEfTemplateRequestDtlDto> templateDetailList = requestDto.getTemplateDetailList();
+        EntityValidateUtil.valid(templateDetailList);
+        templateDetailList.forEach(item -> item.calcCheckTime());
+
+        Map<LocalDateTime, List<SendEfTemplateRequestDtlDto>> timeGroupMap = templateDetailList.stream().collect(Collectors.groupingBy(SendEfTemplateRequestDtlDto::getCheckTime));
+        for (LocalDateTime checkTime : timeGroupMap.keySet()) {
+            List<SendEfTemplateRequestDtlDto> checkTemplateDetailList = timeGroupMap.get(checkTime);
+            if (checkTemplateDetailList.size() > 1) {
+                return CommonResponse.errorMsg("任务时间存在冲突,模板ID：" +
+                        StrUtil.join(StrUtil.COMMA, checkTemplateDetailList.stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toList()))
+                );
+            }
+        }
+
+        Set<Long> templateIdSet = templateDetailList.stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toSet());
         List<EfInsTempVo> responseList = instructionTemplateController.getAssignList(new QueryEfTemplateDetailDto(templateIdSet)).getInfo();
         Map<Long, EfInsTempVo> efInsTempVoMap = responseList.stream().collect(Collectors.toMap(EfInsTempVo::getTemplateId, Function.identity()));
         List<BInstructionApplication> instructionApplicationList = new ArrayList<>();
         AtomicInteger atomicInteger = new AtomicInteger();
-        for (SendEfTemplateRequestDtlDto requestDtlDto : requestDto.getTemplateDetailList()) {
+        for (SendEfTemplateRequestDtlDto requestDtlDto : templateDetailList) {
             EfInsTempVo efInsTempVo = efInsTempVoMap.get(requestDtlDto.getTemplateId());
             //这里做输入值的校验
             Map<Long, String> templateOptionMap = requestDtlDto.getTemplateOptionMap();

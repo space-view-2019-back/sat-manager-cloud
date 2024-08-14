@@ -163,7 +163,8 @@ public class HealthCheckConsumer {
 
         /* 延遥包星时校准 */
         Timestamp satelliteTime = packageData.getSatelliteTime();
-        if (DateUtil.durationDays(packageData.getSatelliteTime(), frameInsertTime) >= 7) {
+        //####测试环境需求，后面需要恢复
+        if (DateUtil.durationDays(packageData.getSatelliteTime(), frameInsertTime) >= 1024) {
             // 延遥星时错误，需要校时
             if (timeRange == null) {
                 // 实遥正常，延遥错误，无法校时

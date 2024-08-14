@@ -41,8 +41,8 @@ public class EfParamPushThread extends Thread {
 
     private void initThread() {
         //加载8511卫星两行标记
-        this.pushSatelliteMap = SpringUtil.getBean(IBSatelliteService.class).pushEfSatelliteMap();
-        log.info("加载8511卫星两行标记 {}", pushSatelliteMap.values());
+        this.pushSatelliteMap = SpringUtil.getBean(IBSatelliteService.class).pushHySatelliteMap();
+        log.info("加载8511卫星两行标记 {}", pushSatelliteMap);
         //获取8511授权参数
         this.pushParamIdSet = SpringUtil.getBean(ISUserService.class).queryEfPushParamSet();
         log.info("获取8511授权参数", pushParamIdSet.size());

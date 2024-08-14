@@ -43,4 +43,10 @@ public class SendEfTemplateRequestDtlDto {
     @NotEmpty
     private Map<Long, String> templateOptionMap;
 
+    private LocalDateTime checkTime;
+
+    public void calcCheckTime() {
+        this.checkTime = startTime.plusSeconds(taskDuration);
+    }
+
 }
