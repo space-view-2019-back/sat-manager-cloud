@@ -222,7 +222,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         }
 
         // 确定数据为错误数据
-        log.info("{}帧差错控制域错误", this.satelliteCnName);
+        log.info("{}帧差错控制域错误 {}", this.satelliteCnName, ByteUtil.toHex(this.data));
         return false;
     }
 
