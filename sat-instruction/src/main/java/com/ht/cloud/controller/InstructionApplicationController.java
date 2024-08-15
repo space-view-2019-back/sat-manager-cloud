@@ -178,6 +178,12 @@ public class InstructionApplicationController {
 
         Set<Long> templateIdSet = templateDetailList.stream().map(SendEfTemplateRequestDtlDto::getTemplateId).collect(Collectors.toSet());
         List<EfInsTempVo> responseList = instructionTemplateController.getAssignList(new QueryEfTemplateDetailDto(templateIdSet)).getInfo();
+        Set<Long> satelliteIdSet = responseList.stream().map(EfInsTempVo::getSatelliteId).collect(Collectors.toSet());
+        if (satelliteIdSet.size() > 1) {
+            log.error("串星ID：{}", satelliteIdSet);
+            return CommonResponse.errorMsg("模板ID不能串星使用");
+        }
+
         Map<Long, EfInsTempVo> efInsTempVoMap = responseList.stream().collect(Collectors.toMap(EfInsTempVo::getTemplateId, Function.identity()));
         List<BInstructionApplication> instructionApplicationList = new ArrayList<>();
         AtomicInteger atomicInteger = new AtomicInteger();
