@@ -46,7 +46,7 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
     private Map<Long, String> getPushSatelliteMap(String pushKey) {
-        Map<String, Long> sateCfgMap = JacksonUtil.jsonToMap(enumerateService.getByLabel("SATELLITE_LIST_8511").getValue(), String.class, Long.class);
+        Map<String, Long> sateCfgMap = JacksonUtil.jsonToMap(enumerateService.getByLabel(pushKey).getValue(), String.class, Long.class);
         Map<Long, String> retMap = new HashMap<>();
         sateCfgMap.forEach((catalogNumber, sateId) -> {
             retMap.put(sateId, catalogNumber);
