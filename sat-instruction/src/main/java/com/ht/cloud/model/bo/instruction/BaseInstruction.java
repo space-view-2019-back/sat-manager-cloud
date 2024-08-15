@@ -1,5 +1,6 @@
 package com.ht.cloud.model.bo.instruction;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.ht.cloud.model.entity.BBlockCategory;
 import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
@@ -7,6 +8,7 @@ import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.entity.RTemplateBlockCategory;
 import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
 import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -77,7 +79,9 @@ public abstract class BaseInstruction {
                 case 1: { // 程控指令块:
                     List<BInstructionBlockCategoryDetail> categoryDetails = blockCategory.getInstructionBlockCategoryDetailList();
                     categoryDetails.forEach(item -> item.setApplicationId(blockCategory.getApplicationId()));
-                    instruction = this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap);
+                    Long applicationId = categoryDetails.getFirst().getApplicationId();
+                    String appendColon = ObjectUtil.isNotNull(applicationId) ? (StrUtil.COLON + applicationId) : StrUtil.EMPTY;
+                    instruction = (this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap) + appendColon);
                 }
                 break;
                 case 2: { // 程控数据块:

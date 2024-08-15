@@ -17,7 +17,7 @@
         handle_user,
         handle_time,
         (select cn_name from b_satellite where id = satellite_id) as sateName,
-        (select description from b_instruction_template where id = template_id) as templateName
+        (select name from b_instruction_template where id = template_id) as templateName
         from b_instruction_application
         <where>
             <if test="query.satelliteId != null">

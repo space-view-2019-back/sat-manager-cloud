@@ -8,11 +8,13 @@ import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.dto.*;
 import com.ht.cloud.model.entity.BInstructionApplication;
+import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.model.enums.DingTalkLogEnum;
 import com.ht.cloud.model.vo.ef.*;
 import com.ht.cloud.service.IBInstructionApplicationService;
 import com.ht.cloud.service.IBInstructionTemplateService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRTelemetryPlanInstructionService;
 import com.ht.cloud.utils.*;
 import com.ht.cloud.utils.statistics.EntityValidateUtil;
@@ -44,6 +46,8 @@ public class InstructionApplicationController {
     private IRTelemetryPlanInstructionService telemetryPlanInstructionService;
     @Autowired
     private InstructionTemplateController instructionTemplateController;
+    @Autowired
+    private IBSatelliteService satelliteService;
 
     @PostMapping(value = "/listPage")
     public CommonResponse<Page<BInstructionApplication>> listPage(@RequestBody QueryInsAppDto queryInsAppDto) {
@@ -95,7 +99,7 @@ public class InstructionApplicationController {
         }
         AppAcceptResultVo appAcceptResultVo = AppAcceptResultVo.makeResult(instructionApplicationList);
         if (notifyEf) {
-            SatHttpUtil.execute(ServiceUtil.util.getInsAppNotify(), JacksonUtil.toJsonString(appAcceptResultVo), null);
+            SatHttpUtil.execute(ServiceUtil.util.getInsAppNotify(), appAcceptResultVo, null);
         }
         return CommonResponse.success(appAcceptResultVo);
     }
@@ -139,7 +143,7 @@ public class InstructionApplicationController {
                 .list();
         AppSendResultVo appSendResultVo = AppSendResultVo.makeResult(applicationId, planInstructionList);
         if (notifyEf) {
-            SatHttpUtil.execute(ServiceUtil.util.getInsUploadNotify(), JacksonUtil.toJsonString(appSendResultVo), null);
+            SatHttpUtil.execute(ServiceUtil.util.getInsUploadNotify(), appSendResultVo, null);
         }
         return CommonResponse.success(appSendResultVo);
     }
@@ -266,7 +270,8 @@ public class InstructionApplicationController {
         instructionApplicationService.saveBatch(instructionApplicationList);
         Long satelliteId = responseList.get(0).getSatelliteId();
         CachedThreadPoolSingleton.getInstance().execute(() -> {
-            DingTalkMessage dingMsg = new DingTalkMessage(satelliteId, "8511-指令上注申请",
+            BSatellite satellite = satelliteService.getById(satelliteId);
+            DingTalkMessage dingMsg = new DingTalkMessage(satelliteId, "8511-指令上注申请@" + satellite.getCnName(),
                     "发起原因【" + requestDto.getDescription() + "共计" + instructionApplicationList.size() + "条】，请及时处理！！！", DingTalkLogEnum.INS_UPLOAD_APP.getValue());
             dingMsg.setLevel(1);
             ServiceUtil.util.rocketMQService.asyncSend(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingMsg.getSatelliteId())), dingMsg);
