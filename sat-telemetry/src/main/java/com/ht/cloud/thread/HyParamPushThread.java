@@ -44,8 +44,8 @@ public class HyParamPushThread extends Thread {
 
     private void initThread() {
         //加载寰宇卫星两行标记
-        this.pushSatelliteMap = SpringUtil.getBean(IBSatelliteService.class).pushEfSatelliteMap();
-        log.info("加载寰宇卫星两行标记 {}", pushSatelliteMap.values());
+        this.pushSatelliteMap = SpringUtil.getBean(IBSatelliteService.class).pushHySatelliteMap();
+        log.info("加载寰宇卫星两行标记 {}", pushSatelliteMap);
         //获取寰宇授权参数
         this.pushParamIdSet = SpringUtil.getBean(ISUserService.class).queryHyPushParamSet();
         log.info("获取寰宇授权参数", pushParamIdSet.size());
