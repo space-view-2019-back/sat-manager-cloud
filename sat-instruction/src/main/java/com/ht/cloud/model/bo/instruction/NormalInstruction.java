@@ -1,5 +1,7 @@
 package com.ht.cloud.model.bo.instruction;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.io.checksum.crc16.CRC16CCITTFalse;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
@@ -75,10 +77,14 @@ public class NormalInstruction extends BaseInstruction {
     }
 
     public static void main(String[] args) {
-        List<Long> temCustomCfg = new ArrayList<>();
-        temCustomCfg.add(1L);
-        temCustomCfg.add(1L);
-        System.out.println(JacksonUtil.jsonToList("[1,1]", Long.class));
+//        List<Long> temCustomCfg = new ArrayList<>();
+//        temCustomCfg.add(1L);
+//        temCustomCfg.add(1L);
+//        System.out.println(JacksonUtil.jsonToList("[1,1]", Long.class));
+        long insBaseTime = (long) (Duration.between(LocalDateTimeUtil.parse("2020-01-01 08:00:00", DatePattern.NORM_DATETIME_PATTERN)
+                , LocalDateTimeUtil.parse("2024-08-16 06:44:23", DatePattern.NORM_DATETIME_PATTERN)).toMillis() / 1e3);
+        System.out.println(insBaseTime);
+        System.out.println(HexUtil.toFixedLengthHexString(insBaseTime - 300, 8));
     }
 
     /**
@@ -334,7 +340,7 @@ public class NormalInstruction extends BaseInstruction {
                 Long blockTypeDetailId = blockTypeDetail.getId();
                 Integer groupId = insGroupAtomic.get();
                 if (byteTotalAtomic.get() + blockTypeDetail.getByteLength() > splitSize) {
-                    insGroupAtomic.incrementAndGet();
+                    groupId = insGroupAtomic.incrementAndGet();
                     dataBlockContentGroupMap.put(groupId, new ArrayList<>());
                     byteTotalAtomic.set(0);
                 }
@@ -466,7 +472,7 @@ public class NormalInstruction extends BaseInstruction {
         StringBuilder blockContent2 = new StringBuilder("01");
         blockContent2.append(HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
         blockContent2.append(dataContent2);
-        String insFrame1 = generateInsData(blockContent1.toString()), insFrame2 = generateInsData(StrUtil.padAfter(blockContent2.toString(), 249 << 1, "A"));
+        String insFrame1 = generateTmpLoadData(blockContent1.toString()), insFrame2 = generateTmpLoadData(StrUtil.padAfter(blockContent2.toString(), 249 << 1, "A"));
 
         String appendColon = ObjectUtil.isNotNull(current.getApplicationId()) ? (StrUtil.COLON + current.getApplicationId()) : StrUtil.EMPTY;
         return insFrame1 + appendColon + StrUtil.AT + insFrame2 + appendColon;
@@ -475,29 +481,34 @@ public class NormalInstruction extends BaseInstruction {
     public String generateTmpDataBlock(List<DataBlockContent> dataBlockContentList) {
         DataBlockContent current = dataBlockContentList.get(0);
         StringBuilder blockContentBuffer = new StringBuilder();
+
         //程控数据块拼接
         dataBlockContentList.forEach(dataBlockContent -> {
-            blockContentBuffer.append(dataBlockContent.getContent());
-        });
-        /**
-         * 拼接格式：
-         * 虚拟信道识别字(1-Byte)
-         * 程控数据块字节数 (1-Byte)= 上注指令长度 + 数据块程控数据的长度
-         * 执行时间(4-Byte)
-         * 上注指令长度+数据块程控数据的长度(计算)
-         */
-        int blockByteSize = blockContentBuffer.length() >> 2;
-        StringBuilder blockContent = new StringBuilder(current.getChannelCode());
-        blockContent.append(HexUtil.toFixedLengthHexString(blockByteSize, 2));
-        blockContent.append(HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
-        blockContent.append(HexUtil.toFixedLengthHexString(getDataBlockLength(blockByteSize), 2));
-        blockContent.append(blockContentBuffer);
+            /**
+             * 拼接格式：
+             * 虚拟信道识别字(1-Byte)
+             * 程控数据块字节数 (1-Byte)= 上注指令长度 + 数据块程控数据的长度
+             * 执行时间(4-Byte)
+             * 上注指令长度 = 数据块程控数据的长度(计算)
+             */
+            StringBuilder blockContent = new StringBuilder(current.getChannelCode());
+            int blockByteSize = (dataBlockContent.getContent().length() >> 1);
+            blockContent.append(HexUtil.toFixedLengthHexString(blockByteSize + 1, 2));
+            blockContent.append(HexUtil.toFixedLengthHexString(current.getOffsetTime(), 8));
+            blockContent.append(HexUtil.toFixedLengthHexString(getDataBlockLength(blockByteSize), 2));
+            blockContent.append(dataBlockContent.getContent());
+            blockContentBuffer.append(blockContent);
 
-        int blockNum = 1;
-        String insNum = HexUtil.toFixedLengthHexString(blockNum, 2); // 指令条数
+        });
+
+//        int blockNum = 1;
+        String insNum = HexUtil.toFixedLengthHexString(dataBlockContentList.size(), 2); // 指令条数
         String sign = "4F"; // 程控指令块标识
-        /* 数据块程控指令标识 + 本次上注有效字节数(1-Byte) +指令条数(1-Byte) + 【数据域】 程控指令块补AA,长须需为249 */
-        String insBlock = StrUtil.padAfter(sign + HexUtil.toFixedLengthHexString((blockContent.length() / 2), 2) + insNum + blockContent, 249 << 1, "A");
+        /* 数据块程控指令标识
+         + 本次上注有效字节数(1-Byte)
+          +指令条数(1-Byte)
+          + 【数据域】 程控指令块补AA,长须需为249 */
+        String insBlock = StrUtil.padAfter(sign + HexUtil.toFixedLengthHexString((blockContentBuffer.length() / 2), 2) + insNum + blockContentBuffer, 249 << 1, "A");
         String header = "0" + this.satCode + "40FF00"; // 程控指令块固定为这个
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
 
@@ -512,8 +523,8 @@ public class NormalInstruction extends BaseInstruction {
      * @param insBlock
      * @return
      */
-    public String generateInsData(String insBlock) {
-        String header = "0" + this.satCode + "40FF00";
+    public String generateTmpLoadData(String insBlock) {
+        String header = "0" + this.satCode + "88FF00";
         String errorControlCode = CalculateUtil.getXorSumForHex(header + insBlock); // 计算差错控制域
         return header + insBlock + errorControlCode;
     }
@@ -671,4 +682,6 @@ public class NormalInstruction extends BaseInstruction {
         String errorControlCode = CalculateUtil.getXorSumForHex(header + data); // 计算差错控制域
         return header + data + errorControlCode;
     }
+
+
 }
