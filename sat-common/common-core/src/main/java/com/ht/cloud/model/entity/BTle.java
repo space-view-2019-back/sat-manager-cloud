@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
@@ -23,6 +24,7 @@ import java.util.Objects;
  */
 @Data
 @Accessors(chain = true)
+@NoArgsConstructor
 public class BTle implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -64,6 +66,11 @@ public class BTle implements Serializable {
      * b_satellite表id
      */
     private Long satelliteId;
+
+    public BTle(String tleLine1, String tleLine2) {
+        this.tleLine1 = tleLine1;
+        this.tleLine2 = tleLine2;
+    }
 
     @Override
     public boolean equals(Object o) {
