@@ -25,4 +25,22 @@ public class MathUtil {
         PolynomialSplineFunction splineFunction = interpolator.interpolate(CollectionUtil.toArray(xData), CollectionUtil.toArray(yData));
         return splineFunction.value(x);
     }
+
+    /**
+     * 计算值在给定模数范围内的非负模。
+     *
+     * @param <T>     数值类型，必须是 Number 的子类
+     * @param value   输入值
+     * @param modulus 模数
+     * @return 非负模结果
+     */
+    public static <T extends Number> double positiveMod(T value, T modulus) {
+        double val = value.doubleValue();
+        double mod = modulus.doubleValue();
+        double result = val % mod;
+        if (result < 0) {
+            result += mod;
+        }
+        return result;
+    }
 }

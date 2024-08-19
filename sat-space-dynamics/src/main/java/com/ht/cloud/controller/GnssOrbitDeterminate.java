@@ -19,6 +19,7 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.feign.ISatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.orbit.OrbitUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -110,7 +111,7 @@ public class GnssOrbitDeterminate {
             // 使用Sofa算法进行预测
             CirOrbitElementData sofaForecastCirOrbitElementData = TMSofaGnssOrbitDeterminate.forecastStateVectorByEcksteinHechler(meanCirElementDataList.get(meanCirElementDataList.size() - 1), currentUtcTime);
             // 使用TLE进行预测
-            StateVector tleForecastStateVector = TMSofaGnssOrbitDeterminate.forecastStateVectorByTle(tle, currentUtcTime);
+            StateVector tleForecastStateVector = OrbitUtil.forecastStateVectorByTle(tle, currentUtcTime);
 
             // 存储预测的状态矢量
             ForecastStateVector forecastStateVector = new ForecastStateVector();
@@ -148,7 +149,7 @@ public class GnssOrbitDeterminate {
             StateVectorDifference sofaStateVectorDifference = new StateVectorDifference(sofaStateVector, compareGnssData);
 
             // 使用TLE进行预测
-            StateVector tleForecastStateVector = TMSofaGnssOrbitDeterminate.forecastStateVectorByTle(tle, currentUtcTime);
+            StateVector tleForecastStateVector = OrbitUtil.forecastStateVectorByTle(tle, currentUtcTime);
             StateVectorDifference tleStateVectorDifference = new StateVectorDifference(tleForecastStateVector, compareGnssData);
 
             // 存储预测的状态矢量
