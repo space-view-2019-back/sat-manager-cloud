@@ -111,7 +111,7 @@ public class BHighSpeedHistory implements Serializable {
     @TableField(exist = false)
     private String sateName;
 
-    public void error(HighSpeedHandle status, String description) {
+    public void changeHandel(HighSpeedHandle status, String description) {
         this.status = status;
         this.handleDescription = description;
     }

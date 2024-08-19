@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.ZipUtil;
 import cn.hutool.extra.ftp.Ftp;
 import cn.hutool.extra.ftp.FtpMode;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -101,47 +102,51 @@ public class HighSpeedAppController {
             });
             String sateCodeHy = sateCodeMap.get(satelliteId), ykgsFileName = String.format("%s_21550001_YKGS_%s_00000_0001.dat", sateCodeHy, LocalDateTimeUtil.format(LocalDateTime.now(), "yyyyMMdd_HHmmss"));
             //下载到公共盘，缓存留历史
-            File datFile = new File(ftpConfig.getDownloadPath() + fileName), transFile = new File(ftpConfig.getDownloadPath() + ykgsFileName);
-            ;
+            File zipFile = new File(ftpConfig.getDownloadPath() + fileName), transFile = new File(ftpConfig.getDownloadPath() + ykgsFileName);
             try {
-                log.info("8511文件下载=》》");
-                highSpeedHistory.setFileName(highSpeedHistory.getFileName() + " ==>> " + transFile.getName());
                 Ftp ftp8511 = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), StandardCharsets.UTF_8);
                 /* 设置超时时间 */
                 ftp8511.getClient().setSoTimeout(60 * 1000);
                 ftp8511.getClient().enterLocalPassiveMode();
-                ftp8511.setMode(FtpMode.Active);
+                ftp8511.setMode(FtpMode.Passive);
                 ftp8511.cd(requestDto.getFilePath());
-                ftp8511.download(requestDto.getFileName(), datFile);
+                log.info(" {} 8511文件下载 =》》{}", ftp8511.pwd(), zipFile.getPath());
+                ftp8511.download(requestDto.getFileName(), zipFile);
                 log.info("下载完成", fileName);
                 ftp8511.close();
                 BFileHistory fileHistory = new BFileHistory();
                 fileHistory.setSatelliteCatlogNum(satelliteId.toString());
                 fileHistory.setFtpId(ftpConfig.getId());
                 fileHistory.setInsertTime(LocalDateTime.now());
-                fileHistory.setFileSize(datFile.length());
-                fileHistory.setFileSize(datFile.length());
-                fileHistory.setFileName(datFile.getName());
-                fileHistory.setSrcFilePath(datFile.getPath());
+                fileHistory.setFileSize(zipFile.length());
+                fileHistory.setFileSize(zipFile.length());
+                fileHistory.setFileName(zipFile.getName());
+                fileHistory.setSrcFilePath(zipFile.getPath());
                 fileHistory.setType(ftpConfig.getType());
                 fileHistory.setStatus(3);
                 historyService.save(fileHistory);
                 highSpeedHistory.setDownloadHistoryId(fileHistory.getId());
 
                 //文件大小校验
-                if (requestDto.getFileSize() != datFile.length()) {
-                    log.info("{}文件大小异常 {} # {}", fileName, requestDto.getFileSize(), datFile.length());
-                    highSpeedHistory.error(HighSpeedHandle.HANDLE_ERROR, "文件大小异常:" + datFile.length());
-                    highSpeedHistoryService.save(highSpeedHistory);
+                if (requestDto.getFileSize() != zipFile.length()) {
+                    log.info("{}文件大小异常 {} # {}", fileName, requestDto.getFileSize(), zipFile.length());
+                    speedHistoryError(highSpeedHistory, HighSpeedHandle.HANDLE_ERROR, fileName + "，文件大小异常:" + zipFile.length());
                     return;
                 }
+
+                //ZIP解压缩
+                File unZipFile = ZipUtil.unzip(zipFile), datFile = unZipFile.listFiles()[0];
+                Integer unZipFileLength = unZipFile.listFiles().length;
+                if (unZipFileLength != 1) {
+                    speedHistoryError(highSpeedHistory, HighSpeedHandle.HANDLE_ERROR, fileName + "，压缩包文件数量异常:" + unZipFileLength);
+                    return;
+                }
+
                 //长度校验
                 byte[] datBytes = FileUtil.readBytes(datFile);
                 int modByteLength = datBytes.length % 896;
                 if (modByteLength != 0) {
-                    log.info("{}文件字节长度异常 {} # {}", fileName, datFile.length());
-                    highSpeedHistory.error(HighSpeedHandle.HANDLE_ERROR, "文件字节长度异常:" + modByteLength);
-                    highSpeedHistoryService.save(highSpeedHistory);
+                    speedHistoryError(highSpeedHistory, HighSpeedHandle.HANDLE_ERROR, fileName + "，文件字节长度异常:" + modByteLength);
                     return;
                 }
 
@@ -182,7 +187,7 @@ public class HighSpeedAppController {
                     } catch (Exception e) {
                         log.error("高速上注 AES 加密失败", e);
                     }
-                    byte[] calcCrcByte = ArrayUtil.addAll(frameHeaderByte, codeByte, channelByte, dataByte, fillByte);
+                    byte[] calcCrcByte = ArrayUtil.addAll(codeByte, channelByte, dataByte, fillByte);
                     byte[] crcByte = CrcCalcUtil.byteValue(2, calcCrcByte);
                     byte[] rsByte = ServiceUtil.util.getRsByte();
                     outputStream.write(frameHeaderByte);
@@ -198,10 +203,8 @@ public class HighSpeedAppController {
                 outputStream.close();
             } catch (Exception e) {
                 //推送8511异常
-                highSpeedHistory.error(HighSpeedHandle.HANDLE_ERROR, "8511遥控文件下载失败");
-                highSpeedHistoryService.save(highSpeedHistory);
                 log.error("下载异常", fileName, e);
-                SatHttpUtil.execute(ServiceUtil.util.getInsHighSpeedUploadNotify(), AppHighSpeedResultVo.result(highSpeedHistory), null);
+                speedHistoryError(highSpeedHistory, HighSpeedHandle.HANDLE_ERROR, "8511遥控文件下载失败");
                 return;
             }
             try {
@@ -226,7 +229,6 @@ public class HighSpeedAppController {
                 fileHistory.setTarFilePath(ftpConfig.getUploadPath() + File.separator + transFile.getName());
                 fileHistory.setStatus(2);
                 historyService.save(fileHistory);
-                highSpeedHistory.error(HighSpeedHandle.UPLOAD, StrUtil.EMPTY);
                 CachedThreadPoolSingleton.getInstance().execute(() -> {
                     DingTalkMessage dingMsg = new DingTalkMessage(satelliteId, "8511-高速上注申请-" + fileName,
                             "发起原因【" + requestDto.getDescription() + "】，文件已推送至寰宇，请及时处理！！！", DingTalkLogEnum.INS_HIGH_SPEED_UPLOAD_APP.getValue());
@@ -235,13 +237,21 @@ public class HighSpeedAppController {
                 });
             } catch (Exception e) {
                 //推送HY异常
-                highSpeedHistory.error(HighSpeedHandle.UPLOAD_ERROR, "8511遥控文件推送寰宇异常:");
-                log.error("下载异常", fileName, e);
+                speedHistoryError(highSpeedHistory, HighSpeedHandle.UPLOAD_ERROR, "8511遥控文件推送寰宇异常");
+                return;
             }
+            highSpeedHistory.changeHandel(HighSpeedHandle.UPLOAD, StrUtil.EMPTY);
             highSpeedHistoryService.save(highSpeedHistory);
             SatHttpUtil.execute(ServiceUtil.util.getInsHighSpeedUploadNotify(), AppHighSpeedResultVo.result(highSpeedHistory), null);
         });
         return CommonResponse.success(AppHighSpeedResultVo.emptyResult(fileName));
+    }
+
+    private void speedHistoryError(BHighSpeedHistory highSpeedHistory, HighSpeedHandle status, String errorMsg) {
+        log.error(errorMsg);
+        highSpeedHistory.changeHandel(status, errorMsg);
+        highSpeedHistoryService.save(highSpeedHistory);
+        SatHttpUtil.execute(ServiceUtil.util.getInsHighSpeedUploadNotify(), AppHighSpeedResultVo.result(highSpeedHistory), null);
     }
 
     @GetMapping(value = "/sendResult")
