@@ -109,6 +109,10 @@ public class ServiceUtil {
     @Getter
     private InstructionApplicationController instructionApplicationController;
 
+    @Autowired
+    @Getter
+    private IBInstructionApplicationService instructionApplicationService;
+
     @Getter
     private byte[] rsByte = new byte[128];
 

@@ -9,7 +9,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.RuleTypeConstant;
-import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.exception.InstructionLockException;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
@@ -22,6 +21,7 @@ import com.ht.cloud.model.vo.InstructionMessageDetailVo;
 import com.ht.cloud.model.vo.InstructionMessageHeaderVo;
 import com.ht.cloud.model.vo.InstructionParamVo;
 import com.ht.cloud.model.vo.InstructionQueuerVo;
+import com.ht.cloud.model.vo.ef.AppSendResultVo;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -1363,14 +1363,20 @@ public class InstructionSendThread extends Thread {
         pushCurrentQueueMessage();
     }
 
-    private com.ht.cloud.model.entity.BProviderServiceNotify service;
-
-
     private void notifyEf(Long telemetryPlanId) {
-        RTelemetryPlanInstruction telemetryPlanInstruction = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
-                .isNotNull(RTelemetryPlanInstruction::getApplicationId).last(SystemGlobalConstant.LAST_ONE).one();
+        List<RTelemetryPlanInstruction> telemetryPlanInstruction = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .isNotNull(RTelemetryPlanInstruction::getApplicationId).list();
+        log.info("8511关联指令数：{}", telemetryPlanInstruction.size());
         if (ObjectUtil.isNotNull(telemetryPlanInstruction)) {
-            ServiceUtil.util.getInstructionApplicationController().sendResult(telemetryPlanInstruction.getApplicationId(), Boolean.TRUE);
+            List<Long> applicationIdList = telemetryPlanInstruction.stream().map(RTelemetryPlanInstruction::getApplicationId).collect(Collectors.toList());
+            ServiceUtil.util.getInstructionApplicationService().lambdaQuery().in(BInstructionApplication::getId, applicationIdList).list()
+                    .stream().collect(Collectors.groupingBy(BInstructionApplication::getApplicationId)).forEach((applicationId, sendInsList) -> {
+                        Set<Long> sendAppIdSet = sendInsList.stream().map(BInstructionApplication::getId).collect(Collectors.toSet());
+                        List<RTelemetryPlanInstruction> planInstructionList = telemetryPlanInstruction.stream().filter(item -> sendAppIdSet.contains(item.getApplicationId()))
+                                .collect(Collectors.toList());
+                        log.info("指令上住回调，{}@共计{}条", applicationId, sendInsList.size());
+                        SatHttpUtil.execute(ServiceUtil.util.getInsUploadNotify(), AppSendResultVo.makeResult(applicationId, planInstructionList), null);
+                    });
         }
     }
 

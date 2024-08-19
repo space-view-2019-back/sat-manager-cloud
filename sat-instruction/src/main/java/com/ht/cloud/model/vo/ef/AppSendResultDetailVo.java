@@ -1,6 +1,7 @@
 package com.ht.cloud.model.vo.ef;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.util.ObjectUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.entity.RTelemetryPlanInstruction;
 import com.ht.cloud.model.enums.InstructionStatusEnum;
@@ -49,6 +50,6 @@ public class AppSendResultDetailVo {
     public static AppSendResultDetailVo makeResult(RTelemetryPlanInstruction ety) {
         InstructionStatusEnum sendStatus = InstructionStatusEnum.getEnum(ety.getSendStatus());
         Integer messageType = sendStatus.getEfStatus();
-        return new AppSendResultDetailVo(ety.getId(), messageType, ety.getUpdateTime(), ety.getSendDesc());
+        return new AppSendResultDetailVo(ety.getId(), messageType, ObjectUtil.isNull(ety.getUpdateTime()) ? LocalDateTime.now() : ety.getUpdateTime(), ety.getSendDesc());
     }
 }
