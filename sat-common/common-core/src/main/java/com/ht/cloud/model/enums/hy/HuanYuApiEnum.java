@@ -17,6 +17,7 @@ public enum HuanYuApiEnum {
     INS_SPEED_UPLOAD_UPLOAD_RET("ins_speed_upload_ret", "高速遥控上注结果推送"),
     PLAN_STATION_HY_APP("plan_station_hy_app", "寰宇地面站计划资源申请"),
     STATION_LIST_HY_SYNC("station_list_hy_sync", "寰宇地面站列表同步"),
+    SATELLITE_FORMATION_PUSH("satellite_formation_push", "卫星编队构型控结果推送"),
     ;
 
     private String funCode;

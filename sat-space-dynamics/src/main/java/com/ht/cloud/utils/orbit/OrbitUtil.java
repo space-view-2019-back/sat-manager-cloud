@@ -113,7 +113,7 @@ public class OrbitUtil {
      * @return KeplerianElements对象，包含六根数
      * @throws Exception 如果发生错误
      */
-    public static KeplerianElements getKeplerianElements(BTle bTle, AbsoluteDate targetDate) throws Exception {
+    public static KeplerianElements getKeplerianElements(BTle bTle, AbsoluteDate targetDate) {
         // 创建TLE推导器
         TLEPropagator propagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
 
