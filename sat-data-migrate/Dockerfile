@@ -11,8 +11,8 @@ FROM openjdk:17-oracle
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
-ENV TD_GZ=3.1.1.0-Linux-x64.tar.gz
-ENV TD_VER=3.1.1.0
+ENV TD_GZ=3.2.0.0-Linux-x64.tar.gz
+ENV TD_VER=3.2.0.0
 
 # openjdk:17-oracle并不预装wget，先安装wget
 RUN microdnf install wget && microdnf clean all

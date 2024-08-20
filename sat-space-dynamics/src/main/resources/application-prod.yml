@@ -1,13 +1,13 @@
 server:
-  port: 8081
+  port: 8091
 
 spring:
   application:
-    name: sat-instruction
+    name: sat-space-dynamics
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -16,11 +16,9 @@ spring:
       #监控统计拦截的filters
       filters: stat
       driver-class-name: org.postgresql.Driver
-      #基本属性
-      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
-      username: sat-root
-      password: QxsjCloud@2019
-      #配置初始化大小/最小/最大
+      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
+      username: ${PG_USER:sat-root}
+      password: ${PG_PASS:QxsjCloud@2019}
       initial-size: 1
       min-idle: 1
       max-active: 35
@@ -39,9 +37,9 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      password:
+      host: ${REDIS_HOST:sat-redis}
+      port: ${REDIS_PORT:6379}
+      password: QxsjCloud@2019
       database: 0
       timeout: 30000
       lettuce:
@@ -62,9 +60,19 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 127.0.0.1:9876
+  name-server: 192.168.1.12:9876
   producer:
-    group: sat-instruction
+    group: sat-space-dynamics
+
+forest:
+  ## 日志总开关，打开/关闭Forest请求/响应日志（默认为 true）
+  log-enabled: false
+  ## 打开/关闭Forest请求日志（默认为 true）
+  log-request: true
+  ## 打开/关闭Forest响应状态日志（默认为 true）
+  log-response-status: true
+  ## 打开/关闭Forest响应内容日志（默认为 false）
+  log-response-content: true
 
 # sa-token配置
 sa-token:
