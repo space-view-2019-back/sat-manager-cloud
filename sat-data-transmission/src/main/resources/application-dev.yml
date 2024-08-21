@@ -1,9 +1,10 @@
+# 开发环境配置
 server:
-  port: 8099
+  port: 8051
 
 spring:
   application:
-    name: sat-image-processor
+    name: sat-data-transmission
   cloud:
     nacos:
       discovery:
@@ -11,18 +12,14 @@ spring:
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
-    #initialization-mode: always
-    #platform: init
-    #启动时需要初始化的建表语句
-    #schema: classpath:data-init.sql
     #druid相关配置
     druid:
       #监控统计拦截的filters
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
-      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
+      url: jdbc:postgresql://10.67.194.7:30265/satmanager_cloud
+      #      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
       username: sat-root
       password: QxsjCloud@2019
       #配置初始化大小/最小/最大
@@ -46,7 +43,7 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
-      password:
+      password: qxsjcloud
       database: 0
       timeout: 30000
       lettuce:
@@ -70,4 +67,9 @@ rocketmq:
   name-server: 127.0.0.1:9876
   producer:
     retry-next-server: true
-    group: sat-telemetry
+    group: sat-data-transmission
+logging:
+  level:
+    com:
+      obs:
+        services: ERROR

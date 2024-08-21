@@ -1,5 +1,5 @@
 server:
-  port: 8012
+  port: 8011
 
 spring:
   application:
@@ -7,18 +7,16 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://10.67.194.7:30265/satmanager_cloud_new
-      #      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
-      #      url: jdbc:postgresql://139.9.38.49:7432/satmanager_cloud
-      username: sat-root
-      password: QxsjCloud@2019
+      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
+      username: ${PG_USER:sat-root}
+      password: ${PG_PASS:QxsjCloud@2019}
       initial-size: 1
       min-idle: 1
       max-active: 20
@@ -34,9 +32,9 @@ spring:
       async-init: true
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      password: qxsjcloud
+      host: ${REDIS_HOST:sat-redis}
+      port: ${REDIS_PORT:6379}
+      password: QxsjCloud@2019
       database: 0
       timeout: 30000
       lettuce:
@@ -57,7 +55,7 @@ mybatis-plus:
 #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 rocketmq:
-  name-server: 127.0.0.1:9876
+  name-server: 192.168.1.12:9876
   producer:
     group: sat-basic
 
