@@ -1,5 +1,6 @@
 package com.ht.cloud.satoken;
 
+import cn.dev33.satoken.config.SaTokenConfig;
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.context.model.SaRequest;
 import cn.dev33.satoken.exception.NotPermissionException;
@@ -185,19 +186,22 @@ public class SaTokenConfigure {
         }
     }
 
+    @Autowired
+    private SaTokenConfig saTokenConfig;
+
     /**
      * 允许跨域
      */
     private void allowCors() {
         // 获取origin
-        String origin = SaHolder.getRequest().getHeader("Origin");
-        origin = StrUtil.isEmpty(origin) ? "*" : origin;
+//        String origin = SaHolder.getRequest().getHeader("Origin");
+//        origin = StrUtil.isEmpty(origin) ? "*" : origin;
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
-                .setHeader("Access-Control-Allow-Origin", origin)
+                .setHeader("Access-Control-Allow-Origin", saTokenConfig.getCurrDomain())
                 // 允许所有请求方式
-                .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE")
+                .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
                 // 有效时间
                 .setHeader("Access-Control-Max-Age", "3600")
                 // 允许的header参数
