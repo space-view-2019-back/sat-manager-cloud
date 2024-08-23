@@ -30,7 +30,6 @@ import org.apache.commons.math3.fitting.WeightedObservedPoints;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -51,7 +50,6 @@ import java.util.stream.Collectors;
 @Slf4j
 @Component
 @Order(1)
-@Profile("!testMode")
 public class RunAtStart implements ApplicationRunner {
 
     @Autowired
