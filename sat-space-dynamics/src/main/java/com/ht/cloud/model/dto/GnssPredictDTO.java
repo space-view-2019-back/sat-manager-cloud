@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Accessors(chain = true)
-public class GnssForecastDTO {
+public class GnssPredictDTO {
 
     private Long satelliteId;
 
@@ -26,10 +26,10 @@ public class GnssForecastDTO {
 
     private LocalDateTime t0;
 
-    private Integer forecastMinutes;
+    private Integer predictMinutes;
 
     public static void main(String[] args) {
-        GnssForecastDTO gnssForecastDTO = new GnssForecastDTO().setSatelliteId(19L).setInputGnssDataMinutes(180).setT0(LocalDateTime.now()).setForecastMinutes(10080);
-        JacksonUtil.toJsonString(gnssForecastDTO);
+        GnssPredictDTO gnssPredictDTO = new GnssPredictDTO().setSatelliteId(19L).setInputGnssDataMinutes(180).setT0(LocalDateTime.now()).setPredictMinutes(10080);
+        JacksonUtil.toJsonString(gnssPredictDTO);
     }
 }

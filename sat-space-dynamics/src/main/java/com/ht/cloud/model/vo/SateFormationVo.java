@@ -1,4 +1,4 @@
-package com.ht.cloud.entity.vo;
+package com.ht.cloud.model.vo;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;

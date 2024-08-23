@@ -1,8 +1,8 @@
-package com.ht.cloud.entity.dto;
+package com.ht.cloud.model.dto;
 
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ht.cloud.entity.vo.SateFormationVo;
+import com.ht.cloud.model.vo.SateFormationVo;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.NoArgsConstructor;

@@ -1,4 +1,4 @@
-package com.ht.cloud.entity.bo;
+package com.ht.cloud.model.bo;
 
 import lombok.Builder;
 import lombok.Data;

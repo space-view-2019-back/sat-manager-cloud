@@ -1,8 +1,7 @@
 package com.ht.cloud.model.vo;
 
-import com.ht.cloud.gnss.entity.bo.ForecastStateVector;
-import com.ht.cloud.gnss.entity.bo.ForecastStateVectorDifference;
-import com.ht.cloud.gnss.entity.bo.GnssData;
+import com.ht.cloud.controller.GnssOrbitDeterminateController;
+import com.ht.cloud.model.bo.GnssPvtData;
 import com.ht.cloud.model.entity.BTle;
 import lombok.Data;
 
@@ -16,12 +15,12 @@ import java.util.List;
  * @create: 2024-04-11
  **/
 @Data
-public class GnssForecastResultVO {
+public class GnssPredictResultVO {
 
     /**
      * 算法输入的GNSSDataList
      */
-    private List<GnssData> inputGnssDataList;
+    private List<GnssPvtData> inputGnssPvtDataList;
 
     /**
      * 算法输入的GNSS信息
@@ -36,22 +35,22 @@ public class GnssForecastResultVO {
     /**
      * 算法输出的预测结果
      */
-    private List<ForecastStateVector> forecastStateVectorList;
+    private List<GnssOrbitDeterminateController.PredictSatelliteState> predictSatelliteStates;
 
     /**
      * 推演数据回测与向后推导指定时间与现有GNSS数据进行比对结果
      */
-    List<ForecastStateVectorDifference> forecastStateVectorDifferentList;
+    List<GnssOrbitDeterminateController.PredictSatelliteStateDifference> predictSatelliteStateDifferences;
 
-    public void setInputGnssDataList(List<GnssData> inputGnssDataList) {
-        this.inputGnssDataList = inputGnssDataList;
+    public void setInputGnssPvtDataList(List<GnssPvtData> inputGnssDataList) {
+        this.inputGnssPvtDataList = inputGnssDataList;
 
         InputGnssInfo inputGnssInfo = new InputGnssInfo();
         int total = inputGnssDataList.size();
         inputGnssInfo.setStartTime(inputGnssDataList.get(0).getSatelliteTime());
         inputGnssInfo.setEndTime(inputGnssDataList.get(total - 1).getSatelliteTime());
         inputGnssInfo.setTotal((long) total);
-        long right = inputGnssDataList.stream().filter(GnssData::getValidFlag).count();
+        long right = inputGnssDataList.stream().filter(GnssPvtData::getDataCompliantFlag).count();
         inputGnssInfo.setRight(right);
         inputGnssInfo.setError(total - right);
         this.inputGnssInfo = inputGnssInfo;
