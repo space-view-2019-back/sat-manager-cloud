@@ -23,6 +23,7 @@ import com.ht.cloud.utils.RSAUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -41,7 +42,13 @@ import java.util.Map;
 public class SaTokenConfigure {
 
     @Autowired
+    private SaTokenConfig saTokenConfig;
+
+    @Autowired
     private IRedisService redisService;
+
+    @Value("${spring.profiles.active}")
+    private String activeProfile;
 
     /**
      * 微服务权限缓存，避免多长查询redis
@@ -67,7 +74,7 @@ public class SaTokenConfigure {
                 })
                 // 鉴权方法：每次访问进入
                 .setAuth(obj -> {
-                    // ---------- 设置一些安全响应头 ----------
+                    // 设置一些安全响应头
                     SaHolder.getResponse()
                             // 服务器名称
                             .setServer("sat-manager-cloud")
@@ -186,20 +193,23 @@ public class SaTokenConfigure {
         }
     }
 
-    @Autowired
-    private SaTokenConfig saTokenConfig;
-
     /**
      * 允许跨域
      */
     private void allowCors() {
-        // 获取origin
-//        String origin = SaHolder.getRequest().getHeader("Origin");
-//        origin = StrUtil.isEmpty(origin) ? "*" : origin;
+        // 设置允许跨域的域名
+        String origin;
+        if ("prod".equals(activeProfile)) {
+            origin = saTokenConfig.getCurrDomain();
+        } else {
+            origin = SaHolder.getRequest().getHeader("Origin");
+            origin = StrUtil.isEmpty(origin) ? "*" : origin;
+        }
+
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
-                .setHeader("Access-Control-Allow-Origin", saTokenConfig.getCurrDomain())
+                .setHeader("Access-Control-Allow-Origin", origin)
                 // 允许所有请求方式
                 .setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
                 // 有效时间
