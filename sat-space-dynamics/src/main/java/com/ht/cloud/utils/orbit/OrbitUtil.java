@@ -1,9 +1,9 @@
 package com.ht.cloud.utils.orbit;
 
 import com.ht.cloud.constant.SpaceConstant;
-import com.ht.cloud.entity.bo.KeplerianElements;
-import com.ht.cloud.entity.bo.OrbitElements14;
-import com.ht.cloud.entity.bo.StateVector;
+import com.ht.cloud.model.bo.KeplerianElements;
+import com.ht.cloud.model.bo.OrbitElements14;
+import com.ht.cloud.model.bo.SatelliteState;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.AtmosphericDensityCalculator;
@@ -11,6 +11,7 @@ import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.MathUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import org.hipparchus.geometry.euclidean.threed.Vector3D;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
@@ -22,8 +23,6 @@ import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
-
-import java.time.LocalDateTime;
 
 /**
  * @program: sat-manager-cloud
@@ -42,23 +41,25 @@ public class OrbitUtil {
      * @param targetDate 指定的日期和时间，用于预测状态向量（UTC）
      * @return 预测的状态向量，包含了在EME2000惯性系下的位置和速度的信息，以及预测的时间
      */
-    public static StateVector forecastStateVectorByTle(BTle bTle, LocalDateTime targetDate) {
+    public static SatelliteState forecastSatelliteStateByTle(BTle bTle, AbsoluteDate targetDate) {
         // 使用TLEPropagator
         TLEPropagator propagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
 
         // 获取位置和速度向量
-        PVCoordinates pvCoordinates = propagator.getPVCoordinates(AbsoluteDateUtil.utcToAbsoluteDate(targetDate), FramesFactory.getEME2000());
-        // 位置向量的X, Y, Z分量
-        double x = pvCoordinates.getPosition().getX();
-        double y = pvCoordinates.getPosition().getY();
-        double z = pvCoordinates.getPosition().getZ();
-        // 速度向量的X, Y, Z分量
-        double xDot = pvCoordinates.getVelocity().getX();
-        double yDot = pvCoordinates.getVelocity().getY();
-        double zDot = pvCoordinates.getVelocity().getZ();
+        PVCoordinates pvCoordinates = propagator.getPVCoordinates(targetDate, FramesFactory.getEME2000());
 
         // 构造并返回状态向量对象
-        return new StateVector(targetDate, x, y, z, xDot, yDot, zDot);
+        Vector3D position = pvCoordinates.getPosition();
+        Vector3D velocity = pvCoordinates.getVelocity();
+        return SatelliteState.builder()
+                .x(position.getX())
+                .y(position.getY())
+                .z(position.getZ())
+                .vx(velocity.getX())
+                .vy(velocity.getY())
+                .vz(velocity.getZ())
+                .time(AbsoluteDateUtil.toUTC8LocaldateTime(targetDate))
+                .build();
     }
 
     /**

@@ -1,3 +1,4 @@
+# 开发环境配置
 server:
   port: 8081
 
@@ -7,7 +8,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: 10.67.194.3:29891
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -17,9 +18,7 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      #      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
-      url: jdbc:postgresql://10.67.194.7:30265/satmanager_cloud_new
-      #      url: jdbc:postgresql://139.9.38.49:7432/satmanager_cloud
+      url: jdbc:postgresql://10.67.194.3:30265/satmanager_cloud_new
       username: sat-root
       password: QxsjCloud@2019
       #配置初始化大小/最小/最大
@@ -41,9 +40,9 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      password: qxsjcloud
+      host: ${REDIS_HOST:sat-redis}
+      port: ${REDIS_PORT:6379}
+      password: QxsjCloud@2019
       database: 0
       timeout: 30000
       lettuce:
@@ -64,7 +63,7 @@ mybatis-plus:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 127.0.0.1:9876
+  name-server: 10.67.194.3:9876
   producer:
     group: sat-instruction
 
@@ -88,3 +87,5 @@ sa-token:
   is-read-cookie: false
   # 是否从header中读取token
   is-read-header: true
+  #配置当前项目的网络访问地址
+  curr-domain: http://10.67.194.7:30576

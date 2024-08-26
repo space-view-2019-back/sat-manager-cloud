@@ -21,8 +21,9 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 /**
- * 全局请求过滤器类。
- * 这个过滤器会对通过网关的所有请求进行处理，在请求被转发之前或响应被返回之前执行一些全局的逻辑。
+ * 全局过滤器类，负责在Spring Cloud Gateway中处理HTTP请求和响应。
+ * 该类实现了GlobalFilter和Ordered接口，用于修改ServerWebExchange的响应对象，将其替换成自定义的ResponseDecorator。
+ * 主要功能包括检查响应头的Accept-Encoding以确定是否需要进行Gzip压缩，并在需要时对响应进行压缩处理。
  *
  * @program: sat-manager-cloud-per
  * @description: 网关过滤器

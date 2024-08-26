@@ -14,7 +14,9 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TaskTypeEnum;
 import com.ht.cloud.model.vo.QueryTelemetryPlanVO;
 import com.ht.cloud.service.*;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.StrUtil;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -64,6 +67,21 @@ public class TaskPlanController {
     @PostMapping("/list")
     @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display"})
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
+        SUser user = ExtendedStpUtil.getLoginInfo();
+        Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
+
+        if(CollectionUtil.isNotEmpty(condition.getSatelliteIds())){
+            for (Long satelliteId : condition.getSatelliteIds()){
+                if(!satelliteIdSet.contains(satelliteId)){
+                    return CommonResponse.error("未授权的卫星ID："+satelliteId);
+                }
+            }
+        }
+        if(ObjectUtil.isNotNull(condition.getSatelliteId())){
+            if(!satelliteIdSet.contains(condition.getSatelliteId())){
+                return CommonResponse.error("未授权的卫星ID："+condition.getSatelliteId());
+            }
+        }
         List<Object> result = new ArrayList<>();
 
         /* 获取查询条件 */

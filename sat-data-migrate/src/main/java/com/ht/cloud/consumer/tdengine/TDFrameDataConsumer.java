@@ -18,7 +18,6 @@ import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -34,7 +33,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Slf4j
 @Order(999)
 @Component
-@Profile("!testMode")
 public class TDFrameDataConsumer implements CommandLineRunner {
     @Autowired
     private RocketMQProperties properties;
