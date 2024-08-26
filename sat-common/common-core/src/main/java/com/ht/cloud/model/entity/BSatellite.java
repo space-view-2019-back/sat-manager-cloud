@@ -243,6 +243,8 @@ public class BSatellite implements Serializable {
     @TableField(typeHandler = JacksonTypeHandler.class)
     private FovConfig fovConfig;
 
+    private String aisConfig;
+
     /*====================自定义参数=========================*/
 
     /**
@@ -434,6 +436,16 @@ public class BSatellite implements Serializable {
          * 使用加扰/解扰数据计算差错控制域
          */
         private String checkSumDataType;
+
+        /**
+         * 单字节累加和
+         */
+        private boolean calcSignByte = false;
+
+        /**
+         * 固定包标识
+         */
+        private String fixedPkgCode = "30";
 
         /**
          * 星时基准时间（UTC+8）

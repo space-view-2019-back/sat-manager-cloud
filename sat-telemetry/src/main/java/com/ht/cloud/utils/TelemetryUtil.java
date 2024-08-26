@@ -55,6 +55,15 @@ public class TelemetryUtil {
         return sum & 0xFFFFL; // 取低2字节
     }
 
+    public static long calculateSignChecksum(byte[] data) {
+        long sum = 0;
+        for (int i = 0; i < data.length; i++) {
+            sum += (data[i] & 0xFF);
+        }
+        return sum & 0xFFFFL; // 取低2字节
+    }
+
+
     /**
      * 将给定的double值格式化为字符串，保留到小数点后四位
      *
@@ -91,5 +100,4 @@ public class TelemetryUtil {
         }
         return sb.toString();
     }
-
 }

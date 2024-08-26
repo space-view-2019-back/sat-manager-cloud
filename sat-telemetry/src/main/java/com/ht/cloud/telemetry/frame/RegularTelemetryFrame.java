@@ -173,7 +173,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         //进入密码模式
         if (aesParamParseConfig.getValue().equals(paramData.getRawValue())) {
             String aesKey = CacheManager.getCacheAesKey(this.satelliteId, isTelemetry, keySeq);
-            log.info("[{}],{}状态{},使用秘钥{}@{}", isTelemetry ? "遥测" : "遥控", paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
+            log.info("[{}],{}状态{},使用秘钥{}", isTelemetry ? "遥测" : "遥控", paramData.getParaCode(), paramData.getParamValueDetail(), keySeq);
             //设置秘钥
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);
@@ -235,6 +235,9 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
      * 对比差错控制域是否一致
      */
     public boolean verifyChecksum() {
+        if (frameParseConfig.isCalcSignByte()) {
+            return ByteUtil.toInt(this.checksum) == TelemetryUtil.calculateSignChecksum(this.produceCheckSumCalcData());
+        }
         return ByteUtil.toInt(this.checksum) == TelemetryUtil.calculateChecksum(this.produceCheckSumCalcData());
     }
 
@@ -327,7 +330,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         return new RegularTelemetryPackage(
                 this.parseConfig.getTelemetryPlanId(),
                 this.satellite, this.insertTime,
-                CacheManager.getBPackage(satelliteId, "30"),
+                CacheManager.getBPackage(satelliteId, frameParseConfig.getFixedPkgCode()),
                 DelayFlagEnum.REALTIME, this.parseConfig.getCanFlag(),
                 this.valid, this.parseConfig.getParseParam(),
                 this.fixedPackageData);
