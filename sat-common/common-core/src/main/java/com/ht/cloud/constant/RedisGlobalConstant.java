@@ -344,4 +344,17 @@ public class RedisGlobalConstant {
      */
     public static String HASH_SMC_BASIC_PERMISSION_RESOURCE = "SMC:BASIC:PERMISSION_RESOURCE";
 
+    /*
+     * ===================== ais-monitor模块Redis Keys========================================
+     */
+
+    public static final String HASH_SMS_AIS_MONITOR_AIS_PUSH_QUEUE = "SMC:AIS_MONITOR:AIS_PUSH_QUEUE";
+
+
+    /*
+     * ===================== ais-handle模块Redis Keys========================================
+     */
+
+    public static final String HASH_SMS_AIS_HANDLE_AIS_PARSE_QUEUE = "SMC:AIS_HANDLE:AIS_PARSE_QUEUE";
+
 }

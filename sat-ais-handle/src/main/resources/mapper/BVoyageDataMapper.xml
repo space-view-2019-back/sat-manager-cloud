@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ht.cloud.dao.mapper.BVoyageDataMapper">
+
+    <select id="queryShip" resultType="com.ht.cloud.model.entity.BVoyageData">
+        select mmsi,
+               imo,
+               ship_name,
+               call_sign,
+               ship_type
+        from b_voyage_data
+        where (mmsi ~ #{item}
+            or imo ~ #{item}
+            or ship_name ~ #{item}
+            or call_sign ~ #{item})
+          and ship_type > 0
+        order by ship_name asc limit 5
+    </select>
+
+    <select id="queryArea" resultType="com.ht.cloud.model.vo.ship.ShipPointVo">
+        select bvpd.mmsi,
+               bvpd.latitude                                                                                          as lat,
+               bvpd.longitude                                                                                         as lng,
+               bvpd.track_direction                                                                                   as td,
+               (select (COALESCE(ship_name, '未定义')) || '@' || ship_type
+                from b_voyage_data
+                where mmsi = bvpd.mmsi)                                                                               as ship
+        from b_voyage_point_data bvpd
+        where exist_ship = true
+          and ST_Contains(
+                ST_MakeEnvelope(#{query.ldPoint[0]}, #{query.ldPoint[1]}, #{query.ruPoint[0]}, #{query.ruPoint[1]},
+                                4326), geom)
+            limit ${query.randPoint}
+
+    </select>
+
+
+</mapper>
