@@ -26,6 +26,8 @@
         <module>sat-data-monitor</module>
         <module>sat-data-forward</module>
         <module>sat-ait</module>
+        <module>sat-ais-monitor</module>
+        <module>sat-ais-handle</module>
         <module>sat-param-parse-26</module>
         <module>sat-data-monitor-23</module>
     </modules>
@@ -419,4 +421,5 @@
             <url>https://repo.osgeo.org/repository/release/</url>
         </repository>
     </repositories>
+
 </project>
