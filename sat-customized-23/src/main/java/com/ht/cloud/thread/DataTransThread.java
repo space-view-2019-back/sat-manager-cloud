@@ -24,6 +24,7 @@ import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.DataTransThreadBO;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
+import com.ht.cloud.model.dto.PushObsAisDto;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
@@ -500,14 +501,14 @@ public class DataTransThread extends Thread {
             log.error("AIS文件创建失败！", e);
         }
         log.info("{} 提取AIS完成上传至OBS", satellite.getEnName());
-        String bucketFilePath = satellite.getEnName() + "/" + aisFileName;
-        HWOBSUtil.multipartUpload("data-transmission-raw-data", bucketFilePath, aisFile);
-        pushAis(aisFile, aisFileName);
-        log.info("通知数据平台处理AIS数据");
+        String aisObsPath = String.format("dfh-ais/%s/%s", satellite.getEnName(), aisFileName);
+        HWOBSUtil.multipartUpload(SystemGlobalConstant.AIS_BUCKET_NAME, aisObsPath, aisFile);
+        log.info("通知AIS数据监视");
         try {
-            DataPlatformUtil.playAis(bucketFilePath, satellite.getId());
+            ServiceUtil.serviceUtil.getSatAisMonitorService().pushByObs(new PushObsAisDto(aisObsPath));
+//            DataPlatformUtil.playAis(bucketFilePath, satellite.getId());
         } catch (Exception e) {
-            log.info("通知数据平台处理AIS数据失败！！！", e);
+            log.info("通知AIS数据监视失败！！！", e);
         }
 
     }
