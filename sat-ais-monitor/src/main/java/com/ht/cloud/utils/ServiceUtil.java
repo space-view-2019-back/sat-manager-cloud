@@ -6,15 +6,12 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.controller.AisDataController;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.ais.AisHandleInfo;
-import com.ht.cloud.model.dto.PushObsAisDto;
-import com.ht.cloud.model.enums.AisSourceEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.SatAisHandleService;
 import com.ht.cloud.tcp.CxwNettyClient;
 import com.ht.cloud.thread.AisDataHandleThread;
 import com.ht.cloud.thread.AisReceiveMonitoryThread;
 import com.ht.cloud.udp.UdpClient;
-import com.obs.services.model.ObsObject;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
@@ -25,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -77,20 +73,9 @@ public class ServiceUtil {
         instance = this;
         initTempPath();
         initAisThreadMap();
-//        initUdpClient();
         initTcpClient();
         aisPushHistoryService.pushExceptionData();
-        CachedThreadPoolSingleton.getInstance().execute(new AisReceiveMonitoryThread());
         initHandleQueue();
-//        initTestData();
-    }
-
-    private void initTestData() {
-        List<ObsObject> obsObjList = HWOBSUtil.listObjects("qxsj-plat-ais", "dfh-ais", true);
-        obsObjList.forEach(obsObject -> {
-            PushObsAisDto pushObsAisDto = new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.TM_DATA);
-            aisDataController.pushByObs(pushObsAisDto);
-        });
     }
 
     private void initTcpClient() {
@@ -125,6 +110,7 @@ public class ServiceUtil {
 
 //    @Scheduled(cron = "0 */5 * * * ?")
 //    public void expPushHandle() {
+//        //发现异常推送，进行定时
 //        aisPushHistoryService.lambdaQuery().eq(RAisPushHistory::getExpHandle,Boolean.TRUE).list().forEach(item->{
 //            log.info("定时续推处理");
 //        });

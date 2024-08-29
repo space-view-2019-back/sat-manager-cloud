@@ -26,7 +26,6 @@ public class AisCxwPushThread extends Thread {
     private File cxyAisFile;
     private RAisPushHistory aisPushHistory;
     private Integer pushCount;
-    ;
 
     public AisCxwPushThread(RAisPushHistory aisPushHistory) {
         super("船讯网AIS推送#" + FileUtil.getName(aisPushHistory.getPushObsPath()));
@@ -44,46 +43,12 @@ public class AisCxwPushThread extends Thread {
             log.error("【{}】无可以推送数据", getName());
             return;
         }
+        aisPushHistory.setExpHandle(Boolean.FALSE);
         List<String> dataList = FileUtil.readUtf8Lines(cxyAisFile);
         log.info("{} 收到AIS报文数据 {} 条", getName(), dataList.size());
         AtomicInteger pushTotalAtomic = new AtomicInteger(aisPushHistory.getPushStartIdx());
         Map<Integer, AtomicInteger> msgTotalMap = ObjectUtil.isNotNull(aisPushHistory.getPushDetail()) ? JacksonUtil.jsonToMap(aisPushHistory.getPushDetail(), Integer.class, AtomicInteger.class) : AisExtractUtil.transCxwAisTotalMap();
-        try {
-            LocalDateTime now = LocalDateTime.now();
-            aisPushHistory.setPushStatus(AisPushStatusEnum.HANDLE);
-            aisPushHistory.appendDesc("开始推送");
-            aisPushHistory.setPushTime(now);
-            log.info("{} 开始推送", getName());
-            ServiceUtil.instance.getAisPushHistoryService().updateById(aisPushHistory);
-            ServiceUtil.instance.getAisHistoryService().lambdaUpdate().set(BAisHistory::getLastPushTime, now).eq(BAisHistory::getId, aisPushHistory.getHistoryId()).update();
-            int starIdx = pushTotalAtomic.get();
-            for (int idx = starIdx; idx < dataList.size(); idx++) {
-                String data = dataList.get(idx);
-                int msgComIdx = data.indexOf(StrUtil.COMMA);
-                Integer msgType = Integer.valueOf(data.substring(0, msgComIdx));
-                ServiceUtil.instance.getCxwNettyClient().sendData(data.substring(msgComIdx + 1) + StrUtil.CRLF);
-//                ServiceUtil.getUdpClient().writeMsg(data.substring(msgComIdx+1) + StrUtil.CRLF);
-                ThreadUtil.safeSleep(5);
-                pushTotalAtomic.incrementAndGet();
-                msgTotalMap.get(msgType).incrementAndGet();
-                //每1000条更新一次，避免异常重启丢失大量数据
-                if (pushTotalAtomic.get() % 1000 == 0) {
-                    log.info("{} 推送中", getName());
-                    updatePushInfo(pushTotalAtomic, msgTotalMap);
-                    ServiceUtil.instance.getAisPushHistoryService().lambdaUpdate()
-                            .eq(RAisPushHistory::getId, aisPushHistory.getId())
-                            .set(RAisPushHistory::getPushDetail, aisPushHistory.getPushDetail())
-                            .set(RAisPushHistory::getPushCount, aisPushHistory.getPushCount())
-                            .set(RAisPushHistory::getPushEndIdx, aisPushHistory.getPushEndIdx())
-                            .update();
-                }
-            }
-        } catch (Exception e) {
-            log.error(cxyAisFile.getName() + "!!!!推送错误", e);
-            aisPushHistory.setPushStatus(AisPushStatusEnum.FAIL);
-            aisPushHistory.appendDesc("网络异常，推送中断");
-            aisPushHistory.setExpHandle(Boolean.TRUE);
-        }
+        pushAisData(pushTotalAtomic, msgTotalMap, dataList);
         updatePushInfo(pushTotalAtomic, msgTotalMap);
         if (!aisPushHistory.getExpHandle()) {
             aisPushHistory.setPushStatus(AisPushStatusEnum.SUCCESS);
@@ -92,6 +57,50 @@ public class AisCxwPushThread extends Thread {
         }
         ServiceUtil.instance.getAisPushHistoryService().updateById(aisPushHistory);
         cxyAisFile.delete();
+    }
+
+    private void pushAisData(AtomicInteger pushTotalAtomic, Map<Integer, AtomicInteger> msgTotalMap, List<String> dataList) {
+        try {
+            pushAisDataIng(pushTotalAtomic, msgTotalMap, dataList);
+        } catch (Exception e) {
+            log.error(cxyAisFile.getName() + "!!!!网络异常，推送中断", e);
+            aisPushHistory.setPushStatus(AisPushStatusEnum.FAIL);
+            aisPushHistory.appendDesc("网络异常，推送中断");
+            aisPushHistory.setExpHandle(Boolean.TRUE);
+            ThreadUtil.safeSleep(1000 * 10);
+            pushAisData(pushTotalAtomic, msgTotalMap, dataList);
+        }
+    }
+
+    private void pushAisDataIng(AtomicInteger pushTotalAtomic, Map<Integer, AtomicInteger> msgTotalMap, List<String> dataList) {
+        int starIdx = pushTotalAtomic.get();
+        LocalDateTime now = LocalDateTime.now();
+        aisPushHistory.setPushStatus(AisPushStatusEnum.HANDLE);
+        aisPushHistory.appendDesc("开始推送");
+        aisPushHistory.setPushTime(now);
+        log.info("{} 开始推送,开始下标 {}", getName(), starIdx);
+        ServiceUtil.instance.getAisPushHistoryService().updateById(aisPushHistory);
+        ServiceUtil.instance.getAisHistoryService().lambdaUpdate().set(BAisHistory::getLastPushTime, now).eq(BAisHistory::getId, aisPushHistory.getHistoryId()).update();
+
+        for (int idx = starIdx; idx < dataList.size(); idx++) {
+            String data = dataList.get(idx);
+            int msgComIdx = data.indexOf(StrUtil.COMMA);
+            Integer msgType = Integer.valueOf(data.substring(0, msgComIdx));
+            ServiceUtil.instance.getCxwNettyClient().sendData(data.substring(msgComIdx + 1) + StrUtil.CRLF);
+            pushTotalAtomic.incrementAndGet();
+            msgTotalMap.get(msgType).incrementAndGet();
+            //每1000条更新一次，避免异常重启丢失大量数据
+            if (pushTotalAtomic.get() % 1000 == 0) {
+                log.info("{} 推送中", getName());
+                updatePushInfo(pushTotalAtomic, msgTotalMap);
+                ServiceUtil.instance.getAisPushHistoryService().lambdaUpdate()
+                        .eq(RAisPushHistory::getId, aisPushHistory.getId())
+                        .set(RAisPushHistory::getPushDetail, aisPushHistory.getPushDetail())
+                        .set(RAisPushHistory::getPushCount, aisPushHistory.getPushCount())
+                        .set(RAisPushHistory::getPushEndIdx, aisPushHistory.getPushEndIdx())
+                        .update();
+            }
+        }
     }
 
     private void updatePushInfo(AtomicInteger pushTotalAtomic, Map<Integer, AtomicInteger> msgTotalMap) {

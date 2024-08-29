@@ -1,6 +1,8 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.extra.ssh.Sftp;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.constant.SystemGlobalConstant;
@@ -27,7 +29,6 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -57,9 +58,9 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
             log.info("{} 推送至【瓯海星】", ohxHistory.getFileName());
             BFtpConfig ftpConfig = ServiceUtil.instance.getFtpConfigService().lambdaQuery().eq(BFtpConfig::getType, FileTypeEnum.AIS_PUSH.getType()).last(SystemGlobalConstant.LAST_ONE).one();
             if (ObjectUtil.isNotNull(ftpConfig)) {
-//                Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
-//                ftp.put(aisFile.getPath(), ftpConfig.getUploadPath() + "/" + ohxHistory.getFileName(),  Sftp.Mode.OVERWRITE);
-//                ftp.close();
+                Sftp ftp = new Sftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), CharsetUtil.CHARSET_UTF_8);
+                ftp.put(aisFile.getPath(), ftpConfig.getUploadPath() + "/" + ohxHistory.getFileName(), Sftp.Mode.OVERWRITE);
+                ftp.close();
                 changePushStatus(ohxHistory, AisPushStatusEnum.SUCCESS);
             } else {
                 throw new InvalidParamException("未配置【瓯海星】推送");
@@ -89,7 +90,7 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
             List<RAisPushHistory> emptyList = new ArrayList<>();
             historyList.forEach(aisHistory -> {
                 aisHistory.setAisPushChannelMap(
-                        aisPushMap.getOrDefault(aisHistory.getId(), emptyList).stream().collect(Collectors.toMap(RAisPushHistory::getPushChannel, Function.identity())));
+                        aisPushMap.getOrDefault(aisHistory.getId(), emptyList).stream().collect(Collectors.groupingBy(RAisPushHistory::getPushChannel)));
             });
         }
         return historyPage;

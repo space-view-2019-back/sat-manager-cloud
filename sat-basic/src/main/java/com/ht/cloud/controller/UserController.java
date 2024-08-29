@@ -1078,7 +1078,7 @@ public class UserController {
      * @param menuId 可选，若传入，则传入对应页面用户拥有权限的星座卫星信息
      */
     @RequestMapping(value = "/queryAuthedSatelliteGroup")
-    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatelliteGroup(HttpServletRequest request, Long menuId) {
+    public CommonResponse<Map<String, List<BSatellite>>> queryAuthedSatelliteGroup(HttpServletRequest request, Long menuId, boolean queryAis) {
         /* 获取用户拥有权限的卫星 */
         SUser user = getUserDetail(request).getInfo();
         Set<Long> satelliteIds = new HashSet<>();
@@ -1109,6 +1109,7 @@ public class UserController {
         List<BSatellite> satellites = this.satelliteService
                 .lambdaQuery()
                 .in(BSatellite::getId, satelliteIds)
+                .isNotNull(queryAis, BSatellite::getAisConfig)
                 .orderByAsc(BSatellite::getConstellationId, BSatellite::getSort)
                 .list();
 
