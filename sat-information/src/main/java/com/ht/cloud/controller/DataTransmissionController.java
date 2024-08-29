@@ -67,7 +67,7 @@ public class DataTransmissionController {
                                                                 @RequestParam(value = "sendId", required = false) Long sendId,
                                                                 @RequestParam(value = "stopInsQueue", required = false) Boolean stopInsQueue, HttpServletRequest request) {
         log.info("IP来源： {} 接收通知，sendId：{}，数传#{}结束，开始生成钉钉推送信息...是否暂停队列 {}",
-                ServletUtil.getClientIP(request, null), sendId, dataTransmissionId, stopInsQueue);
+                ServletUtil.getClientIP(request, (String) null), sendId, dataTransmissionId, stopInsQueue);
         BDataTransmissionTask dbData = dataTransmissionTaskService.getById(dataTransmissionId);
         if (null == dbData) {
             return CommonResponse.error("dataTransmissionId 错误");

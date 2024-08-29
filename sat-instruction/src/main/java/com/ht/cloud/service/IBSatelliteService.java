@@ -13,4 +13,5 @@ import com.ht.cloud.model.entity.BSatellite;
  */
 public interface IBSatelliteService extends IService<BSatellite> {
 
+    Long getAssignSatellite(String satelliteCode);
 }

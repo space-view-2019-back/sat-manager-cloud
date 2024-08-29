@@ -43,8 +43,9 @@ public class SatHttpUtil extends cn.hutool.http.HttpUtil{
              default:
                  break;
          }
-         httpRequest.setConnectionTimeout(10000);
-         httpRequest.addHeaders(JacksonUtil.parseObject(serviceInfo.getHeader(), new TypeReference<Map<String,String>>(){}) );
+         httpRequest.setConnectionTimeout(3000);
+        httpRequest.addHeaders(JacksonUtil.parseObject(serviceInfo.getHeader(), new TypeReference<Map<String, String>>() {
+        }));
          log.info("接口UTL#{}",httpRequest.getUrl());
          HttpResponse response =  httpRequest.execute();
          if(response.isOk()) {

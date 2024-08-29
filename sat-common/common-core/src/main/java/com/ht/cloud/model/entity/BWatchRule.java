@@ -140,9 +140,11 @@ public class BWatchRule implements Serializable {
 
     /*========================虚拟字段=======================*/
 
+    @Builder.Default
     @TableField(exist = false)
     private List<InstructionApplyInfoDTO> verifyList = new ArrayList<>();
 
+    @Builder.Default
     @TableField(exist = false)
     private List<InstructionApplyInfoDTO> applyList = new ArrayList<>();
 

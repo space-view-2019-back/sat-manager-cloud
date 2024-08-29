@@ -24,11 +24,13 @@ public class UserLoginLimit implements Serializable {
     /**
      * 最大错误次数
      */
+    @Builder.Default
     private Integer errorSize = 3;
 
     /**
      * 等待分钟
      */
+    @Builder.Default
     private Integer waitMinute = 10;
 
     /**

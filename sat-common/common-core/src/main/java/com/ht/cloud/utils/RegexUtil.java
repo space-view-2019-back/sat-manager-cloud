@@ -99,4 +99,8 @@ public class RegexUtil {
     public static Boolean test(String data, String regex) {
         return getMatcher(regex, data).find();
     }
+
+    public static Boolean matches(String data, String regex) {
+        return data.matches(regex);
+    }
 }

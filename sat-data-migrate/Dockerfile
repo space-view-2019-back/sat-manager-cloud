@@ -1,23 +1,22 @@
-FROM openjdk:17-oracle as builder
+# 使用最新的 OpenJDK 21 镜像作为基础镜像
+FROM eclipse-temurin:21 as builder
 WORKDIR /build
 
-# 改为每个微服务对应的名字
+# 设定 JAR 文件路径，可以根据需要进行修改
 ARG JAR_FILE=target/sat-data-migrate-1.0-SNAPSHOT.jar
 
+# 复制 JAR 文件到工作目录并进行解压
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-FROM openjdk:17-oracle
+# 使用最新的 OpenJDK 21 镜像作为运行时镜像
+FROM eclipse-temurin:21
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -Xmx2048m -Xms128m"
+
+# 安装 TDengine 客户端
 ENV TD_GZ=3.2.0.0-Linux-x64.tar.gz
 ENV TD_VER=3.2.0.0
-
-# openjdk:17-oracle并不预装wget，先安装wget
-RUN microdnf install wget && microdnf clean all
-
-# 安装tdengine-client
 RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
     tar -xzvf TDengine-client-$TD_GZ && \
     cd  TDengine-client-$TD_VER && \
@@ -25,15 +24,18 @@ RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && 
     ./install_client.sh && \
     echo -e "\nfirstEp        master1.tdengine.qxsjcloud.com:6030 \nlocale                en_US.UTF-8 \ncharset               UTF-8\ntimezone              Asia/Shanghai (CST, +0800)" > /etc/taos/taos.cfg \
 
-# 改为每个微服务对应的名字
+# 设置工作目录为应用程序目录
 WORKDIR sat-data-migrate
 
+# 从构建阶段复制解压后的文件
 COPY --from=builder /build/dependencies/ ./
 COPY --from=builder /build/snapshot-dependencies/ ./
 COPY --from=builder /build/spring-boot-loader/ ./
 COPY --from=builder /build/application/ ./
 
-# 改为每个微服务对应的端口
+# 暴露服务端口，可以根据需要进行修改
 EXPOSE 8061
 
-CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.JarLauncher
+# 设置容器启动命令
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational"
+CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher

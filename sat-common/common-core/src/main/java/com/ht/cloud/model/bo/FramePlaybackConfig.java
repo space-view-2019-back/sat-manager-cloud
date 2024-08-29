@@ -46,6 +46,7 @@ public class FramePlaybackConfig {
     /**
      * 帧回放间隔
      */
+    @Builder.Default
     private Integer interval = 0;
 
     /**
@@ -56,6 +57,7 @@ public class FramePlaybackConfig {
     /**
      * 是否删除源文件
      */
+    @Builder.Default
     private Boolean removeSourceFile = false;
 
     /**

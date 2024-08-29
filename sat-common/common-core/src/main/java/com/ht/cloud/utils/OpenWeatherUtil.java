@@ -7,7 +7,6 @@ import lombok.Data;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * @program: sat-manager-cloud
@@ -90,7 +89,7 @@ public class OpenWeatherUtil {
         List<CloudData> cloudDataList = getCloudData(lat, lon);
         List<CloudData> sortedCloudDataList = cloudDataList.stream()
                 .sorted(Comparator.comparing(e -> Math.abs(Duration.between(time, e.getTime()).getSeconds())))
-                .collect(Collectors.toList());
+                .toList();
 
         return sortedCloudDataList.get(0);
     }

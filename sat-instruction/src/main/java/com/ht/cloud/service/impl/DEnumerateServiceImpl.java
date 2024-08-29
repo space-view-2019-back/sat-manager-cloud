@@ -11,6 +11,9 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * @author WangHuan
  * @date 2021年4月28日
@@ -36,5 +39,20 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
             return ety;
         }
         return JacksonUtil.parseObject(redisObj.toString(), DEnumerate.class);
+    }
+
+    @Override
+    public Map<String, Long> get8511SateCodeCfgMap() {
+        return JacksonUtil.jsonToMap(getOneByLabel("SATELLITE_LIST_8511").getValue(), String.class, Long.class);
+    }
+
+    @Override
+    public Map<Long, String> get8511SateIdCfgMap() {
+        Map<String, Long> sateCfgMap = get8511SateCodeCfgMap();
+        Map<Long, String> retMap = new HashMap<>();
+        sateCfgMap.forEach((catalogNumber, sateId) -> {
+            retMap.put(sateId, catalogNumber);
+        });
+        return retMap;
     }
 }

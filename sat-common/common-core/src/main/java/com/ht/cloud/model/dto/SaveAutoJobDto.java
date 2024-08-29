@@ -14,6 +14,9 @@ import java.util.Map;
 public class SaveAutoJobDto {
 
     private Long curUserId;
-    private Map<Long,List<BTelemetryPlan>> planDataMap;
+
+    private Map<Long, List<BTelemetryPlan>> planDataMap;
+
+    @Builder.Default
     private boolean remove = false;
 }

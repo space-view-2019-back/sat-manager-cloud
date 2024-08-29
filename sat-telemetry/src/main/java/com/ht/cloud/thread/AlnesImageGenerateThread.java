@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 public class AlnesImageGenerateThread extends Thread {
@@ -40,12 +41,15 @@ public class AlnesImageGenerateThread extends Thread {
     private BParamImage handleParamImage;
 
     public AlnesImageGenerateThread(BTelemetryPlan telemetryPlan, BSatellite satellite, BPackage imgPackage) {
-        super("图像生成##" + satellite.getCnName());
+        super("组网图像生成##" + satellite.getCnName());
         this.telemetryPlan = telemetryPlan;
+        this.telemetryPlan.setActualStartTime(telemetryPlan.getActualStartTime().minusMinutes(5));
+        this.telemetryPlan.setActualEndTime(telemetryPlan.getActualEndTime().plusMinutes(5));
         this.satellite = satellite;
         this.imgPackage = imgPackage;
         this.paramImageService = SpringUtil.getBean(IBParamImageService.class);
         this.paramImageList = new ArrayList<>();
+        log.info("{}#，查询时间段【{}】~【{}】", getName(), LocalDateTimeUtil.formatNormal(telemetryPlan.getActualStartTime()), LocalDateTimeUtil.formatNormal(telemetryPlan.getActualEndTime()));
     }
 
     @Override
@@ -56,7 +60,6 @@ public class AlnesImageGenerateThread extends Thread {
         Set<BPackageData> packageDataList = SpringUtil.getBean(ITDBPackageDataService.class)
                 .query(pkgIds, TimeTypeEnum.SATELLITE_TIME, new TelemetryTypeEnum[]{TelemetryTypeEnum.REALTIME},
                         Boolean.FALSE, telemetryPlan.getActualStartTime(), telemetryPlan.getActualEndTime());
-
         /**
          * IMG003 图像包ID
          * IMG004 图像总包数
@@ -99,6 +102,7 @@ public class AlnesImageGenerateThread extends Thread {
             StringBuilder imageBuffer = new StringBuilder();
             setHandleParamImage(new BParamImage());
             //开始循环包
+            AtomicInteger checkIdx = new AtomicInteger();
             packageDataList.forEach(bPackageData -> {
                 BParamData imageCountData = getFixedData(imageCountParamCode, bPackageData.getData());
                 String imageData = getFixedData(imageDataParamCode, bPackageData.getData()).getRawValue();
@@ -119,12 +123,18 @@ public class AlnesImageGenerateThread extends Thread {
                             , imageCountTotalData.getParamValue().intValue() - 1
                             , satellite.getId(), DateUtil.toLocalDateTime(bPackageData.getSatelliteTime())
                             , imageTime, telemetryPlan.getId());
+                    checkIdx.set(0);
                 } else {
                     BParamImage paramImage = getHandleParamImage();
                     paramImage.setUnEmpty(true);
                     //由于图片不大，所以直接存到内存里面去
-                    log.info("[{}]==>>{}", paramImage.getImagePkgTotal(), imageCountData.getParamValue().intValue());
-                    if (imageCountData.getParamValue().intValue() == paramImage.getImagePkgTotal()) {
+                    int imgIdx = imageCountData.getParamValue().intValue();
+                    if (imgIdx - checkIdx.get() != 1) {
+                        log.info("总计数[{}],跳变计数:{}=>>{}【{}】,差值:{}", paramImage.getImagePkgTotal(), checkIdx.get(), imageCountData.getRawValue(), imgIdx, imgIdx - checkIdx.get());
+                    }
+                    checkIdx.set(imgIdx);
+                    if (ObjectUtil.isNotNull(paramImage.getImagePkgTotal())
+                            && imageCountData.getParamValue().intValue() == paramImage.getImagePkgTotal()) {
                         paramImage.setEndTime(DateUtil.toLocalDateTime(bPackageData.getSatelliteTime()));
                         //最后一行图像数据
                         imageBuffer.append(imageData.substring(0, imageData.indexOf("FFD976003200") + 4));

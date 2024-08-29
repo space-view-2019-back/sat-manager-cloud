@@ -54,7 +54,7 @@ public class ParamImageController {
         List<BParamImage> retParamImageList = new ArrayList<>();
         Map<Integer, List<BParamImage>> imageGroupMap = paramImageList.stream().collect(Collectors.groupingBy(BParamImage::getImageId));
         imageGroupMap.forEach((imageId, curImageList) -> {
-            Collections.sort(curImageList, Comparator.comparing(BParamImage::getImageTime).reversed());
+            Collections.sort(curImageList, Comparator.comparing(BParamImage::getCreateTime).reversed());
             retParamImageList.add(curImageList.get(0));
         });
         Collections.sort(retParamImageList, Comparator.comparing(BParamImage::getImageTime).reversed());

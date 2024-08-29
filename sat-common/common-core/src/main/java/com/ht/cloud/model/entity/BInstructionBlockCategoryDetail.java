@@ -66,8 +66,20 @@ public class BInstructionBlockCategoryDetail implements Serializable {
     private Long categoryId;
 
     /**
+     * 对外开放API
+     */
+    private boolean openApi;
+
+    /**
      * 固定指令对应的BInstruction对象
      */
     @TableField(exist = false)
     private BInstruction instruction;
+
+    /**
+     * 申请ID
+     */
+    @TableField(exist = false)
+    private Long applicationId;
+
 }

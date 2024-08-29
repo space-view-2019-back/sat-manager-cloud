@@ -173,7 +173,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         //进入密码模式
         if (aesParamParseConfig.getValue().equals(paramData.getRawValue())) {
             String aesKey = CacheManager.getCacheAesKey(this.satelliteId, isTelemetry, keySeq);
-            log.info("isTelemetry[{}],{}状态{},使用秘钥{}@{}", isTelemetry, paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
+            log.info("[{}],{}状态{},使用秘钥{}@{}", isTelemetry ? "遥测" : "遥控", paramData.getParaCode(), paramData.getParamValueDetail(), keySeq, aesKey);
             //设置秘钥
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);
@@ -222,7 +222,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         }
 
         // 确定数据为错误数据
-        log.info("{}帧差错控制域错误", this.satelliteCnName);
+        log.info("{}帧差错控制域错误 {}", this.satelliteCnName, ByteUtil.toHex(this.data));
         return false;
     }
 

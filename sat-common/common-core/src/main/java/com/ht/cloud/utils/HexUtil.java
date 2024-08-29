@@ -419,4 +419,9 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
 
         private String val;
     }
+
+    public static String toHex(float num) {
+        return Integer.toHexString(Float.floatToIntBits(num));
+    }
+
 }

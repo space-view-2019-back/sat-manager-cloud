@@ -62,6 +62,7 @@ public class RUserSubscribeGroup implements Serializable {
     /**
      * 订阅组内包含的参数集合
      */
+    @Builder.Default
     @TableField(exist = false)
     private List<BParam> params = new ArrayList<>();
 

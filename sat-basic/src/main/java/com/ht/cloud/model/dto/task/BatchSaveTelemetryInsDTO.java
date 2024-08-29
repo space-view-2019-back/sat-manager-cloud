@@ -13,7 +13,7 @@ import java.util.List;
 public class BatchSaveTelemetryInsDTO {
 
     @NotNull(message = "圈次ID必填")
-    private Long TelemetryPlanId;
+    private Long telemetryPlanId;
 
     @NotEmpty(message = "圈次指令必填")
     private List<RTelemetryPlanInstruction> instructionList;

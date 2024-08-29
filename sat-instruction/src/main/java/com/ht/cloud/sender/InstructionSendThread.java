@@ -1,7 +1,6 @@
 package com.ht.cloud.sender;
 
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -18,21 +17,17 @@ import com.ht.cloud.model.bo.InstructionDataMessage;
 import com.ht.cloud.model.bo.WebSocketMessage;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.*;
-import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.model.vo.InstructionMessageDetailVo;
 import com.ht.cloud.model.vo.InstructionMessageHeaderVo;
 import com.ht.cloud.model.vo.InstructionParamVo;
 import com.ht.cloud.model.vo.InstructionQueuerVo;
-import com.ht.cloud.model.vo.hy.ReqInsApplyDetailVo;
-import com.ht.cloud.model.vo.hy.ReqInsApplyHeaderVo;
-import com.ht.cloud.model.vo.hy.ReqInsApplyVo;
+import com.ht.cloud.model.vo.ef.AppSendResultVo;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.BeanUtils;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -412,6 +407,7 @@ public class InstructionSendThread extends Thread {
         // 推送信息，告诉前台，当前队列已经中止
         notifyInstructionTopic(InstructionQueueStatusEnum.STOP, desc);
         setStop();
+        notifyEf(instructionData.getTelemetryPlanId());
     }
 
     /**
@@ -450,7 +446,7 @@ public class InstructionSendThread extends Thread {
             try {
                 switch (sendTypeEnum) {
                     case UPLOAD_SEND:
-                        isSuccess = uploadsendIns();
+                        isSuccess = uploadSendIns();
                         break;
                     case MANUAL_SEND:
                         isSuccess = manualSendIns();
@@ -487,7 +483,7 @@ public class InstructionSendThread extends Thread {
         }
     }
 
-    private boolean uploadsendIns() throws InstructionLockException {
+    private boolean uploadSendIns() throws InstructionLockException {
         pushJudgeMsg(true);
         // 通知 信息交互微服务， 尝试发送指令到地面站
         setInstructionStatus(InstructionStatusEnum.SEND_WAITING, "待发送至" + stationName);
@@ -1367,45 +1363,61 @@ public class InstructionSendThread extends Thread {
         pushCurrentQueueMessage();
     }
 
-    private com.ht.cloud.model.entity.BProviderServiceNotify service;
+    private void notifyEf(Long telemetryPlanId) {
+        List<RTelemetryPlanInstruction> telemetryPlanInstruction = ServiceUtil.util.telemetryPlanInstructionService.lambdaQuery().eq(RTelemetryPlanInstruction::getTelemetryPlanId, telemetryPlanId)
+                .isNotNull(RTelemetryPlanInstruction::getApplicationId).list();
+        log.info("8511关联指令数：{}", telemetryPlanInstruction.size());
+        if (ObjectUtil.isNotNull(telemetryPlanInstruction)) {
+            List<Long> applicationIdList = telemetryPlanInstruction.stream().map(RTelemetryPlanInstruction::getApplicationId).collect(Collectors.toList());
+            ServiceUtil.util.getInstructionApplicationService().lambdaQuery().in(BInstructionApplication::getId, applicationIdList).list()
+                    .stream().collect(Collectors.groupingBy(BInstructionApplication::getApplicationId)).forEach((applicationId, sendInsList) -> {
+                        Set<Long> sendAppIdSet = sendInsList.stream().map(BInstructionApplication::getId).collect(Collectors.toSet());
+                        List<RTelemetryPlanInstruction> planInstructionList = telemetryPlanInstruction.stream().filter(item -> sendAppIdSet.contains(item.getApplicationId()))
+                                .collect(Collectors.toList());
+                        log.info("指令上住回调，{}@共计{}条", applicationId, sendInsList.size());
+                        SatHttpUtil.execute(ServiceUtil.util.getInsUploadNotify(), AppSendResultVo.makeResult(applicationId, planInstructionList), null);
+                    });
+        }
+    }
 
     private void notifyHy(RTelemetryPlanInstruction planIns, BSatellite satellite) {
-        if (this.instructionData.getProviderId().equals(3L)) {
-            if (service == null) {
-                service = ServiceUtil.util.providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, this.instructionData.getProviderId())
-                        .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INSTRUCTION_RECORD.getFunCode()).one();
-            }
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
-                List<String> urlParam = new ArrayList<>();
-                urlParam.add(satellite.getStationCatalogNumber());
-                Duration dur = Duration.between(DateUtil.toLocalDateTime("2000-01-01 00:00:00"), planIns.getInsertTime());
-                // 发令日期，相对于2000年1月1日的积日，量化单位1天
-                urlParam.add(String.valueOf(dur.toDays() + 1));
-                LocalDateTime satrt = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(planIns.getInsertTime(), "yyyy-MM-dd"), "yyyy-MM-dd");
-                Duration duration = Duration.between(satrt, planIns.getInsertTime());
-                // 相应与当日零时的积秒，单位s
-                urlParam.add(String.valueOf(duration.getSeconds()));
-                // 指令类型
-                int type = planIns.getInstructionType().getType();
-                // 寰宇要求指令块和数据块都给0
-                if (type > 2) {
-                    type = 0;
-                }
-                urlParam.add(String.valueOf(type));
-                // 状态
-                urlParam.add(String.valueOf("1"));
-                ReqInsApplyHeaderVo hdr = new ReqInsApplyHeaderVo();
-                ReqInsApplyVo insVo = new ReqInsApplyVo();
-                ReqInsApplyDetailVo insDtl = new ReqInsApplyDetailVo();
-                insDtl.setStart(LocalDateTime.now());
-                insDtl.setEnd(LocalDateTime.now());
-                insVo.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
-                insVo.setToken(planIns.getId().toString());
-                insVo.getConstraints().put("args1", planIns.getContentBlock());
-                hdr.getApplications().add(insVo);
-                SatHttpUtil.executeUrlJson(service, urlParam, hdr, String.class);
-            });
-        }
+        log.info("关闭HY指令推送#{}", satellite.getCnName());
+//        if (this.instructionData.getProviderId().equals(3L)) {
+//            if (service == null) {
+//                service = ServiceUtil.util.providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, this.instructionData.getProviderId())
+//                        .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INSTRUCTION_RECORD.getFunCode()).one();
+//            }
+//            CachedThreadPoolSingleton.getInstance().execute(() -> {
+//                List<String> urlParam = new ArrayList<>();
+//                urlParam.add(satellite.getStationCatalogNumber());
+//                Duration dur = Duration.between(DateUtil.toLocalDateTime("2000-01-01 00:00:00"), planIns.getInsertTime());
+//                // 发令日期，相对于2000年1月1日的积日，量化单位1天
+//                urlParam.add(String.valueOf(dur.toDays() + 1));
+//                LocalDateTime satrt = LocalDateTimeUtil.parse(LocalDateTimeUtil.format(planIns.getInsertTime(), "yyyy-MM-dd"), "yyyy-MM-dd");
+//                Duration duration = Duration.between(satrt, planIns.getInsertTime());
+//                // 相应与当日零时的积秒，单位s
+//                urlParam.add(String.valueOf(duration.getSeconds()));
+//                // 指令类型
+//                int type = planIns.getInstructionType().getType();
+//                // 寰宇要求指令块和数据块都给0
+//                if (type > 2) {
+//                    type = 0;
+//                }
+//                urlParam.add(String.valueOf(type));
+//                // 状态
+//                urlParam.add(String.valueOf("1"));
+//                ReqInsApplyHeaderVo hdr = new ReqInsApplyHeaderVo();
+//                ReqInsApplyVo insVo = new ReqInsApplyVo();
+//                ReqInsApplyDetailVo insDtl = new ReqInsApplyDetailVo();
+//                insDtl.setStart(LocalDateTime.now());
+//                insDtl.setEnd(LocalDateTime.now());
+//                insVo.setSatelliteCatlogNum(satellite.getStationCatalogNumber());
+//                insVo.setToken(planIns.getId().toString());
+//                insVo.getConstraints().put("args1", planIns.getContentBlock());
+//                hdr.getApplications().add(insVo);
+//                SatHttpUtil.executeUrlJson(service, urlParam, hdr, String.class);
+//            });
+//        }
     }
 
     public boolean isCanBlindSend() {

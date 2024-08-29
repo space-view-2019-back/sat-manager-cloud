@@ -2,16 +2,14 @@ package com.ht.cloud.model.bo.unit;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ht.cloud.model.entity.BSatelliteUnit;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
 public class QuerySatelliteUnitBo extends Page<BSatelliteUnit> {
 
     private String satelliteId;

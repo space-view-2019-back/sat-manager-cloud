@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ht.cloud.model.entity.SReleaseLog;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 @Data
-public class QueryReleaseLogDTO extends  Page<SReleaseLog> {
+@EqualsAndHashCode(callSuper = true)
+public class QueryReleaseLogDTO extends Page<SReleaseLog> {
 
     /**
      * 标题

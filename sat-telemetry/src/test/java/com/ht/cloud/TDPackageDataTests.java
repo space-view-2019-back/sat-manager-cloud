@@ -2,38 +2,25 @@ package com.ht.cloud;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.factory.TelemetryFrameFactory;
-import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
-import com.ht.cloud.model.entity.BFrameData;
-import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.DelayFlagEnum;
-import com.ht.cloud.model.enums.TimeTypeEnum;
-import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.SelectVO;
-import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IConsumerService;
 import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.service.ITDBFrameDataService;
-import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.FileUtil;
-import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import java.nio.charset.StandardCharsets;
-import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -89,91 +76,92 @@ public class TDPackageDataTests {
      */
     @Test
     public void parseAllFrameToPackage() {
-        final int pushThreshold = 2000;
-        List<BSatellite> satellites = this.satelliteService.lambdaQuery()
-                .isNotNull(BSatellite::getFrameType)
-                .orderByAsc(BSatellite::getId)
-                .list();
-
-        Set<BPackageData> bulkPushData = new TreeSet<>(
-                Comparator.comparing(BPackageData::getPackageId)
-                        .thenComparing(BPackageData::getType)
-                        .thenComparing(BPackageData::getSatelliteTime));
-        for (BSatellite satellite : satellites) {
-            Set<String> dataSet = new HashSet<>();
-            AtomicInteger pushCount = new AtomicInteger(0);
-            // LocalDateTime startTime = DateUtil.toLocalDateTime("2019-01-01 00:00:00");
-            LocalDateTime startTime = DateUtil.toLocalDateTime("2023-10-28 00:00:00");
-            LocalDateTime endTime = DateUtil.toLocalDateTime("2024-01-01 00:00:00");
-            List<LocalDateTime[]> splitTimes = DateUtil.splitByMonth(startTime, endTime, 1);
-            for (LocalDateTime[] timeRanges : splitTimes) {
-                Long satelliteId = satellite.getId();
-                log.info("开始解析{}-->{}/{}", satelliteId, timeRanges[0], timeRanges[1]);
-                List<BFrameData> frameDataList = tdFrameDataService.query(
-                        satelliteId,
-                        null,
-                        TimeTypeEnum.SATELLITE_TIME,
-                        true,
-                        timeRanges[0],
-                        timeRanges[1]);
-
-                Iterator<BFrameData> iterator = frameDataList.iterator();
-                while (iterator.hasNext()) {
-                    BFrameData frameData = iterator.next();
-                    try {
-                        FrameUnpackResult frameUnpackResult = TelemetryFrameFactory.makeTelemetryFrame(
-                                new TelemetryFrameDataMessage(satelliteId, frameData.getData(),
-                                        new TelemetryParseConfig(frameData.getTaskId(),
-                                                frameData.getInsertTime(),
-                                                TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE,
-                                                frameData.getType() == 6))).unpack();
-                        List<BPackageData> packageDataList = frameUnpackResult.getPackageDataList();
-                        bulkPushData.addAll(packageDataList);
-
-                        packageDataList.forEach(e -> dataSet.add(DateUtil.formatAccurately(e.getSatelliteTime()) + "_" + e.getPackageId() + "_" + e.getType()));
-
-                        if (bulkPushData.size() > pushThreshold) {
-                            long mqMsgNum = IConsumerService.queryGroupMessageNum(RocketMQGlobalConstant.CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP);
-                            if (mqMsgNum > 30000) {
-                                ThreadUtil.safeSleep(2000);
-                            }
-
-                            rocketMQService.syncBatchSendOrderly(
-                                    RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
-                                    bulkPushData.stream()
-                                            .map(e -> {
-                                                pushCount.incrementAndGet();
-                                                e.setBPackage(null);
-                                                return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
-                                            })
-                                            .toList()
-                            );
-                            bulkPushData.clear();  // 清空缓存列表
-                        }
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                    iterator.remove();
-                }
-
-                // 如果最后还有剩余数据，进行最后一次推送
-                if (!bulkPushData.isEmpty()) {
-                    rocketMQService.syncBatchSendOrderly(
-                            RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
-                            bulkPushData.stream()
-                                    .map(e -> {
-                                        pushCount.incrementAndGet();
-                                        e.setBPackage(null);
-                                        return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
-                                    })
-                                    .toList()
-                    );
-                    bulkPushData.clear();
-                }
-            }
-            FileUtil.appendString(MessageFormat.format("卫星-->{0}已完成!解析数量{1}，推送数量{2}...", +satellite.getId(), dataSet.size(), pushCount.get()) + System.lineSeparator()
-                    , cn.hutool.core.io.FileUtil.newFile("D:\\新建文本文档.txt"), StandardCharsets.UTF_8);
-            System.out.println();
-        }
+        // final int pushThreshold = 2000;
+        // List<BSatellite> satellites = this.satelliteService.lambdaQuery()
+        //         .isNotNull(BSatellite::getFrameType)
+        //         .orderByAsc(BSatellite::getId)
+        //         .list();
+        //
+        // Set<BPackageData> bulkPushData = new TreeSet<>(
+        //         Comparator.comparing(BPackageData::getPackageId)
+        //                 .thenComparing(BPackageData::getType)
+        //                 .thenComparing(BPackageData::getSatelliteTime));
+        // for (BSatellite satellite : satellites) {
+        //     Set<String> dataSet = new HashSet<>();
+        //     AtomicInteger pushCount = new AtomicInteger(0);
+        //     // LocalDateTime startTime = DateUtil.toLocalDateTime("2019-01-01 00:00:00");
+        //     LocalDateTime startTime = DateUtil.toLocalDateTime("2023-10-28 00:00:00");
+        //     LocalDateTime endTime = DateUtil.toLocalDateTime("2024-01-01 00:00:00");
+        //     List<LocalDateTime[]> splitTimes = DateUtil.splitByMonth(startTime, endTime, 1);
+        //     for (LocalDateTime[] timeRanges : splitTimes) {
+        //         Long satelliteId = satellite.getId();
+        //         log.info("开始解析{}-->{}/{}", satelliteId, timeRanges[0], timeRanges[1]);
+        //         List<BFrameData> frameDataList = tdFrameDataService.query(
+        //                 satelliteId,
+        //                 null,
+        //                 TimeTypeEnum.SATELLITE_TIME,
+        //                 true,
+        //                 timeRanges[0],
+        //                 timeRanges[1]);
+        //
+        //         Iterator<BFrameData> iterator = frameDataList.iterator();
+        //         while (iterator.hasNext()) {
+        //             BFrameData frameData = iterator.next();
+        //             try {
+        //                 FrameUnpackResult frameUnpackResult = TelemetryFrameFactory.makeTelemetryFrame(
+        //                         new TelemetryFrameDataMessage(satelliteId, frameData.getData(),
+        //                                 new TelemetryParseConfig(frameData.getTaskId(),
+        //                                         frameData.getInsertTime(),
+        //                                         TelemetryParseConfig.DataTypeEnum.ONLY_UNPACK_PACKAGE,
+        //                                         frameData.getType() == 6))).unpack();
+        //                 List<BPackageData> packageDataList = frameUnpackResult.getPackageDataList();
+        //                 bulkPushData.addAll(packageDataList);
+        //
+        //                 packageDataList.forEach(e -> dataSet.add(DateUtil.formatAccurately(e.getSatelliteTime()) + "_" + e.getPackageId() + "_" + e.getType()));
+        //
+        //                 if (bulkPushData.size() > pushThreshold) {
+        //                     // TODO ：适配RocketMQ5.0
+        //                     long mqMsgNum = IConsumerService.queryGroupMessageNum(RocketMQGlobalConstant.CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP);
+        //                     if (mqMsgNum > 30000) {
+        //                         ThreadUtil.safeSleep(2000);
+        //                     }
+        //
+        //                     rocketMQService.syncBatchSendOrderly(
+        //                             RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
+        //                             bulkPushData.stream()
+        //                                     .map(e -> {
+        //                                         pushCount.incrementAndGet();
+        //                                         e.setBPackage(null);
+        //                                         return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
+        //                                     })
+        //                                     .toList()
+        //                     );
+        //                     bulkPushData.clear();  // 清空缓存列表
+        //                 }
+        //             } catch (Exception e) {
+        //                 e.printStackTrace();
+        //             }
+        //             iterator.remove();
+        //         }
+        //
+        //         // 如果最后还有剩余数据，进行最后一次推送
+        //         if (!bulkPushData.isEmpty()) {
+        //             rocketMQService.syncBatchSendOrderly(
+        //                     RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG,
+        //                     bulkPushData.stream()
+        //                             .map(e -> {
+        //                                 pushCount.incrementAndGet();
+        //                                 e.setBPackage(null);
+        //                                 return MessageBuilder.withPayload(JacksonUtil.toJsonString(e)).build();
+        //                             })
+        //                             .toList()
+        //             );
+        //             bulkPushData.clear();
+        //         }
+        //     }
+        //     FileUtil.appendString(MessageFormat.format("卫星-->{0}已完成!解析数量{1}，推送数量{2}...", +satellite.getId(), dataSet.size(), pushCount.get()) + System.lineSeparator()
+        //             , cn.hutool.core.io.FileUtil.newFile("D:\\新建文本文档.txt"), StandardCharsets.UTF_8);
+        //     System.out.println();
+        // }
     }
 }

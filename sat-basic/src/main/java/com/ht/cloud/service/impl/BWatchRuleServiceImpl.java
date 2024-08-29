@@ -125,10 +125,10 @@ public class BWatchRuleServiceImpl extends ServiceImpl<BWatchRuleMapper, BWatchR
             String[] valArray = paramVo.getValues();
             if (ParamJudgeTypeEnum.IN.equals(paramVo.getRuleType())
                     || ParamJudgeTypeEnum.NOT_IN.equals(paramVo.getRuleType())) {
-                valArray[0] = StrUtil.join(",", valArray);
+                valArray[0] = StrUtil.join(",", (Object[]) valArray);
             }
             sb.append(paramVo.getParamCode()).append(StrUtil.EMPTY)
-                    .append(String.format(paramVo.getRuleType().getMsgFmt(), valArray))
+                    .append(String.format(paramVo.getRuleType().getMsgFmt(), (Object[]) valArray))
                     .append(ObjectUtil.isNotEmpty(logic) ? logic.getDesc() : StrUtil.EMPTY);
             lastPost = pos + 2;
         }

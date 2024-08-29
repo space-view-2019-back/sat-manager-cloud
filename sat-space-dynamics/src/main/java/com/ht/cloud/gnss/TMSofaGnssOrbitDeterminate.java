@@ -1,20 +1,13 @@
 package com.ht.cloud.gnss;
 
-import com.ht.cloud.entity.bo.StateVector;
 import com.ht.cloud.gnss.constant.Constant;
 import com.ht.cloud.gnss.entity.bo.CirData;
 import com.ht.cloud.gnss.entity.bo.CirOrbitElementData;
 import com.ht.cloud.gnss.entity.bo.MeanCirElementData;
 import com.ht.cloud.gnss.util.MatlabUtil;
 import com.ht.cloud.gnss.util.MjdUtil;
-import com.ht.cloud.model.bo.geo.TLE;
-import com.ht.cloud.model.entity.BTle;
-import com.ht.cloud.utils.AbsoluteDateUtil;
 import com.ht.cloud.utils.CollectionUtil;
 import lombok.extern.slf4j.Slf4j;
-import org.orekit.frames.FramesFactory;
-import org.orekit.propagation.analytical.tle.TLEPropagator;
-import org.orekit.utils.PVCoordinates;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -205,33 +198,6 @@ public class TMSofaGnssOrbitDeterminate {
     //
     //     return forecastStateVectorList;
     // }
-
-    /**
-     * 根据两行轨道要素（TLE）预测指定日期的状态向量。
-     * 本方法利用TLE和时间参数，计算出卫星在指定时间的位置和速度向量，进而构建状态向量。
-     *
-     * @param bTle       表示卫星的两行轨道要素（TLE）的对象
-     * @param targetDate 指定的日期和时间，用于预测状态向量（UTC）
-     * @return 预测的状态向量，包含了位置和速度的信息以及预测的时间
-     */
-    public static StateVector forecastStateVectorByTle(BTle bTle, LocalDateTime targetDate) {
-        // 使用TLEPropagator
-        TLEPropagator propagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
-
-        // 获取位置和速度向量
-        PVCoordinates pvCoordinates = propagator.getPVCoordinates(AbsoluteDateUtil.utcToAbsoluteDate(targetDate), FramesFactory.getEME2000());
-        // 位置向量的X, Y, Z分量
-        double x = pvCoordinates.getPosition().getX();
-        double y = pvCoordinates.getPosition().getY();
-        double z = pvCoordinates.getPosition().getZ();
-        // 速度向量的X, Y, Z分量
-        double xDot = pvCoordinates.getVelocity().getX();
-        double yDot = pvCoordinates.getVelocity().getY();
-        double zDot = pvCoordinates.getVelocity().getZ();
-
-        // 构造并返回状态向量对象
-        return new StateVector(targetDate, x, y, z, xDot, yDot, zDot);
-    }
 
     /**
      * TEST PASS！

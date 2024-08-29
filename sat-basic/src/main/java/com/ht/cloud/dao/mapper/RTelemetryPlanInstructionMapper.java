@@ -24,4 +24,6 @@ public interface RTelemetryPlanInstructionMapper extends BaseMapper<RTelemetryPl
 
 
     List<InstructionJoinVo> queryInsSendLog(InsJoinParamDTO query);
+
+    void updateApplicationInfo(@Param("applicationId") Long applicationId, @Param("handleUser") String handleUser, @Param("updateMsg") String updateMsg);
 }

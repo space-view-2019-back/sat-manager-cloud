@@ -17,7 +17,9 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
+      #      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
+      url: jdbc:postgresql://10.67.194.7:30265/satmanager_cloud_new
+      #      url: jdbc:postgresql://139.9.38.49:7432/satmanager_cloud
       username: sat-root
       password: QxsjCloud@2019
       #配置初始化大小/最小/最大
@@ -41,7 +43,7 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
-      password:
+      password: qxsjcloud
       database: 0
       timeout: 30000
       lettuce:
@@ -86,5 +88,3 @@ sa-token:
   is-read-cookie: false
   # 是否从header中读取token
   is-read-header: true
-  #配置当前项目的网络访问地址
-  curr-domain: https://backend.satmanager.qxsjcloud.com

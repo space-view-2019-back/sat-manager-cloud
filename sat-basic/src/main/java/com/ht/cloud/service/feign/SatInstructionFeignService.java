@@ -3,6 +3,7 @@ package com.ht.cloud.service.feign;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.vo.InstructionTemplateParamVO;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,4 +53,8 @@ public interface SatInstructionFeignService {
      */
     @PostMapping(value = "instructionTemplate/getInstructionTemplateDetails")
     CommonResponse<Object> getInstructionTemplateDetails(@RequestParam("satelliteId") Long satelliteId, @RequestParam("templateType") Integer templateType);
+
+    @GetMapping(value = "/instructionApplication/sendAcceptResult")
+    CommonResponse<Object> sendAcceptResult(@RequestParam("dataId") Long dataId);
+
 }

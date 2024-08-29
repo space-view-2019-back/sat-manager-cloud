@@ -6,6 +6,7 @@ import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.StrUtil;
@@ -13,6 +14,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -30,11 +36,14 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     private IRedisService redisService;
 
     @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
     private BSatelliteMapper satelliteMapper;
 
     @Override
     public BSatellite getEntityBySatelliteId(Long satelliteId) {
-        return cacheSatellite(satelliteId,null);
+        return cacheSatellite(satelliteId, null);
     }
 
     @Override
@@ -55,12 +64,20 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     }
 
 
-
-
-
     @Override
     public String getCommonBeforeExp(Long satelliteId) {
         return satelliteMapper.getCommonBeforExp(satelliteId);
+    }
+
+    @Override
+    public Map<String, BSatellite> getSatelliteAutoListHY() {
+        Map<String, BSatellite> retMap = new HashMap<>();
+        Map<String, Long> sateAutoMa = JacksonUtil.jsonToMap(enumerateService.getOneByLabel("SATELLITE_AUTO_LIST_HY").getValue(), String.class, Long.class);
+        Map<Long, BSatellite> transSateMap = lambdaQuery().in(BSatellite::getId, sateAutoMa.values()).list().stream().collect(Collectors.toMap(BSatellite::getId, Function.identity()));
+        sateAutoMa.forEach((sateCode, sateId) -> {
+            retMap.put(sateCode, transSateMap.get(sateId));
+        });
+        return retMap;
     }
 
 }

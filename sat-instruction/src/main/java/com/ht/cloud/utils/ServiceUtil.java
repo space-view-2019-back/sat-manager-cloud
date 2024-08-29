@@ -1,24 +1,31 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
+import com.ht.cloud.controller.InstructionApplicationController;
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.entity.BProviderServiceNotify;
 import com.ht.cloud.model.entity.SUser;
+import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.*;
 import com.ht.cloud.service.feign.InformationFeignService;
 import com.ht.cloud.service.feign.SatTelemetryConsumerFeignService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Map;
 
 /**
  * @author WangHuan
  * @date 2021年4月28日
  */
+@Slf4j
 @Component
 public class ServiceUtil {
 
@@ -91,6 +98,25 @@ public class ServiceUtil {
     @Autowired
     private SatTelemetryConsumerFeignService satTelemetryConsumerFeignService;
 
+    @Getter
+    private BProviderServiceNotify insAppNotify;
+    @Getter
+    private BProviderServiceNotify insUploadNotify;
+    @Getter
+    private BProviderServiceNotify insHighSpeedUploadNotify;
+
+    @Autowired
+    @Getter
+    private InstructionApplicationController instructionApplicationController;
+
+    @Autowired
+    @Getter
+    private IBInstructionApplicationService instructionApplicationService;
+
+    @Getter
+    private byte[] rsByte = new byte[128];
+
+
     /**
      * 参数MAP
      */
@@ -103,6 +129,31 @@ public class ServiceUtil {
     @PostConstruct
     public void init() {
         util = this;
+        initEfNotifyApi();
+        init128Byte();
+    }
+
+    private void init128Byte() {
+        byte defByte = (byte) -86;
+        Arrays.fill(rsByte, defByte);
+    }
+
+    private void initEfNotifyApi() {
+        insAppNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_APPLICATION.getFunCode()).one();
+        if (ObjectUtil.isNull(insAppNotify)) {
+            throw new RuntimeException("【上注指令申请结果推送】配置异常");
+        }
+        insUploadNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_UPLOAD_RET.getFunCode()).one();
+        if (ObjectUtil.isNull(insUploadNotify)) {
+            throw new RuntimeException("【上注指令发送结果推送】配置异常");
+        }
+        insHighSpeedUploadNotify = providerServiceNotifyService.lambdaQuery().eq(com.ht.cloud.model.entity.BProviderServiceNotify::getProviderId, 99L)
+                .eq(BProviderServiceNotify::getFunCode, HuanYuApiEnum.INS_SPEED_UPLOAD_UPLOAD_RET.getFunCode()).one();
+        if (ObjectUtil.isNull(insHighSpeedUploadNotify)) {
+            throw new RuntimeException("【高速遥控上注结果推送】配置异常");
+        }
     }
 
     public Map<Object, Object> getParamCache() {
@@ -129,4 +180,5 @@ public class ServiceUtil {
         String formattedSatelliteTime = satelliteTimeResp.getInfo();
         return DateUtil.toLocalDateTime(formattedSatelliteTime, "yyyy-MM-dd HH:mm:ss.SSS");
     }
+
 }

@@ -21,6 +21,7 @@ public class DataTransThreadBO {
 
     private BSatellite satellite;
 
+    @Builder.Default
     private boolean onlyHandleAis = false;
 
     public DataTransThreadBO(String srcPath, String copyPath, BFtpConfig ftpConfig, BSatellite satellite) {

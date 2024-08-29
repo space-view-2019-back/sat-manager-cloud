@@ -24,6 +24,7 @@ public class ShowWatchRuleTotal implements Serializable {
      * key-    规则ID
      * value - 时间+ 圈次统计
      */
+    @Builder.Default
     Map<Long, Map<String, Set<Long>>> planRuleMap = new HashMap<>();
 
 

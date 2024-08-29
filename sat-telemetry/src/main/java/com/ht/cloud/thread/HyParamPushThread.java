@@ -9,10 +9,7 @@ import com.ht.cloud.model.enums.hy.HuanYuApiEnum;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.ISUserService;
-import com.ht.cloud.utils.CollectionUtil;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.SatHttpUtil;
-import com.ht.cloud.utils.SpringUtil;
+import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -48,7 +45,7 @@ public class HyParamPushThread extends Thread {
     private void initThread() {
         //加载寰宇卫星两行标记
         this.pushSatelliteMap = SpringUtil.getBean(IBSatelliteService.class).pushHySatelliteMap();
-        log.info("加载寰宇卫星两行标记 {}", pushSatelliteMap.values());
+        log.info("加载寰宇卫星两行标记 {}", pushSatelliteMap);
         //获取寰宇授权参数
         this.pushParamIdSet = SpringUtil.getBean(ISUserService.class).queryHyPushParamSet();
         log.info("获取寰宇授权参数", pushParamIdSet.size());
@@ -109,12 +106,27 @@ public class HyParamPushThread extends Thread {
             HyParamPush paramPush = new HyParamPush(pushSatelliteMap.get(satelliteId), now, TelemetryTypeEnum.DELAYED.equals(type));
             pkgDataGroupList.forEach(pkgData -> {
                 pkgData.getParamDataList().stream().filter(paramData -> pushParamIdSet.contains(paramData.getParamId())).forEach(paramData -> {
-                    paramPush.getParamList().add(HyParamPushDetail.transEty(paramData));
+                    switch (paramData.getParaCode()) {
+                        case "GD0005" -> {
+                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), DateUtil.formatByDefault(SatelliteTimeUtil.calcStarAttitudeDataTime(paramData.getParamValue().intValue(), 0))));
+                        }
+//                        case "GD0006", "GD0007", "GD0008" -> {
+//                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() / 10));
+//                        }
+//                        case "GD0009", "GD0010", "GD0011" -> {
+//                            paramPush.getParamList().add(new HyParamPushDetail(paramData.getParaCode(), paramData.getParamValue() / 100));
+//                        }
+                        default -> {
+                            paramPush.getParamList().add(HyParamPushDetail.transEty(paramData));
+                        }
+                    }
                 });
             });
+
             if (CollectionUtil.isNotEmpty(paramPush.getParamList())) {
                 SatHttpUtil.execute(serviceNotify, paramPush, null);
             }
+
         });
     }
 

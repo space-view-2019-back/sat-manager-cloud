@@ -4,11 +4,13 @@ package com.ht.cloud.model.bo.xml;
 import com.ht.cloud.annotation.XmlFiled;
 import com.ht.cloud.model.enums.XmlFiledTypeEnum;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 
 @Data
 @NoArgsConstructor
 @XmlFiled("TmFunc")
+@EqualsAndHashCode(callSuper = true)
 public class LineTmFunc extends TmFunc {
 
     @XmlFiled(value = "比例系数k1",type = XmlFiledTypeEnum.FILED)

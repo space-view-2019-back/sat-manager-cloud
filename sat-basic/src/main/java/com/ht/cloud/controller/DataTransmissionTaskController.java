@@ -80,6 +80,9 @@ public class DataTransmissionTaskController {
     @Autowired
     private IBDataTransmissionFrameLogService dataTransmissionFrameLogService;
 
+    @Autowired
+    private IBProviderServiceNotifyService providerServiceNotifyService;
+
     /**
      * 批量保存数传任务
      *
@@ -185,6 +188,7 @@ public class DataTransmissionTaskController {
                 this.generateTaskInstructions(task, instructionTemplate, templateOptions);
             }
             this.dataTransmissionTaskService.save(task);
+            providerServiceNotifyService.pushPlanServiceNotify(task);
             return CommonResponse.success();
         }
 

@@ -1,7 +1,10 @@
 package com.ht.cloud.cache;
 
+import com.ht.cloud.entity.dto.QuerySateFormationDto;
+import com.ht.cloud.entity.vo.SateFormationVo;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.DateUtil;
@@ -180,5 +183,13 @@ public class CacheManager implements CommandLineRunner {
 
         // 由于未找到相同的TLE数据，返回null
         return null;
+    }
+
+    @Scheduled(cron = "0 0/5 * * * ?")
+    private void pushSateFormation() {
+        log.info("========pushSateFormation 定时推送...==========");
+        SateFormationVo sateFormationVo = SpringUtil.getBean(IBTleService.class).sateFormation(new QuerySateFormationDto(LocalDateTime.now()));
+        SpringUtil.getBean(IBProviderServiceNotifyService.class).pushSatelliteFormation(sateFormationVo);
+
     }
 }

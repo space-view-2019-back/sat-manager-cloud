@@ -6,6 +6,7 @@ import com.ht.cloud.utils.RegexUtil;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * @program: sat_manager
@@ -13,6 +14,7 @@ import lombok.NoArgsConstructor;
  * @author: JiachengLai
  * @create: 2020-08-03
  **/
+@Slf4j
 
 @Data
 @NoArgsConstructor
@@ -60,6 +62,16 @@ public class CommonResponse<T> {
      * @param errorMessage 错误消息
      */
     public static <T> CommonResponse<T> error(String errorMessage) {
+        return new CommonResponse<>(
+                false,
+                ErrorResponseEnum.FAILED.getErrorCode(),
+                errorMessage,
+                null
+        );
+    }
+
+    public static <T> CommonResponse<T> errorMsg(String errorMessage) {
+        log.error(errorMessage);
         return new CommonResponse<>(
                 false,
                 ErrorResponseEnum.FAILED.getErrorCode(),

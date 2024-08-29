@@ -220,7 +220,7 @@ public class ParamController {
             }
         });
         if (CollectionUtil.isNotEmpty(curveCodeList)) {
-            List<String> cacheCurveList = curveService.lambdaQuery().in(BCurve::getCode, curveCodeList).list().stream().map(BCurve::getId).collect(Collectors.toList());
+            List<String> cacheCurveList = curveService.lambdaQuery().in(BCurve::getCode, curveCodeList).eq(BCurve::getSatelliteId, satelliteId).list().stream().map(BCurve::getId).collect(Collectors.toList());
             if (CollectionUtil.isNotEmpty(cacheCurveList)) {
                 curveService.lambdaUpdate().in(BCurve::getId, cacheCurveList).remove();
                 curvePointService.lambdaUpdate().in(BCurvePoint::getCurveId, cacheCurveList).remove();
@@ -229,7 +229,7 @@ public class ParamController {
         curveService.saveBatch(curveList);
         curvePointService.saveBatch(curvePointList);
         if (CollectionUtil.isNotEmpty(tempCodeList)) {
-            temperatureService.lambdaUpdate().in(BTemperature::getParamCode, tempCodeList).remove();
+            temperatureService.lambdaUpdate().in(BTemperature::getParamCode, tempCodeList).eq(BTemperature::getSatelliteId, satelliteId).remove();
         }
         temperatureService.saveBatch(temperatures);
     }

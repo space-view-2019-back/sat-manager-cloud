@@ -32,15 +32,15 @@ public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPa
         switch (timeType) {
             case SATELLITE_TIME -> {
                 return this.lambdaQuery()
-                        .in(BPackageData::getPackageId, packageIds)
-                        .in(BPackageData::getType, dataTypes)
+                        .in(BPackageData::getPackageId, (Object[]) packageIds)
+                        .in(BPackageData::getType, (Object[]) dataTypes)
                         .between(BPackageData::getSatelliteTime, startTime, endTime)
                         .list();
             }
             case INSERT_TIME -> {
                 return this.lambdaQuery()
-                        .in(BPackageData::getPackageId, packageIds)
-                        .in(BPackageData::getType, dataTypes)
+                        .in(BPackageData::getPackageId, (Object[]) packageIds)
+                        .in(BPackageData::getType, (Object[]) dataTypes)
                         .between(BPackageData::getInsertTime, startTime, endTime)
                         .list();
             }

@@ -29,6 +29,7 @@ public class TelemetryParseConfig {
     /**
      * 是否CAN数据,true-can数据 false-实时数据
      */
+    @Builder.Default
     private Boolean canFlag = false;
 
     /**
@@ -61,6 +62,7 @@ public class TelemetryParseConfig {
     /**
      * 是否发送至健康判读
      */
+    @Builder.Default
     private Boolean sendToHealthCheckQueue = true;
 
     /**
@@ -71,6 +73,7 @@ public class TelemetryParseConfig {
     /**
      * 是否入库
      */
+    @Builder.Default
     private Boolean saveToDB = true;
 
     /**
