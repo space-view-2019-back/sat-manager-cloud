@@ -1,14 +1,21 @@
 package com.ht.cloud.controller;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.http.HttpRequest;
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.Method;
+import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.ais.AisExtractConfig;
 import com.ht.cloud.model.bo.ais.AisHandleInfo;
 import com.ht.cloud.model.dto.PushObsAisDto;
+import com.ht.cloud.model.enums.AisSourceEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.thread.AisDataHandleThread;
-import com.ht.cloud.utils.JacksonUtil;
-import com.ht.cloud.utils.ServiceUtil;
+import com.ht.cloud.utils.*;
+import com.obs.services.model.ObsObject;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +24,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
 @Slf4j
@@ -58,6 +69,43 @@ public class AisDataController {
             executorService.execute(new AisDataHandleThread(AisHandleInfo.makeLocal(aisExtractConfig, tempFile.getPath())));
         }
         return CommonResponse.success();
+    }
+
+
+    @GetMapping("/pushTestData")
+    public CommonResponse<?> pushTestData() {
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            initTestData();
+        });
+        return CommonResponse.success(!ServiceUtil.instance.getCxwNettyClient().isConnectInterrupted());
+    }
+
+    private void initTestData() {
+        Date checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 14:53:11", DatePattern.NORM_DATETIME_PATTERN));
+//        Date  checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 00:00:00", DatePattern.NORM_DATETIME_PATTERN));
+        List<ObsObject> obsObjList = HWOBSUtil.listObjects("qxsj-plat-ais", "dfh-ais", true);
+        obsObjList.stream().filter(obsObject -> obsObject.getMetadata().getLastModified().after(checkDate)).forEach(obsObject -> {
+
+            PushObsAisDto pushObsAisDto = new PushObsAisDto(obsObject.getObjectKey(), AisSourceEnum.TM_DATA);
+            Method reqMethod = Method.POST;
+            StringBuffer sb = new StringBuffer("http://10.67.194.7:30576/sat-ais-monitor/aisData/pushByObs");
+            HttpRequest httpRequest = SatHttpUtil.createRequest(reqMethod, sb.toString());
+            httpRequest.setUrl(sb.toString());
+            String body = JacksonUtil.toJsonString(pushObsAisDto);
+            httpRequest.body(body, "application/json");
+            log.info("json 内容 {} ", body);
+            httpRequest.setConnectionTimeout(10000);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Authorization", "cATWuxPB3OhfdcVlIbQu5oQDpot4uqrm6hnBpbDTAkNNlX0f4FL6TG4ARP9RXTg5z0J1nSdFqidasVWJs8vwDXZHfZ4Dqyo4YuXczwmnFL0ftf3FWsM5vuMNNW9nHJf5");
+            httpRequest.addHeaders(headers);
+            log.info("接口UTL#{}", httpRequest.getUrl());
+            HttpResponse response = httpRequest.execute();
+            if (response.isOk()) {
+                String ret = response.body();
+                log.info("接口返回#{}", ret);
+            }
+//            aisDataController.pushByObs(pushObsAisDto);
+        });
     }
 
 }

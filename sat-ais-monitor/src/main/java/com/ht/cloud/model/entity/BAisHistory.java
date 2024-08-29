@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -83,7 +84,7 @@ public class BAisHistory implements Serializable {
     private String sateName;
 
     @TableField(exist = false)
-    private Map<AisPushChannelEnum, RAisPushHistory> aisPushChannelMap;
+    private Map<AisPushChannelEnum, List<RAisPushHistory>> aisPushChannelMap;
 
     public BAisHistory(Long satelliteId, String fileName, String obsPath, AisSourceEnum sourceType) {
         this.satelliteId = satelliteId;

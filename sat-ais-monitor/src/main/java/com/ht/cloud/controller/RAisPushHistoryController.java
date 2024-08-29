@@ -66,5 +66,4 @@ public class RAisPushHistoryController {
         return CommonResponse.success(satelliteService.getCxyPushConfig());
     }
 
-
 }

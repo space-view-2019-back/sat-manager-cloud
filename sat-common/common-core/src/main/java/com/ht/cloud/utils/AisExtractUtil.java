@@ -150,8 +150,6 @@ public class AisExtractUtil {
                             }
                             buffer.append(StrUtil.LF);
                             totalCount.incrementAndGet();
-                        } else {
-                            log.error("消息类型错误报文：{} ,消息类型 {}", data, messageType);
                         }
                     } catch (Exception e) {
                         e.printStackTrace();
