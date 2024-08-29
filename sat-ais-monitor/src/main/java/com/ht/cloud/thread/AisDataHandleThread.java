@@ -83,7 +83,6 @@ public class AisDataHandleThread extends Thread {
         }
         ServiceUtil.instance.getAisHistoryService().save(aisHistory);
         if (!errorData) {
-            ServiceUtil.instance.getAisHistoryService().pushOhx(aisHistory, aisFile);
             if (hasPermission) {
                 try {
                     ServiceUtil.instance.getNewSingleThreadPool().execute(new AisCxwPushThread(handleCxwAisData(aisFile, aisHistory)));
@@ -93,34 +92,29 @@ public class AisDataHandleThread extends Thread {
             }
             handleInfo.setHistoryId(aisHistory.getId());
             ServiceUtil.instance.getSatAisHandleService().parseAis(handleInfo);
+            ServiceUtil.instance.getAisHistoryService().pushOhx(aisHistory, aisFile);
         }
         log.info("移除文件{}", aisFile.getName());
         aisFile.delete();
     }
 
     private RAisPushHistory handleCxwAisData(File aisFile, BAisHistory cxyHistory) throws Exception {
-        log.info("CXW数据转换>>>>> 开始");
+        log.info("CXW数据转换>>>>> 开始 {}", aisFile.getName());
         AisCxwDataHandle aisCxwDataHandle = new AisCxwDataHandle(aisExtractConfig, cxyHistory);
         /* 开始解析统计 */
         byte[] dataBuf = new byte[1024 * 1024 * 10];
         BufferedInputStream inputStream = new BufferedInputStream(Files.newInputStream(aisFile.toPath()));
-        String subData;
         while (inputStream.read(dataBuf) != -1) {
             String hexData = ByteUtil.toHex(dataBuf); // 根据具体需求，将读取的字节数组转换为十六进制字符串
             int lastIdx = hexData.lastIndexOf(aisExtractConfig.getAisEndMark());
             if (lastIdx > -1) {
                 hexData.substring(0, lastIdx + aisExtractConfig.getAisEndMark().length());
-                subData = hexData.substring(lastIdx);
-            } else {
-                subData = StrUtil.EMPTY;
             }
-            // 残余数据拼接
-            hexData = subData + hexData;
-            log.info("CXW数据转换>>>>> 转换中");
+            log.info("CXW数据转换>>>>> 转换中 {}", aisFile.getName());
             aisCxwDataHandle.appendRawData(AisExtractUtil.extAisBinMsg(hexData, aisExtractConfig, Boolean.TRUE));
         }
         inputStream.close();
-        log.info("CXW数据转换>>>>> 完成");
+        log.info("CXW数据转换>>>>> 完成 {}", aisFile.getName());
         return aisCxwDataHandle.endAppend();
     }
 
