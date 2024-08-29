@@ -1,3 +1,4 @@
+# 生产环境配置
 server:
   port: 8051
 
@@ -67,7 +68,7 @@ rocketmq:
     retry-next-server: true
     group: sat-data-transmission
 logging:
-    level:
-        com:
-          V20240119:
-            services: ERROR
+  level:
+    com:
+      obs:
+        services: ERROR

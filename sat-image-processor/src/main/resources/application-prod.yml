@@ -1,3 +1,4 @@
+# 生产环境配置
 server:
   port: 8099
 
@@ -70,4 +71,4 @@ rocketmq:
   name-server: 192.168.1.12:9876
   producer:
     retry-next-server: true
-    group: sat-telemetry
+    group: sat-image-processor

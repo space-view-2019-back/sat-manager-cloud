@@ -1,3 +1,4 @@
+#  生产环境配置
 server:
   port: 8032
 
@@ -7,7 +8,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 127.0.0.1:8848
+        server-addr: ${NACOS_HOST:sat-nacos}:${NACOS_PORT:8848}
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -17,9 +18,9 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
-      username: sat-root
-      password: QxsjCloud@2019
+      url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
+      username: ${PG_USER:sat-root}
+      password: ${PG_PASS:QxsjCloud@2019}
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -39,9 +40,9 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      password:
+      host: ${REDIS_HOST:sat-redis}
+      port: ${REDIS_PORT:6379}
+      password: QxsjCloud@2019
       database: 0
       timeout: 30000
       lettuce:

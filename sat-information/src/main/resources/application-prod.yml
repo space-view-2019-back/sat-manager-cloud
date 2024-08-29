@@ -1,3 +1,4 @@
+# 生产环境配置
 server:
   port: 8001
 
@@ -17,7 +18,6 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      # url: jdbc:postgresql://139.9.84.133:5432/satmanager_cloud
       url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
       username: ${PG_USER:sat-root}
       password: ${PG_PASS:QxsjCloud@2019}

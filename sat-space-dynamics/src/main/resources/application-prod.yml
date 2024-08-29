@@ -1,3 +1,4 @@
+# 生产环境配置
 server:
   port: 8091
 
@@ -19,6 +20,7 @@ spring:
       url: jdbc:postgresql://${PG_HOST:sat-postgres}:${PG_PORT:5432}/satmanager_cloud
       username: ${PG_USER:sat-root}
       password: ${PG_PASS:QxsjCloud@2019}
+      #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
       max-active: 35

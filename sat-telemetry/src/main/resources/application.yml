@@ -1,5 +1,0 @@
-spring:
-  profiles:
-    active: prod-con
-#con 实时遥测
-#tel 历史查询回放解析
