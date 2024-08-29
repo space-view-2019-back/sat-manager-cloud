@@ -72,7 +72,7 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
     }
 
     public void changePushStatus(BAisHistory ohxHistory, AisPushStatusEnum pushStatus) {
-        aisPushHistoryService.save(RAisPushHistory.makeOhx(ohxHistory.getId(), AisPushStatusEnum.SUCCESS, ohxHistory.getObsPath()));
+        aisPushHistoryService.save(RAisPushHistory.makeOhx(ohxHistory.getId(), pushStatus, ohxHistory.getObsPath()));
         lambdaUpdate().set(BAisHistory::getLastPushTime, LocalDateTime.now()).eq(BAisHistory::getId, ohxHistory.getId()).update();
     }
 
