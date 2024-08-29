@@ -1,9 +1,9 @@
 package com.ht.cloud.cache;
 
-import com.ht.cloud.entity.dto.QuerySateFormationDto;
-import com.ht.cloud.entity.vo.SateFormationVo;
+import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.SateFormationVo;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTleService;

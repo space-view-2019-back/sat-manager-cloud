@@ -43,7 +43,7 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
-      password: qxsjcloud
+      password:
       database: 0
       timeout: 30000
       lettuce:

@@ -1,9 +1,9 @@
 package com.ht.cloud.controller;
 
-import com.ht.cloud.entity.dto.QuerySateFormationDto;
-import com.ht.cloud.entity.vo.SateFormationVo;
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.SateFormationVo;
 import com.ht.cloud.service.IBProviderServiceNotifyService;
 import com.ht.cloud.service.IBTleService;
 import jakarta.validation.Valid;

@@ -2,11 +2,11 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BTleMapper;
-import com.ht.cloud.entity.bo.KeplerianElements;
-import com.ht.cloud.entity.bo.StateVector;
-import com.ht.cloud.entity.dto.QuerySateFormationDto;
-import com.ht.cloud.entity.vo.SateFormationVo;
+import com.ht.cloud.model.bo.KeplerianElements;
+import com.ht.cloud.model.bo.SatelliteState;
+import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.SateFormationVo;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
@@ -50,28 +50,28 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
         Long sateIdA = satellteMap.get("1018"), sateIdB = satellteMap.get("1019"), sateIdC = satellteMap.get("101A");
         BTle tleA = satellteTleMap.get(sateIdA), tleB = satellteTleMap.get(sateIdB), tleC = satellteTleMap.get(sateIdC);
 
-        AbsoluteDate absoluteDate = AbsoluteDateUtil.utcToAbsoluteDate(sateFormationDto.getSatelliteTime());
+        AbsoluteDate absoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(sateFormationDto.getSatelliteTime());
         double argumentOfLatitude = OrbitUtil.forecastArgumentOfLatitude(new BTle(tleA.getTleLine1(), tleA.getTleLine2()), absoluteDate);
 
         double rad = FastMath.toDegrees(argumentOfLatitude);
 
-        StateVector stateVectorA = OrbitUtil.forecastStateVectorByTle(tleA, sateFormationDto.getSatelliteTime()),
-                stateVectorB = OrbitUtil.forecastStateVectorByTle(tleB, sateFormationDto.getSatelliteTime()),
-                stateVectorC = OrbitUtil.forecastStateVectorByTle(tleC, sateFormationDto.getSatelliteTime());
+        SatelliteState satelliteStateA = OrbitUtil.forecastSatelliteStateByTle(tleA, absoluteDate),
+                satelliteStateB = OrbitUtil.forecastSatelliteStateByTle(tleB, absoluteDate),
+                satelliteStateC = OrbitUtil.forecastSatelliteStateByTle(tleC, absoluteDate);
 
 
-        Double distanceAB = Math.sqrt(Math.pow((stateVectorA.getX() - stateVectorB.getX()) / 1000, 2)
-                + Math.pow((stateVectorA.getY() - stateVectorB.getY()) / 1000, 2)
-                + Math.pow((stateVectorA.getZ() - stateVectorB.getZ()) / 1000, 2)),
-                distanceAC = Math.sqrt(Math.pow((stateVectorA.getX() - stateVectorC.getX()) / 1000, 2)
-                        + Math.pow((stateVectorA.getY() - stateVectorC.getY()) / 1000, 2)
-                        + Math.pow((stateVectorA.getZ() - stateVectorC.getZ()) / 1000, 2)),
-                distanceBC = Math.sqrt(Math.pow((stateVectorB.getX() - stateVectorC.getX()) / 1000, 2)
-                        + Math.pow((stateVectorB.getY() - stateVectorC.getY()) / 1000, 2)
-                        + Math.pow((stateVectorB.getZ() - stateVectorC.getZ()) / 1000, 2));
+        double distanceAB = Math.sqrt(Math.pow((satelliteStateA.getX() - satelliteStateB.getX()) / 1000, 2)
+                + Math.pow((satelliteStateA.getY() - satelliteStateB.getY()) / 1000, 2)
+                + Math.pow((satelliteStateA.getZ() - satelliteStateB.getZ()) / 1000, 2)),
+                distanceAC = Math.sqrt(Math.pow((satelliteStateA.getX() - satelliteStateC.getX()) / 1000, 2)
+                        + Math.pow((satelliteStateA.getY() - satelliteStateC.getY()) / 1000, 2)
+                        + Math.pow((satelliteStateA.getZ() - satelliteStateC.getZ()) / 1000, 2)),
+                distanceBC = Math.sqrt(Math.pow((satelliteStateB.getX() - satelliteStateC.getX()) / 1000, 2)
+                        + Math.pow((satelliteStateB.getY() - satelliteStateC.getY()) / 1000, 2)
+                        + Math.pow((satelliteStateB.getZ() - satelliteStateC.getZ()) / 1000, 2));
 
         KeplerianElements elementA = OrbitUtil.getKeplerianElements(tleA, absoluteDate), elementB = OrbitUtil.getKeplerianElements(tleB, absoluteDate), elementC = OrbitUtil.getKeplerianElements(tleC, absoluteDate);
-        Double phaseBC = (FastMath.toDegrees(elementB.getArgumentOfPerigee()) - FastMath.toDegrees(elementC.getArgumentOfPerigee())) * elementB.getSemiMajorAxis() / 1000;
+        double phaseBC = (FastMath.toDegrees(elementB.getArgumentOfPerigee()) - FastMath.toDegrees(elementC.getArgumentOfPerigee())) * elementB.getSemiMajorAxis() / 1000;
 
         boolean formation = isSuccessSemiMajorAxis(elementA)
                 && isSuccessSemiMajorAxis(elementB)
@@ -99,6 +99,6 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
 
 
     public Map<Long, BTle> getLastNewTle(List<Long> satIdList) {
-        return tleMapper.getLastNewTle(satIdList).stream().collect(Collectors.toMap(BTle::getSatelliteId, Function.identity()));
+        return this.tleMapper.getLastNewTle(satIdList).stream().collect(Collectors.toMap(BTle::getSatelliteId, Function.identity()));
     }
 }

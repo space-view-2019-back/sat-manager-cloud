@@ -1,9 +1,9 @@
 package com.ht.cloud.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.ht.cloud.entity.dto.QuerySateFormationDto;
-import com.ht.cloud.entity.vo.SateFormationVo;
+import com.ht.cloud.model.dto.QuerySateFormationDto;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.model.vo.SateFormationVo;
 
 /**
  * <p>

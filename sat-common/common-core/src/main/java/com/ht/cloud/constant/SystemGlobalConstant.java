@@ -45,4 +45,7 @@ public class SystemGlobalConstant {
     public static final String LAST_FMT = "limit %s offset %s";
 
     public static final String ONE = "1";
+    public static final String AIS_BUCKET_NAME = "qxsj-plat-ais";
+    public static String GEO_JSON_POINT = "POINT(%s %s)";
+
 }
