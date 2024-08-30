@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
 import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
-import com.ht.cloud.factory.TDQueryThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
@@ -68,7 +68,7 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
         Set<BPackageData> result = new ConcurrentSkipListSet<>(comparator);
         CountDownLatch countDownLatch = new CountDownLatch(splitSize);
         for (LocalDateTime[] timeCondition : timeSplitList) {
-            TDQueryThreadPoolSingleton
+            VirtualThreadExecutorSingleton
                     .getInstance()
                     .execute(() -> {
                         try {

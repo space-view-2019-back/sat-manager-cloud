@@ -3,8 +3,8 @@ package com.ht.cloud.consumer;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.FrameUnpackResult;
@@ -62,7 +62,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 
         List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
         satelliteList.forEach(satellite -> {
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
                     String satelliteId = satellite.getId().toString();
                     buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId), RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP.concat(satelliteId));
@@ -72,7 +72,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
             });
         });
 
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             try {
                 canFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
             } catch (Exception e) {

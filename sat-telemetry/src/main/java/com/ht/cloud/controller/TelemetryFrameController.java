@@ -11,7 +11,7 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
@@ -247,7 +247,7 @@ public class TelemetryFrameController {
     }
 
     private void callMqTelemetryFrame(Long satelliteId, List<String> telemetryFrameList, FramePlaybackConfig playBackConfig) {
-        CachedThreadPoolSingleton.getInstance().execute(() -> {
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> {
             for (String telemetryFrame : telemetryFrameList) {
                 TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(satelliteId, HexUtil.hexToBytes(telemetryFrame), playBackConfig.getParseConfig());
                 try {
@@ -422,7 +422,7 @@ public class TelemetryFrameController {
             return CommonResponse.error("OBS文件" + obsFilePath + "下载失败!!!");
         }
         config.setFilePath(tempPath);
-        CachedThreadPoolSingleton.getInstance().execute(() -> playbackByDat(config));
+        VirtualThreadExecutorSingleton.getInstance().execute(() -> playbackByDat(config));
         return CommonResponse.success("开始回放》》" + obsFilePath);
     }
 
