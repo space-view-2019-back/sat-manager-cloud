@@ -197,15 +197,20 @@ public class SaTokenConfigure {
      * 允许跨域
      */
     private void allowCors() {
+        String reqOrigin = SaHolder.getRequest().getHeader("Origin");
         // 设置允许跨域的域名
         String origin;
         if ("prod".equals(activeProfile)) {
             origin = saTokenConfig.getCurrDomain();
+            //来源为空，或不在名单内，需要拒绝掉请求
+            if (StrUtil.isNotBlank(reqOrigin)
+                    && origin.contains(reqOrigin)) {
+                origin = reqOrigin;
+            }
         } else {
-            origin = SaHolder.getRequest().getHeader("Origin");
-            origin = StrUtil.isEmpty(origin) ? "*" : origin;
+            //测试环境和开发环境直接放开
+            origin = "*";
         }
-
         // 设置跨域响应头
         SaHolder.getResponse()
                 // 允许指定域访问跨域资源
