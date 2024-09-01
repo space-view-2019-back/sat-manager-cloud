@@ -1,8 +1,9 @@
 package com.ht.cloud.controller;
 
 import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.bo.GnssPvtData;
 import com.ht.cloud.model.bo.SatelliteState;
+import com.ht.cloud.model.bo.gnss.GnssPvtData;
+import com.ht.cloud.model.bo.gnss.SatelliteStateError;
 import com.ht.cloud.model.dto.GnssPredictDTO;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.entity.BParam;
@@ -14,15 +15,13 @@ import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.service.feign.ISatTelemetryConsumerFeignService;
 import com.ht.cloud.utils.DateUtil;
-import com.ht.cloud.utils.KalmanSatelliteStatePredictor;
+import com.ht.cloud.utils.ThreadUtil;
+import com.ht.cloud.utils.TimerUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
+import com.ht.cloud.utils.gnss.KalmanSatelliteStatePredictor;
 import com.ht.cloud.utils.orbit.OrbitUtil;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.orekit.time.AbsoluteDate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,10 +29,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 /**
  * @program: sat-manager-cloud
@@ -54,9 +58,15 @@ public class GnssOrbitDeterminateController {
     @Autowired
     private IBTleService tleService;
 
-
+    /**
+     * 预测指定时间的卫星状态
+     *
+     * @param gnssPredictDTO 预测参数DTO
+     * @return 预测结果响应
+     */
     @RequestMapping("/predictSatelliteState")
     public CommonResponse<?> predictSatelliteState(@RequestBody GnssPredictDTO gnssPredictDTO) {
+        TimerUtil.timer("GNSS定轨接口调用");
         // 查询GNSS参数
         Long satelliteId = gnssPredictDTO.getSatelliteId();
         List<BParam> params = this.paramService.lambdaQuery()
@@ -71,7 +81,7 @@ public class GnssOrbitDeterminateController {
         LocalDateTime t0 = gnssPredictDTO.getT0();
         Integer inputGnssDataMinutes = gnssPredictDTO.getInputGnssDataMinutes();
         LocalDateTime satelliteTime = satTelemetryConsumerFeignService.queryLatestSatelliteTime(satelliteId, new TelemetryTypeEnum[]{TelemetryTypeEnum.CAN_MIXED}, DateUtil.formatByDefault(t0)).getInfo();
-        List<GnssPvtData> gnssPvtDataList = GnssPvtData.loadGnssPvtData(params, queryGnssData(satelliteId, params, satelliteTime, inputGnssDataMinutes));
+        List<GnssPvtData> gnssPvtDataList = GnssPvtData.loadGnssPvtData(params, queryGnssDataList(satelliteId, params, satelliteTime, inputGnssDataMinutes));
         if (gnssPvtDataList.isEmpty()) {
             return CommonResponse.error(String.format("不存在指定条件的GNSS数据！卫星[%s]，类型[%s]，时间[%s]，向前查询时间分钟[%s]",
                     satelliteId, TelemetryTypeEnum.CAN_REALTIME, DateUtil.formatByDefault(satelliteTime), inputGnssDataMinutes));
@@ -81,10 +91,13 @@ public class GnssOrbitDeterminateController {
         gnssPvtDataList = gnssPvtDataList.stream()
                 .sorted(Comparator.comparing(GnssPvtData::getSatelliteTime))
                 .toList();
-        GnssPvtData.cleanAndValidate(gnssPvtDataList);
+        gnssPvtDataList = GnssPvtData.cleanAndValidate(gnssPvtDataList);
         List<GnssPvtData> compliantGnssDataList = gnssPvtDataList.stream().filter(GnssPvtData::getDataCompliantFlag).toList();
+
         // 初始化卡尔曼滤波预测器
-        KalmanSatelliteStatePredictor predictor = new KalmanSatelliteStatePredictor(compliantGnssDataList);
+        KalmanSatelliteStatePredictor kalmanSatelliteStatePredictor = new KalmanSatelliteStatePredictor(compliantGnssDataList);
+        // BatchLSEstimatorSatelliteStatePredictor batchLSEstimatorSatelliteStatePredictor = new BatchLSEstimatorSatelliteStatePredictor(compliantGnssDataList);
+        // ImprovedKalmanSatelliteStatePredictor improvedPredictor = new ImprovedKalmanSatelliteStatePredictor(compliantGnssDataList);
 
         // 获取离预测时间最近的两行数
         BTle tle = this.tleService.lambdaQuery()
@@ -99,26 +112,42 @@ public class GnssOrbitDeterminateController {
         // 预测指定时间的卫星状态
         LocalDateTime t0Utc = DateUtil.beijingTimeToUtcTime(t0);
         Integer predictMinutes = gnssPredictDTO.getPredictMinutes();
-        List<PredictSatelliteState> predictSatelliteStateList = new ArrayList<>();
-        for (int i = 0; i < predictMinutes * 60; i++) {
-            LocalDateTime currentUtcTime = t0Utc.plusSeconds(i);
-            AbsoluteDate targetDate = AbsoluteDateUtil.utcToAbsoluteDate(currentUtcTime);
-            // 使用卡尔曼滤波算法预测
-            SatelliteState kalmanPredictSatelliteState = predictor.predict(targetDate);
-            // 使用TLE进行预测
-            SatelliteState tlePredictSatelliteState = OrbitUtil.forecastSatelliteStateByTle(tle, targetDate);
+        int totalPredictions = predictMinutes * 60;
+        GnssPredictResultVO.PredictSatelliteState[] predictSatelliteStateArray = new GnssPredictResultVO.PredictSatelliteState[totalPredictions];
+        AtomicInteger predictionCounter = new AtomicInteger(0);
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            CountDownLatch predictLatch = new CountDownLatch(totalPredictions);
+            IntStream.range(0, totalPredictions)
+                    .forEach(i -> executor.execute(() -> {
+                        LocalDateTime currentUtcTime = t0Utc.plusSeconds(i);
+                        AbsoluteDate targetDate = AbsoluteDateUtil.utcToAbsoluteDate(currentUtcTime);
+                        // 使用卡尔曼滤波算法预测
+                        SatelliteState kalmanPredictSatelliteState = kalmanSatelliteStatePredictor.predict(targetDate);
+                        // 使用TLE进行预测
+                        SatelliteState tlePredictSatelliteState = OrbitUtil.forecastSatelliteStateByTle(tle, targetDate);
+                        // SatelliteState tlePredictSatelliteState = improvedPredictor.predict(targetDate);
 
-            // 转换为与GNSS数据一致的ECEF坐标系
-            kalmanPredictSatelliteState = SatelliteState.convertECItoECEF(kalmanPredictSatelliteState);
-            tlePredictSatelliteState = SatelliteState.convertECItoECEF(tlePredictSatelliteState);
+                        // 存储预测的状态矢量
+                        GnssPredictResultVO.PredictSatelliteState predictSatelliteState = new GnssPredictResultVO.PredictSatelliteState();
+                        predictSatelliteState.setTime(currentUtcTime.plusHours(8));
+                        predictSatelliteState.setKalmanSatelliteState(kalmanPredictSatelliteState);
+                        predictSatelliteState.setTleSatelliteState(tlePredictSatelliteState);
 
-            // 存储预测的状态矢量
-            PredictSatelliteState predictSatelliteState = new PredictSatelliteState();
-            predictSatelliteState.setUtcTime(currentUtcTime);
-            predictSatelliteState.setKalmanSatelliteState(kalmanPredictSatelliteState);
-            predictSatelliteState.setTleSatelliteState(tlePredictSatelliteState);
-            predictSatelliteStateList.add(predictSatelliteState);
+                        // 将结果存储在正确的索引位置
+                        predictSatelliteStateArray[i] = predictSatelliteState;
+
+                        // 列出当前预测进度与百分比
+                        predictionCounter.incrementAndGet();
+                        int progress = predictionCounter.get() * 100 / totalPredictions;
+                        log.info("当前进度{}/{},预测进度：{}%", predictionCounter.get(), totalPredictions, progress);
+
+                        // 计数器减一
+                        predictLatch.countDown();
+                    }));
+            ThreadUtil.safeAwait(predictLatch);
         }
+        // 将数组转换为列表，保持顺序
+        List<GnssPredictResultVO.PredictSatelliteState> predictSatelliteStateList = Arrays.asList(predictSatelliteStateArray);
 
         /* 推演数据回测与向后推导指定时间与现有GNSS数据进行比对 */
         // 查询satelliteTime-inputGnssDataMinutes 到 t0+forecastMinutes之间的Gnss数据
@@ -137,44 +166,87 @@ public class GnssOrbitDeterminateController {
         compareGnssDataList = compareGnssDataList.stream()
                 .sorted(Comparator.comparing(GnssPvtData::getSatelliteTime))
                 .toList();
-        GnssPvtData.cleanAndValidate(compareGnssDataList);
+        compareGnssDataList = GnssPvtData.cleanAndValidate(compareGnssDataList);
         compareGnssDataList = compareGnssDataList.stream().filter(GnssPvtData::getDataCompliantFlag).toList();
 
         // 推演数据回测
-        List<PredictSatelliteStateDifference> predictSatelliteStateDifferenceList = new ArrayList<>();
-        compareGnssDataList.forEach(compareGnssData -> {
-            LocalDateTime gnssTime = compareGnssData.getGnssTime();
-            AbsoluteDate absoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(gnssTime);
+        int totalComparisons = compareGnssDataList.size();
+        AtomicInteger compareCounter = new AtomicInteger(0);
+        GnssPredictResultVO.PredictSatelliteStateError[] predictSatelliteStateErrorArray = new GnssPredictResultVO.PredictSatelliteStateError[totalComparisons];
 
-            // 使用卡尔曼滤波算法进行预测
-            SatelliteState kalmanPredictSatelliteState = predictor.predict(absoluteDate);
-            kalmanPredictSatelliteState = SatelliteState.convertECItoECEF(kalmanPredictSatelliteState);
-            SatelliteStateDifference kalmanSatelliteStateDifference = new SatelliteStateDifference(kalmanPredictSatelliteState, compareGnssData);
+        DescriptiveStatistics batchLSEstimatorMaxTotalPositionStatistics = new DescriptiveStatistics();
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            CountDownLatch compareLatch = new CountDownLatch(compareGnssDataList.size());
+            List<GnssPvtData> finalCompareGnssDataList = compareGnssDataList;
+            IntStream.range(0, totalComparisons)
+                    .forEach(i -> executor.execute(() -> {
+                        GnssPvtData compareGnssData = finalCompareGnssDataList.get(i);
+                        LocalDateTime gnssTime = compareGnssData.getGnssTime();
+                        AbsoluteDate absoluteDate = AbsoluteDateUtil.utc8ToAbsoluteDate(gnssTime);
 
-            // 使用TLE进行预测
-            SatelliteState tlePredictSatelliteState = OrbitUtil.forecastSatelliteStateByTle(tle, absoluteDate);
-            tlePredictSatelliteState = SatelliteState.convertECItoECEF(tlePredictSatelliteState);
-            SatelliteStateDifference tleSatelliteStateDifference = new SatelliteStateDifference(tlePredictSatelliteState, compareGnssData);
+                        // 使用自定义算法进行预测
+                        // SatelliteState batchLSEstimatorPredictSatelliteState = batchLSEstimatorSatelliteStatePredictor.predict(absoluteDate);
+                        SatelliteState kalmanPredictSatelliteState = kalmanSatelliteStatePredictor.predict(absoluteDate);
+                        SatelliteStateError kalmanSatelliteStateError = new SatelliteStateError(kalmanPredictSatelliteState, compareGnssData);
+                        // 记录位置误差信息（仅记录t0之后的预测数据）
+                        if (gnssTime.isAfter(t0)) {
+                            batchLSEstimatorMaxTotalPositionStatistics.addValue(kalmanSatelliteStateError.getPositionTotalError());
+                        }
 
-            // 存储预测的状态矢量
-            PredictSatelliteStateDifference predictSatelliteStateDifference = new PredictSatelliteStateDifference();
-            predictSatelliteStateDifference.setUtcTime(gnssTime);
-            predictSatelliteStateDifference.setKalmanSatelliteStateDifference(kalmanSatelliteStateDifference);
-            predictSatelliteStateDifference.setTleSatelliteStateDifference(tleSatelliteStateDifference);
-            predictSatelliteStateDifferenceList.add(predictSatelliteStateDifference);
-        });
+                        // 使用TLE进行预测
+                        SatelliteState tlePredictSatelliteState = OrbitUtil.forecastSatelliteStateByTle(tle, absoluteDate);
+                        // SatelliteState tlePredictSatelliteState = improvedPredictor.predict(absoluteDate);
+                        SatelliteStateError tleSatelliteStateError = new SatelliteStateError(tlePredictSatelliteState, compareGnssData);
+
+                        // 存储预测的状态矢量
+                        GnssPredictResultVO.PredictSatelliteStateError predictSatelliteStateDifference = new GnssPredictResultVO.PredictSatelliteStateError();
+                        predictSatelliteStateDifference.setTime(gnssTime);
+                        predictSatelliteStateDifference.setKalmanSatelliteStateError(kalmanSatelliteStateError);
+                        predictSatelliteStateDifference.setTleSatelliteStateError(tleSatelliteStateError);
+
+                        // 将结果存储在正确的索引位置
+                        predictSatelliteStateErrorArray[i] = predictSatelliteStateDifference;
+
+                        // 列出当前预测进度与百分比
+                        compareCounter.incrementAndGet();
+                        int progress = compareCounter.get() * 100 / totalComparisons;
+                        log.info("当前进度{}/{},比对进度：{}%", compareCounter.get(), totalComparisons, progress);
+
+                        // 计数器减一
+                        compareLatch.countDown();
+                    }));
+            ThreadUtil.safeAwait(compareLatch);
+        }
+
+        // 计算最大、最小、平均位置误差
+        log.info("GNSS定轨预测最小位置误差: {} m", batchLSEstimatorMaxTotalPositionStatistics.getMin());
+        log.info("GNSS定轨预测最大位置误差: {} m", batchLSEstimatorMaxTotalPositionStatistics.getMax());
+        log.info("GNSS定轨预测平均位置误差: {} m", batchLSEstimatorMaxTotalPositionStatistics.getMean());
+
+        // 将数组转换为列表，保持顺序
+        List<GnssPredictResultVO.PredictSatelliteStateError> predictSatelliteStateErrors = Arrays.asList(predictSatelliteStateErrorArray);
 
         /* 返回预报信息 */
         GnssPredictResultVO gnssPredictResultVO = new GnssPredictResultVO();
         gnssPredictResultVO.setTle(tle);
         gnssPredictResultVO.setInputGnssPvtDataList(gnssPvtDataList);
         gnssPredictResultVO.setPredictSatelliteStates(predictSatelliteStateList);
-        gnssPredictResultVO.setPredictSatelliteStateDifferences(predictSatelliteStateDifferenceList);
+        gnssPredictResultVO.setPredictSatelliteStateErrors(predictSatelliteStateErrors);
 
+        TimerUtil.timer("GNSS定轨接口调用", true);
         return CommonResponse.success(gnssPredictResultVO);
     }
 
-    public List<Map<String, Object>> queryGnssData(Long satelliteId, List<BParam> params, LocalDateTime t0, Integer inputGnssDataMinutes) {
+    /**
+     * 查询GNSS数据
+     *
+     * @param satelliteId          卫星ID
+     * @param params               参数列表
+     * @param t0                   查询的起始时间
+     * @param inputGnssDataMinutes 查询的时间范围（分钟）
+     * @return 返回查询到的GNSS数据列表
+     */
+    private List<Map<String, Object>> queryGnssDataList(Long satelliteId, List<BParam> params, LocalDateTime t0, Integer inputGnssDataMinutes) {
         LocalDateTime start = t0.minusMinutes(inputGnssDataMinutes);
         ParamDataQueryConditionDTO conditionDTO = ParamDataQueryConditionDTO.builder()
                 .satelliteId(satelliteId)
@@ -185,172 +257,5 @@ public class GnssOrbitDeterminateController {
                 .build();
 
         return this.satTelemetryConsumerFeignService.queryForTable(conditionDTO).getInfo();
-    }
-
-    @Data
-    @Accessors(chain = true)
-    @EqualsAndHashCode(callSuper = false)
-    public static class PredictSatelliteState {
-        /**
-         * 预报时间点（UTC+8）
-         */
-        private LocalDateTime time;
-
-        /**
-         * 数据时间点（UTC）
-         */
-        private LocalDateTime utcTime;
-
-        /**
-         * Kalman滤波算法预测出的卫星状态
-         */
-        private SatelliteState kalmanSatelliteState;
-
-        /**
-         * TLE预测出的卫星状态
-         */
-        private SatelliteState tleSatelliteState;
-
-        /**
-         * 实际的卫星状态
-         */
-        private SatelliteState actualSatelliteState;
-
-        public PredictSatelliteState setTime(LocalDateTime time) {
-            this.time = time;
-            this.utcTime = time.minusHours(8);
-            return this;
-        }
-
-        public PredictSatelliteState setUtcTime(LocalDateTime utcTime) {
-            this.utcTime = utcTime;
-            this.time = utcTime.plusHours(8);
-            return this;
-        }
-    }
-
-
-    @Data
-    @Accessors(chain = true)
-    @EqualsAndHashCode(callSuper = false)
-    public static class PredictSatelliteStateDifference {
-        /**
-         * 预报时间点（UTC+8）
-         */
-        private LocalDateTime time;
-
-        /**
-         * 数据时间点（UTC）
-         */
-        private LocalDateTime utcTime;
-
-        /**
-         * Kalman算法预测出的卫星状态
-         */
-        private SatelliteStateDifference kalmanSatelliteStateDifference;
-
-        /**
-         * TLE预测出的卫星状态
-         */
-        private SatelliteStateDifference tleSatelliteStateDifference;
-
-        public PredictSatelliteStateDifference setTime(LocalDateTime time) {
-            this.time = time;
-            this.utcTime = time.minusHours(8);
-            return this;
-        }
-
-        public PredictSatelliteStateDifference setUtcTime(LocalDateTime utcTime) {
-            this.utcTime = utcTime;
-            this.time = utcTime.plusHours(8);
-            return this;
-        }
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Accessors(chain = true)
-    public class SatelliteStateDifference {
-
-        /**
-         * UTC
-         */
-        private LocalDateTime utcTime;
-
-        /**
-         * UTC+8
-         */
-        private LocalDateTime time;
-
-        /**
-         * Object Position Vector X component.
-         */
-        private Double positionX;
-
-        /**
-         * Object Position Vector Y component.
-         */
-        private Double positionY;
-
-        /**
-         * Object Position Vector Z component.
-         */
-        private Double positionZ;
-
-        /**
-         * Object Position Vector.
-         */
-        private Double position;
-
-        /**
-         * Object Velocity Vector X component.
-         */
-        private Double velocityX;
-
-        /**
-         * Object Velocity Vector Y component.
-         */
-        private Double velocityY;
-
-        /**
-         * Object Velocity Vector Z component.
-         */
-        private Double velocityZ;
-
-        /**
-         * Object Velocity Vector.
-         */
-        private Double velocity;
-
-        /**
-         * 算法推演的卫星状态
-         */
-        private SatelliteState predictSatelliteState;
-
-        /**
-         * 用于求差值的GNSS数据
-         */
-        private GnssPvtData gnssData;
-
-        public SatelliteStateDifference(SatelliteState satelliteState, GnssPvtData gnssPvtData) {
-            this.predictSatelliteState = satelliteState;
-            this.gnssData = gnssPvtData;
-            this.time = gnssPvtData.getGnssTime();
-            this.utcTime = this.time.minusHours(8);
-
-            double pos_error_x = satelliteState.getX() - gnssPvtData.getPositionX();
-            this.positionX = pos_error_x / 1.e3;
-            double pos_error_y = satelliteState.getY() - gnssPvtData.getPositionY();
-            this.positionY = pos_error_y / 1.e3;
-            double pos_error_z = satelliteState.getZ() - gnssPvtData.getPositionZ();
-            this.positionZ = pos_error_z / 1.e3;
-            this.position = Math.sqrt(Math.pow(this.positionX, 2) + Math.pow(this.positionY, 2) + Math.pow(this.positionZ, 2));
-
-            this.velocityX = satelliteState.getVx() - gnssPvtData.getVelocityX();
-            this.velocityY = satelliteState.getVy() - gnssPvtData.getVelocityY();
-            this.velocityZ = satelliteState.getVz() - gnssPvtData.getVelocityZ();
-            this.velocity = Math.sqrt(Math.pow(this.velocityX, 2) + Math.pow(this.velocityY, 2) + Math.pow(this.velocityZ, 2));
-        }
     }
 }
