@@ -17,7 +17,7 @@ import java.util.Map;
 public interface TLEClient {
 
     /**
-     * Celestrak
+     * 从Celestrak爬取卫星两行数据
      */
     @Get("https://celestrak.com/NORAD/elements/gp.php?FORMAT=TLE&CATNR={catId}")
     String crawlFromCelestrak(@Var("catId") String catId);
@@ -29,8 +29,8 @@ public interface TLEClient {
     String loginSpaceTrack(@Body SpaceTrackLoginDTO loginDTO);
 
     /**
-     * SpaceTrack
+     * 从SpaceTrack爬取卫星两行数据
      */
-    @Get("https://www.space-track.org//basicspacedata/query/class/gp/NORAD_CAT_ID/{catIdArr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
+    @Get("https://www.space-track.org/basicspacedata/query/class/gp/NORAD_CAT_ID/{catIdArr}/predicates/OBJECT_NAME,TLE_LINE1,TLE_LINE2/")
     List<Map<String, String>> crawlFromSpaceTrack(@Var("catIdArr") String catIdArrStr);
 }
