@@ -55,5 +55,3 @@ sa-token:
   is-read-cookie: false
   # 是否从header中读取token
   is-read-header: true
-  #配置当前项目的网络访问地址
-  curr-domain: https://backend.satmanager.qxsjcloud.com
