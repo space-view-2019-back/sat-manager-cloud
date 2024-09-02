@@ -505,12 +505,16 @@ public class DataTransThread extends Thread {
         HWOBSUtil.multipartUpload(SystemGlobalConstant.AIS_BUCKET_NAME, aisObsPath, aisFile);
         log.info("通知AIS数据监视");
         try {
-            ServiceUtil.serviceUtil.getSatAisMonitorService().pushByObs(new PushObsAisDto(aisObsPath));
+            pushByOBs(new PushObsAisDto(aisObsPath));
 //            DataPlatformUtil.playAis(bucketFilePath, satellite.getId());
         } catch (Exception e) {
             log.info("通知AIS数据监视失败！！！", e);
         }
+    }
 
+    private void pushByOBs(PushObsAisDto pushObsAisDto) {
+        Map<String, String> paramMap = JacksonUtil.jsonToMap(ServiceUtil.serviceUtil.customizedEnumerate23Service.getValue("AIS_PUSH_USER"), String.class, String.class);
+        QxSatHttpUtil.pushAisData(paramMap, pushObsAisDto);
     }
 
     private void pushAis(File channeDatFile, String aisFileName) {
