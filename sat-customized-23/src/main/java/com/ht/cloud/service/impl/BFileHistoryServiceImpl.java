@@ -94,7 +94,7 @@ public class BFileHistoryServiceImpl extends ServiceImpl<BFileHistoryMapper, BFi
                         if (!FileUtil.exist(uploadPath)) {
                             FileUtil.mkdir(uploadPath);
                         }
-                        log.info("开始扫描{},路径{}", satellite.getCnName(), uploadPath);
+//                        log.info("开始扫描{},路径{}", satellite.getCnName(), uploadPath);
                         String reg = FileTypeEnum.DATA_TRANS_DOWNLOAD.getType().equals(ftpConfig.getType()) ? satellite.getLabelName() : ftpConfig.getFilePrefix();
                         List<FileVo> files = Stream.of(com.ht.cloud.utils.FileUtil.ls(uploadPath)).filter(file -> file.getName().startsWith(reg)).map(file -> new FileVo(file.getName(), file.lastModified())).collect(Collectors.toList());
                         if (CollectionUtil.isNotEmpty(files)) {
