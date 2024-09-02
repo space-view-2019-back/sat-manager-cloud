@@ -2,8 +2,8 @@ package com.ht.cloud.utils;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.TelemetryFrameFactory;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.bo.watch.PlanParamData;
 import com.ht.cloud.model.bo.watch.QueryWatchParamTotal;
@@ -188,7 +188,7 @@ public class BatchWatchParamAnalyze {
                     packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(queryWatchParamTotal.getUserId(), packageData.getParamDataList()));
                     /* 统一判读 */
                     packageDataList.forEach(packageData ->
-                            CachedThreadPoolSingleton.getInstance().execute(() -> {
+                            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                                 try {
                                     /* 参数判读 */
                                     packageData.getParamDataList().forEach(paramData -> {

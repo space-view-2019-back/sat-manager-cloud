@@ -393,7 +393,7 @@ public class PlanAndStatusController {
     public CommonResponse<Map<Long, List<BStation>>> stationStatus(Long[] satelliteIds, Long[] stationIds) {
         TimeInterval timer = DateUtil.timer();
         CommonResponse<String> checkRet = checkSatelliteIds(satelliteIds);
-        log.info("权限判断 耗时 {} ms", timer.intervalMs());
+//        log.info("权限判断 耗时 {} ms", timer.intervalMs());
         timer.restart();
         if (!checkRet.isStatus()) {
             return CommonResponse.error(checkRet.getMsg());
@@ -403,7 +403,7 @@ public class PlanAndStatusController {
                 .in(RSatelliteStation::getSatelliteId, (Object[]) satelliteIds)
                 .in(ArrayUtil.isNotEmpty(stationIds), RSatelliteStation::getStationId, (Object[]) stationIds).list();
 
-        log.info("地面站关联卫星 耗时 {} ms", timer.intervalMs());
+//        log.info("地面站关联卫星 耗时 {} ms", timer.intervalMs());
         timer.restart();
 
         if (CollectionUtil.isEmpty(queryStaList)) {
@@ -420,7 +420,7 @@ public class PlanAndStatusController {
         Map<Long, BStation> stationMap = stationList.stream().collect(Collectors.toMap(BStation::getId, e -> e));
         Map<Long, List<BStation>> stationProGroup = stationList.stream().collect(Collectors.groupingBy(BStation::getProviderId));
 
-        log.info("地面站和供应商查询 耗时 {} ms", timer.intervalMs());
+//        log.info("地面站和供应商查询 耗时 {} ms", timer.intervalMs());
         timer.restart();
 
         List<BStation> retStaList = new ArrayList<>();
@@ -448,7 +448,7 @@ public class PlanAndStatusController {
             });
         });
 
-        log.info("数据接收状态设置 耗时 {} ms, 数量{}", timer.intervalMs(), retStaList.size());
+//        log.info("数据接收状态设置 耗时 {} ms, 数量{}", timer.intervalMs(), retStaList.size());
         Map<Long, List<BStation>> map = retStaList.stream().collect(Collectors.groupingBy(BStation::getProviderId));
         return CommonResponse.success(map);
     }

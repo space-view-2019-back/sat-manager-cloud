@@ -51,7 +51,7 @@ public class OrbitUtil {
         // 构造并返回状态向量对象
         Vector3D position = pvCoordinates.getPosition();
         Vector3D velocity = pvCoordinates.getVelocity();
-        return SatelliteState.builder()
+        SatelliteState satelliteStateEci = SatelliteState.builder()
                 .x(position.getX())
                 .y(position.getY())
                 .z(position.getZ())
@@ -60,6 +60,8 @@ public class OrbitUtil {
                 .vz(velocity.getZ())
                 .time(AbsoluteDateUtil.toUTC8LocaldateTime(targetDate))
                 .build();
+
+        return SatelliteState.convertECItoECEF(satelliteStateEci);
     }
 
     /**

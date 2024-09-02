@@ -1,4 +1,4 @@
-package com.ht.cloud.model.bo;
+package com.ht.cloud.model.bo.gnss;
 
 import cn.hutool.core.bean.BeanUtil;
 import com.ht.cloud.cache.CacheManager;
@@ -10,6 +10,7 @@ import com.ht.cloud.utils.TimerUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import lombok.Data;
 import lombok.experimental.Accessors;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 import org.apache.commons.math3.stat.descriptive.rank.Median;
 import org.apache.commons.math3.stat.descriptive.rank.Percentile;
@@ -32,6 +33,7 @@ import java.util.stream.Collectors;
  * @author: JiachengLai
  * @create: 2024-03-06
  **/
+@Slf4j
 @Data
 @Accessors(chain = true)
 public class GnssPvtData {
@@ -185,21 +187,37 @@ public class GnssPvtData {
      *
      * @param gnssPvtDataList 待处理的GNSS数据列表
      */
-    public static void cleanAndValidate(List<GnssPvtData> gnssPvtDataList) {
+    public static List<GnssPvtData> cleanAndValidate(List<GnssPvtData> gnssPvtDataList) {
+        // 去除GNSS时间错误的数据
+        TimerUtil.timer("去除GNSS时间错误的数据（GNSS时间超过星时+-7天）");
+        gnssPvtDataList = gnssPvtDataList.stream()
+                .filter(gnssPvtData -> {
+                    LocalDateTime gnssTime = gnssPvtData.getGnssTime();
+                    LocalDateTime satelliteTime = gnssPvtData.getSatelliteTime();
+                    boolean valid = gnssTime.isAfter(satelliteTime.minusDays(7)) && gnssTime.isBefore(satelliteTime.plusDays(7));
+                    if (!valid) {
+                        log.info("GNSS时间错误，GNSS时间[{}]，星时时间[{}]", gnssTime, satelliteTime);
+                    }
+                    return valid;
+                })
+                .collect(Collectors.toList());
+        TimerUtil.timer("去除GNSS时间错误的数据（GNSS时间超过星时+-7天）");
+
         // 标记没有按递增顺序排列的数据点
         TimerUtil.timer("循环剔除所有时间戳没有按递增顺序排列的数据点");
-        cleanNonSequentialTimestampData(gnssPvtDataList);
+        gnssPvtDataList = markNonIncreasingData(gnssPvtDataList);
         TimerUtil.timer("循环剔除所有时间戳没有按递增顺序排列的数据点");
 
         // 剔除GNSS接收机复位后截断2个数据点
         TimerUtil.timer("GNSS接收机复位后截断2个数据点");
-        GnssPvtData.cleanGnssResetData(gnssPvtDataList);
+        gnssPvtDataList = GnssPvtData.cleanGnssResetData(gnssPvtDataList);
         TimerUtil.timer("GNSS接收机复位后截断2个数据点");
 
         // 标记无效数据与脏数据
         TimerUtil.timer("剔除无效数据（无效、超范围、超时）");
-        GnssPvtData.markNonComplianceData(gnssPvtDataList);
+        gnssPvtDataList = GnssPvtData.markNonComplianceData(gnssPvtDataList);
         TimerUtil.timer("剔除无效数据（无效、超范围、超时）");
+        return gnssPvtDataList;
     }
 
     /**
@@ -207,10 +225,14 @@ public class GnssPvtData {
      *
      * @param gnssPvtDataList GNSS数据列表
      */
-    public static void markNonComplianceData(List<GnssPvtData> gnssPvtDataList) {
+    public static List<GnssPvtData> markNonComplianceData(List<GnssPvtData> gnssPvtDataList) {
         // 创建异常检测器，窗口大小为20，IQR乘数为1.5
-        MovingMedianIQRDetector distanceDetector = new MovingMedianIQRDetector(10, 1.5);
-        MovingMedianIQRDetector velocityDetector = new MovingMedianIQRDetector(10, 1.5);
+        MovingMedianIQRDetector positionXDetector = new MovingMedianIQRDetector(3, 1.5);
+        MovingMedianIQRDetector positionYDetector = new MovingMedianIQRDetector(3, 1.5);
+        MovingMedianIQRDetector positionZDetector = new MovingMedianIQRDetector(3, 1.5);
+        MovingMedianIQRDetector velocityXDetector = new MovingMedianIQRDetector(3, 1.5);
+        MovingMedianIQRDetector velocityYDetector = new MovingMedianIQRDetector(3, 1.5);
+        MovingMedianIQRDetector velocityZDetector = new MovingMedianIQRDetector(3, 1.5);
 
         for (GnssPvtData gnssPvtData : gnssPvtDataList) {
             // 检查无效定位数据（0-无效；1-有效）
@@ -234,31 +256,42 @@ public class GnssPvtData {
                 continue;
             }
 
-            // 检查GNSS数据的GNSS时间是否在星时正负3天之内
-            LocalDateTime gnssTime = gnssPvtData.getGnssTime();
-            LocalDateTime satelliteTime = gnssPvtData.getSatelliteTime();
-            if (gnssTime.isBefore(satelliteTime.minusDays(3)) || gnssTime.isAfter(satelliteTime.plusDays(3))) {
-                gnssPvtData.dataCompliantFlag = false;
-                gnssPvtData.nonComplianceReason = String.format("GNSS时间[%s]不在星时[%s]正负3天之内", gnssTime, satelliteTime);
-                continue;
-            }
-
-            // 计算当前数据点的地心距和地心速度
-            double currentDistance = Math.sqrt(Math.pow(gnssPvtData.positionX, 2) + Math.pow(gnssPvtData.positionY, 2) + Math.pow(gnssPvtData.positionZ, 2));
-            double currentVelocity = Math.sqrt(Math.pow(gnssPvtData.velocityX, 2) + Math.pow(gnssPvtData.velocityY, 2) + Math.pow(gnssPvtData.velocityZ, 2));
-
             // 使用移动中位数和移动IQR方法检查异常值
-            if (distanceDetector.isAnomaly(currentDistance)) {
+            // 检查位置分量
+            if (positionXDetector.isAnomaly(gnssPvtData.positionX)) {
                 gnssPvtData.dataCompliantFlag = false;
-                gnssPvtData.nonComplianceReason = String.format("数据地心距[%.2f]被[滑动窗口中位数与四分位距异常检测器]检测为异常值", currentDistance);
+                gnssPvtData.nonComplianceReason = String.format("位置X分量[%.2f]被检测为异常值", gnssPvtData.positionX);
                 continue;
             }
-            if (velocityDetector.isAnomaly(currentVelocity)) {
+            if (positionYDetector.isAnomaly(gnssPvtData.positionY)) {
                 gnssPvtData.dataCompliantFlag = false;
-                gnssPvtData.nonComplianceReason = String.format("数据地心速度[%.2f]被[滑动窗口中位数与四分位距异常检测器]检测为异常值", currentVelocity);
+                gnssPvtData.nonComplianceReason = String.format("位置Y分量[%.2f]被检测为异常值", gnssPvtData.positionY);
+                continue;
+            }
+            if (positionZDetector.isAnomaly(gnssPvtData.positionZ)) {
+                gnssPvtData.dataCompliantFlag = false;
+                gnssPvtData.nonComplianceReason = String.format("位置Z分量[%.2f]被检测为异常值", gnssPvtData.positionZ);
+                continue;
+            }
+
+            // 检查速度分量
+            if (velocityXDetector.isAnomaly(gnssPvtData.velocityX)) {
+                gnssPvtData.dataCompliantFlag = false;
+                gnssPvtData.nonComplianceReason = String.format("速度X分量[%.2f]被检测为异常值", gnssPvtData.velocityX);
+                continue;
+            }
+            if (velocityYDetector.isAnomaly(gnssPvtData.velocityY)) {
+                gnssPvtData.dataCompliantFlag = false;
+                gnssPvtData.nonComplianceReason = String.format("速度Y分量[%.2f]被检测为异常值", gnssPvtData.velocityY);
+                continue;
+            }
+            if (velocityZDetector.isAnomaly(gnssPvtData.velocityZ)) {
+                gnssPvtData.dataCompliantFlag = false;
+                gnssPvtData.nonComplianceReason = String.format("速度Z分量[%.2f]被检测为异常值", gnssPvtData.velocityZ);
                 continue;
             }
         }
+        return gnssPvtDataList;
     }
 
     /**
@@ -270,11 +303,11 @@ public class GnssPvtData {
      *
      * @param gnssPvtDataList 原始GNSS数据列表
      */
-    public static void cleanNonSequentialTimestampData(List<GnssPvtData> gnssPvtDataList) {
+    public static List<GnssPvtData> markNonIncreasingData(List<GnssPvtData> gnssPvtDataList) {
         boolean hasErrors;
         do {
-            hasErrors = false; // 重置错误标志
-            int lastValidIndex = -1; // 保持上一个合规数据点的索引，初始值设为-1表示尚未找到
+            hasErrors = false;
+            int lastValidIndex = -1;
 
             for (int i = 0; i < gnssPvtDataList.size(); i++) {
                 GnssPvtData currentData = gnssPvtDataList.get(i);
@@ -283,22 +316,28 @@ public class GnssPvtData {
                     continue;
                 }
 
-                if (lastValidIndex != -1 && currentData.absolutePositioningSecond <= gnssPvtDataList.get(lastValidIndex).absolutePositioningSecond) {
-                    // 当前数据点和上一个合规数据点的时间戳不递增
-                    String nonComplianceReason = String.format("YS001_绝对定位时间整秒时间戳不是递增的[%s]->[%s]",
-                            gnssPvtDataList.get(lastValidIndex).absolutePositioningSecond, currentData.absolutePositioningSecond);
+                if (lastValidIndex != -1) {
+                    GnssPvtData lastValidData = gnssPvtDataList.get(lastValidIndex);
+                    if (currentData.absolutePositioningSecond <= lastValidData.absolutePositioningSecond) {
+                        // 当前数据点和上一个合规数据点的时间戳不递增
+                        String nonComplianceReason = String.format("YS001_绝对定位时间整秒时间戳不是递增的[%s]->[%s]",
+                                lastValidData.absolutePositioningSecond, currentData.absolutePositioningSecond);
 
-                    currentData.dataCompliantFlag = false; // 标记当前数据点为不合规
-                    currentData.nonComplianceReason = nonComplianceReason;
-                    gnssPvtDataList.get(lastValidIndex).dataCompliantFlag = false; // 同时标记上一个合规数据点为不合规
-                    gnssPvtDataList.get(lastValidIndex).nonComplianceReason = nonComplianceReason;
-                    hasErrors = true; // 发现错误，将需要再次检查
+                        currentData.dataCompliantFlag = false; // 标记当前数据点为不合规
+                        currentData.nonComplianceReason = nonComplianceReason;
+                        lastValidData.dataCompliantFlag = false; // 同时标记上一个合规数据点为不合规
+                        lastValidData.nonComplianceReason = nonComplianceReason;
+                        hasErrors = true; // 发现错误，将需要再次检查
+                        lastValidIndex = -1; // 重置lastValidIndex
+                    } else {
+                        lastValidIndex = i; // 更新最后一个合规数据点的索引
+                    }
                 } else {
-                    // 更新最后一个合规数据点的索引
-                    lastValidIndex = i;
+                    lastValidIndex = i; // 设置第一个合规数据点的索引
                 }
             }
         } while (hasErrors); // 如果这一轮迭代中标记了数据点为不合规，则再次迭代
+        return gnssPvtDataList;
     }
 
     /**
@@ -306,7 +345,7 @@ public class GnssPvtData {
      *
      * @param gnssPvtDataList 原始GNSS数据列表
      */
-    public static void cleanGnssResetData(List<GnssPvtData> gnssPvtDataList) {
+    public static List<GnssPvtData> cleanGnssResetData(List<GnssPvtData> gnssPvtDataList) {
         for (int nloop = 0; nloop < 2; nloop++) { // 循环两次，因为可能需要迭代清理
             GnssPvtData previousData = null;
             for (GnssPvtData currentData : gnssPvtDataList) {
@@ -321,6 +360,7 @@ public class GnssPvtData {
                 previousData = currentData;
             }
         }
+        return gnssPvtDataList;
     }
 
     /**

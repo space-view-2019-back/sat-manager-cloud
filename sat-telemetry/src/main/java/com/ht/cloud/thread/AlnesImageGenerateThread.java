@@ -5,7 +5,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.RandomUtil;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
@@ -88,7 +88,7 @@ public class AlnesImageGenerateThread extends Thread {
                             BTelemetryPlan fixTelemetryPlan = new BTelemetryPlan(telemetryPlan.getId()
                                     , paramImage.getStartTime(), DateUtil.toLocalDateTime(lastImagePkgData.getSatelliteTime()));
                             //数据拼接
-                            CachedThreadPoolSingleton.getInstance().execute(new AlnesImageGenerateThread(fixTelemetryPlan, satellite, imgPackage));
+                            VirtualThreadExecutorSingleton.getInstance().execute(new AlnesImageGenerateThread(fixTelemetryPlan, satellite, imgPackage));
                             paramImageService.removeById(paramImage);
                         }
                         return;

@@ -150,20 +150,16 @@ public class RAisPushHistoryServiceImpl extends ServiceImpl<RAisPushHistoryMappe
         LocalDateTime startTime = totalDto.getStartTime(), endTime = totalDto.getEndTime();
         List<TimeRangeVO> retList = new ArrayList<>();
         long betweenSize = LocalDateTimeUtil.between(startTime, endTime, totalDto.getTotalType().getUnit());
-        switch (totalDto.getTotalType()) {
-            case HOUR -> {
-                for (int index = 0; index <= betweenSize; index++) {
-                    retList.add(new TimeRangeVO(startTime.plusHours(index), endTime.plusHours(index + 1)));
+        for (int index = 0; index <= betweenSize; index++) {
+            switch (totalDto.getTotalType()) {
+                case HOUR -> {
+                    retList.add(new TimeRangeVO(startTime.plusHours(index), startTime.plusHours(index + 1)));
                 }
-            }
-            case DAY -> {
-                for (int index = 0; index <= betweenSize; index++) {
-                    retList.add(new TimeRangeVO(startTime.plusDays(index), endTime.plusDays(index + 1)));
+                case DAY -> {
+                    retList.add(new TimeRangeVO(startTime.plusDays(index), startTime.plusDays(index + 1)));
                 }
-            }
-            case MONTH -> {
-                for (int index = 0; index <= betweenSize; index++) {
-                    retList.add(new TimeRangeVO(startTime.plusMonths(index), endTime.plusMonths(index + 1)));
+                case MONTH -> {
+                    retList.add(new TimeRangeVO(startTime.plusMonths(index), startTime.plusMonths(index + 1)));
                 }
             }
         }

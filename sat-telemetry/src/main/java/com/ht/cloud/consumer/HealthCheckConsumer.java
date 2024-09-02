@@ -5,9 +5,8 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.factory.CheckThreadFactory;
-import com.ht.cloud.factory.HealthCheckMessageThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CheckSubscribe;
 import com.ht.cloud.model.bo.DingTalkMessage;
 import com.ht.cloud.model.bo.HealthCheckMessageBO;
@@ -58,7 +57,7 @@ public class HealthCheckConsumer {
 
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
         long durationSec = DateUtil.durationSeconds(message.getSatelliteTime(), message.getFrameInsertTime());
-        //使用一周的时间判定
+        // 使用一周的时间判定
         if (durationSec >= 604800) {
             // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
             return durationSec;
@@ -100,7 +99,7 @@ public class HealthCheckConsumer {
         packageDataList.forEach(packageData -> CacheManager.cacheCurrentParamData(SystemGlobalConstant.SYS_USER_ID, packageData.getParamDataList()));
         CountDownLatch countDownLatch = new CountDownLatch(packageDataList.size());
         packageDataList.forEach(packageData ->
-                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                     try {
                         /* 星时校准 */
                         Boolean correctSuccess = correctSatelliteTime(packageData, frameInsertTime, timeOffset);
@@ -229,7 +228,7 @@ public class HealthCheckConsumer {
                 /* 需要推送钉钉和用户消息,则生成对应的消息 */
                 paramHealthCheckResult.getErrorRuleList().stream()
                         .forEach(handleWatchRule -> {
-                            //按表达式进行消息去重（用关联的错误参数源码值拼接）
+                            // 按表达式进行消息去重（用关联的错误参数源码值拼接）
                             handleWatchRule.tranJoinParamData();
                             String messageKey = handleWatchRule.getFormula(), messageValue = handleWatchRule.getRuleTitle();
                             if (!CacheManager.containsParamErrorMessage(SystemGlobalConstant.SYS_USER_ID, messageKey, messageValue)) {
@@ -259,7 +258,7 @@ public class HealthCheckConsumer {
         // 参数数据推送至MQ转发至前端
         pushParamDataMessageToWebSocket(paramDataWebSocketMessages);
         if (CollectionUtil.isNotEmpty(userMessageList)) {
-            HealthCheckMessageThreadPoolSingleton.getInstance().execute(() -> {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 // 处理用户消息（推送到钉钉、推送给系统用户）
                 try {
                     handleUserMessageList(userMessageList, parseConfig.getTelemetryPlanId());

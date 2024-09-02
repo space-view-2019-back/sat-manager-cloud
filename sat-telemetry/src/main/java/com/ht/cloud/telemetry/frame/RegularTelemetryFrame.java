@@ -10,7 +10,7 @@ package com.ht.cloud.telemetry.frame;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RedisGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.entity.BParamData;
 import com.ht.cloud.model.entity.BSatellite;
@@ -347,7 +347,7 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         List<RegularTelemetryPackage> pkgs = this.packageSearchResult.getProcessPackages();
         CountDownLatch countDownLatch = new CountDownLatch(pkgs.size());
         pkgs.forEach(pkg ->
-                CachedThreadPoolSingleton.getInstance().execute(() -> {
+                VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                     try {
                         BPackageData unpackedData = pkg.unpack();
                         /* 空包直接丢了 */
