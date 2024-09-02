@@ -2,7 +2,6 @@ package com.ht.cloud.utils;
 
 import com.ht.cloud.controller.DataTransmissionController;
 import com.ht.cloud.service.*;
-import com.ht.cloud.service.fign.SatAisMonitorService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -79,16 +78,12 @@ public class ServiceUtil {
     @Autowired
     private IBFileHistoryService fileHistoryService;
 
-    @Autowired
-    private SatAisMonitorService satAisMonitorService;
-
     @PostConstruct
     public void init() {
         serviceUtil = this;
         enumerateService.getSatelliteList().forEach(item -> {
             newSingleThreadPoolMap.put(item.getId(), Executors.newSingleThreadExecutor());
         });
-        log.info("valid satAisMonitor=>{}", satAisMonitorService.validTcp());
     }
 
     public static IRedisService getRedisService() {
