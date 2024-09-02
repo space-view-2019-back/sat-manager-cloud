@@ -9,7 +9,7 @@ import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.HandleWatchRule;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
@@ -1268,9 +1268,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     private void loadingPushThread() {
         hyParamPushThread = new HyParamPushThread();
-        CachedThreadPoolSingleton.getInstance().execute(hyParamPushThread);
+        VirtualThreadExecutorSingleton.getInstance().execute(hyParamPushThread);
         efParamPushThread = new EfParamPushThread();
-        CachedThreadPoolSingleton.getInstance().execute(efParamPushThread);
+        VirtualThreadExecutorSingleton.getInstance().execute(efParamPushThread);
     }
 
     private void initApplicationAttribute() {

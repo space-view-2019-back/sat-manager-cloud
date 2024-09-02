@@ -47,13 +47,14 @@ public class TLESpider implements CommandLineRunner {
      */
     @Scheduled(cron = "0 23 * * * ? ")
     public void crawlFromSpaceTrack() {
+        // 获取存在两行数编号的卫星
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
                 .stream()
                 .filter(e -> StrUtil.isNotEmpty(e.getCatalogNumber()))
                 .toList();
 
-        /* 两行数据爬取,两种方案同时运行，数据互相弥补 */
+        // 开始从Space-Track.org爬取TLE数据
         List<BTle> saveTles = new ArrayList<>(satellites.size() << 1);
         log.info("TLE爬取开始，正在从[space-track]爬取数据...");
         try {
@@ -62,6 +63,7 @@ public class TLESpider implements CommandLineRunner {
             log.error("TLE方案[space-track]爬取失败！", e1);
         }
 
+        // 两行数据入库
         if (CollectionUtil.isNotEmpty(saveTles)) {
             SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
         }

@@ -3,14 +3,13 @@ package com.ht.cloud.utils.date;
 import org.orekit.time.AbsoluteDate;
 import org.orekit.time.TimeScalesFactory;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
 /**
  * @program: sat-manager-cloud
- * @description:
+ * @description: AbsoluteDate工具类，提供AbsoluteDate与Java时间类的转换函数
  * @author: JiachengLai
  * @create: 2024-02-12
  **/
@@ -28,12 +27,8 @@ public class AbsoluteDateUtil {
     public static AbsoluteDate toAbsoluteDate(LocalDateTime localDateTime, ZoneId zoneId) {
         // 将LocalDateTime转换为ZonedDateTime，附加时区信息
         ZonedDateTime zonedDateTime = localDateTime.atZone(zoneId);
-
-        // 将ZonedDateTime转换为UTC
-        Instant instant = zonedDateTime.toInstant();
-
-        // 最后创建AbsoluteDate，使用UTC时间尺度
-        return new AbsoluteDate(instant, TimeScalesFactory.getUTC());
+        // 将ZonedDateTime转换为UTC时间下的AbsoluteDate
+        return new AbsoluteDate(zonedDateTime.toInstant(), TimeScalesFactory.getUTC());
     }
 
     /**
@@ -64,11 +59,11 @@ public class AbsoluteDateUtil {
      * @return 对应的UTC时区的LocalDateTime
      */
     public static LocalDateTime toLocaldateTime(AbsoluteDate absoluteDate, ZoneId zoneId) {
-        // 将AbsoluteDate转换为Instant
-        Instant instant = absoluteDate.toDate(TimeScalesFactory.getUTC()).toInstant();
-        // 将Instant转换为指定时区的ZonedDateTime
-        ZonedDateTime zonedDateTime = instant.atZone(zoneId);
-        // 将ZonedDateTime转换为LocalDateTime
+        // 使用Orekit方法直接获取ZonedDateTime
+        ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(
+                absoluteDate.toDate(TimeScalesFactory.getUTC()).toInstant(),
+                zoneId
+        );
         return zonedDateTime.toLocalDateTime();
     }
 

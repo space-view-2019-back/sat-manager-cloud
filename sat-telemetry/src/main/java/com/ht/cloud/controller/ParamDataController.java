@@ -8,7 +8,7 @@ import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.DefaultStreamExcelBuilder;
 import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
@@ -514,7 +514,7 @@ public class ParamDataController {
         //确定卫星配置了图形参数
         BSatellite satellite = satelliteService.getById(telemetryPlan.getSatelliteId());
         BPackage bPackage = packageService.lambdaQuery().eq(BPackage::getPkgFlag, satellite.getAlnesFrameParseConfig().getImagePackageFlag()).one();
-        CachedThreadPoolSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
+        VirtualThreadExecutorSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
         return CommonResponse.success();
     }
 

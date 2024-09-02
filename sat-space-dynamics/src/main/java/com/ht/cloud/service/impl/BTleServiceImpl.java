@@ -44,7 +44,7 @@ public class BTleServiceImpl extends ServiceImpl<BTleMapper, BTle> implements IB
         Map<String, Long> satellteMap = enumerateService.pushEfSatelliteMap();
         Map<Long, BTle> satellteTleMap = getLastNewTle(satellteMap.values().stream().toList());
         if (satellteTleMap.size() != satellteMap.size()) {
-            log.error("未匹配多相应的Tle");
+            log.error("未匹配到相应的Tle");
             return null;
         }
         Long sateIdA = satellteMap.get("1018"), sateIdB = satellteMap.get("1019"), sateIdC = satellteMap.get("101A");

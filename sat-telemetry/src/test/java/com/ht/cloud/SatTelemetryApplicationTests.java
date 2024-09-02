@@ -5,6 +5,7 @@ import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.entity.BFrameData;
@@ -29,8 +30,6 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -111,14 +110,13 @@ public class SatTelemetryApplicationTests {
 
     @Test
     public void fixBParam() throws InterruptedException {
-        ExecutorService executorService = Executors.newFixedThreadPool(20);
         List<BParam> params = paramService.lambdaQuery().list();
 
         AtomicLong count = new AtomicLong(1);
         int paramNum = params.size();
         CountDownLatch countDownLatch = new CountDownLatch(paramNum);
         params.forEach(param -> {
-            executorService.execute(() -> {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 Integer paraOffset = param.getParaOffset();
                 Integer paraLen = param.getParaLen();
                 log.info("====当前进度{}/{}", count.getAndIncrement(), paramNum);
@@ -265,6 +263,37 @@ public class SatTelemetryApplicationTests {
             log.info("数据回放成功！");
             Scanner scanner = new Scanner(System.in);
             scanner.nextLine();
+        }
+    }
+
+    @Test
+    public void playbackByDB() {
+        long satelliteId = 19L;
+        Long taskId = 1742067073307873281L;
+        TimeTypeEnum timeTypeEnum = TimeTypeEnum.SATELLITE_TIME;
+        boolean includeCanData = false;
+        LocalDateTime startTime = DateUtil.toLocalDateTime("2024-01-02 14:24:16", "yyyy-MM-dd HH:mm:ss");
+        LocalDateTime endTime = DateUtil.toLocalDateTime("2024-01-02 14:24:17", "yyyy-MM-dd HH:mm:ss");
+        List<BFrameData> frames = this.tdFrameDataService.query(satelliteId, taskId, timeTypeEnum, includeCanData, startTime, endTime);
+
+        while (true) {
+            frames.forEach(frame -> {
+                TelemetryParseConfig parseConfig = TelemetryParseConfig.builder()
+                        .telemetryPlanId(taskId)
+                        .frameInsertTime(frame.getInsertTime())
+                        .skipDelayedPackage(false)
+                        .parseParam(true)
+                        .parseCustomizedParam(false)
+                        .sendToHealthCheckQueue(false)
+                        .healthCheck(false)
+                        .pushByWebsocket(false)
+                        .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.PLAYBACK)
+                        .build();
+                FramePlaybackConfig config = FramePlaybackConfig.makeStringConfig(satelliteId, ByteUtil.toHex(frame.getData()), 0, parseConfig);
+                telemetryFrameController.playBackByString(config);
+                Scanner scanner = new Scanner(System.in);
+                scanner.nextLine();
+            });
         }
     }
 }
