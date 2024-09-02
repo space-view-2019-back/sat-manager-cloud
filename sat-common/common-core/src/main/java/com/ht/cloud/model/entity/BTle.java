@@ -1,6 +1,7 @@
 package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.utils.DateUtil;
@@ -16,7 +17,7 @@ import java.util.Objects;
 
 /**
  * <p>
- *
+ * 表示TLE数据的实体类
  * </p>
  *
  * @author JiachengLai
@@ -67,11 +68,58 @@ public class BTle implements Serializable {
      */
     private Long satelliteId;
 
+    /**
+     * 是否通过校验
+     */
+    @TableField(exist = false)
+    private Boolean valid;
+
+    /**
+     * 构造函数，初始化 TLE 数据并进行校验
+     *
+     * @param tleLine1 TLE 的第一行数据
+     * @param tleLine2 TLE 的第二行数据
+     */
     public BTle(String tleLine1, String tleLine2) {
         this.tleLine1 = tleLine1;
         this.tleLine2 = tleLine2;
+        this.valid = tleLine1.length() == 69 && validateChecksum(tleLine1) && tleLine2.length() == 69 && validateChecksum(tleLine2);
     }
 
+    /**
+     * 设置 TLE 第一行数据，并更新校验结果
+     *
+     * @param tleLine1 TLE 的第一行数据
+     * @return 当前对象实例
+     */
+    public BTle setTleLine1(String tleLine1) {
+        this.tleLine1 = tleLine1;
+        if (StrUtil.isNotEmpty(this.tleLine1) && StrUtil.isNotEmpty(this.tleLine2)) {
+            this.valid = tleLine1.length() == 69 && validateChecksum(tleLine1) && tleLine2.length() == 69 && validateChecksum(tleLine2);
+        }
+        return this;
+    }
+
+    /**
+     * 设置 TLE 第二行数据，并更新校验结果
+     *
+     * @param tleLine2 TLE 的第二行数据
+     * @return 当前对象实例
+     */
+    public BTle setTleLine2(String tleLine2) {
+        this.tleLine2 = tleLine2;
+        if (StrUtil.isNotEmpty(this.tleLine1) && StrUtil.isNotEmpty(this.tleLine2)) {
+            this.valid = tleLine1.length() == 69 && validateChecksum(tleLine1) && tleLine2.length() == 69 && validateChecksum(tleLine2);
+        }
+        return this;
+    }
+
+    /**
+     * 判断两个 BTle 对象是否相等
+     *
+     * @param o 待比较的对象
+     * @return 是否相等
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -82,18 +130,25 @@ public class BTle implements Serializable {
         }
         BTle bTle = (BTle) o;
 
-        /* 使用Duration<2避免毫秒值格式化后差异 */
+        /* 使用 Duration <2 来避免毫秒值格式化后差异 */
         return Math.abs(Duration.between(tleTime, bTle.tleTime).getSeconds()) < 2 &&
                 Objects.equals(satelliteId, bTle.satelliteId);
     }
 
+    /**
+     * 计算对象的哈希码
+     *
+     * @return 哈希码
+     */
     @Override
     public int hashCode() {
         return Objects.hash(DateUtil.formatByDefault(tleTime), satelliteId);
     }
 
     /**
-     * 获取轨道周期（纳秒）
+     * 获取轨道周期（单位：纳秒）
+     *
+     * @return 轨道周期
      */
     public Long getOrbitalPeriod() {
         String periodNumPerDay = StrUtil.deleteWhitespace(tleLine2.substring(52, 63));
@@ -107,10 +162,33 @@ public class BTle implements Serializable {
 
     /**
      * 获取累计轨道周期
+     *
+     * @return 累计轨道周期
      */
     public Integer getTotalOrbitalPeriod() {
         String totalPeriodNum = StrUtil.deleteWhitespace(tleLine2.substring(63, 68));
         return Integer.parseInt(totalPeriodNum);
+    }
+
+    /**
+     * 校验单行 TLE 的校验和
+     *
+     * @param tleLine 单行 TLE 数据
+     * @return 校验是否通过
+     */
+    private boolean validateChecksum(String tleLine) {
+        int checksum = 0;
+        for (int i = 0; i < 68; i++) {
+            char c = tleLine.charAt(i);
+            if (Character.isDigit(c)) {
+                checksum += c - '0';
+            } else if (c == '-') {
+                checksum += 1;
+            }
+        }
+        int expectedChecksum = checksum % 10;
+        int actualChecksum = tleLine.charAt(68) - '0';
+        return expectedChecksum == actualChecksum;
     }
 
 }

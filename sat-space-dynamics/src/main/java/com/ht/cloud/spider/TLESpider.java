@@ -65,6 +65,9 @@ public class TLESpider implements CommandLineRunner {
 
         // 两行数据入库
         if (CollectionUtil.isNotEmpty(saveTles)) {
+            // 仅入库合规的数据
+            saveTles = saveTles.stream().filter(BTle::getValid).toList();
+            // 数据入库
             SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
         }
     }
@@ -85,7 +88,7 @@ public class TLESpider implements CommandLineRunner {
         List<BTle> saveTles = new ArrayList<>(satellites.size() << 1);
         log.info("TLE爬取开始，正在从[celestrak]爬取数据...");
         /* 获取数据失败 采用备份方案 */
-        satellites.forEach(satellite -> {
+        for (BSatellite satellite : satellites) {
             BTle tle;
             try {
                 tle = crawlFromCelestrak(satellite);
@@ -97,9 +100,13 @@ public class TLESpider implements CommandLineRunner {
                     log.error(String.format("TLE方案[celestrak]爬取[%s]失败！", satellite.getCnName()), e2);
                 }
             }
-        });
+        }
 
+        // 两行数据入库
         if (CollectionUtil.isNotEmpty(saveTles)) {
+            // 仅入库合规的数据
+            saveTles = saveTles.stream().filter(BTle::getValid).toList();
+            // 数据入库
             SpringUtil.getBean(IBTleService.class).saveBatch(saveTles);
         }
     }

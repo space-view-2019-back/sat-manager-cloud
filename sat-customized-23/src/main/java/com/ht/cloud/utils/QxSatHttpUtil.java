@@ -31,7 +31,7 @@ public class QxSatHttpUtil {
         HttpRequest httpRequest = HttpUtil.createRequest(Method.POST, urlString);
         String body = JacksonUtil.toJsonString(paramObj);
         httpRequest.body(body, "application/json");
-        if (isLogin) {
+        if (!isLogin) {
             httpRequest.header("Authorization", TOKEN);
         }
         httpRequest.setConnectionTimeout(2000);
