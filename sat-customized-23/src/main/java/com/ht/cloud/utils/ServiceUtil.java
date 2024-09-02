@@ -5,6 +5,7 @@ import com.ht.cloud.service.*;
 import com.ht.cloud.service.fign.SatAisMonitorService;
 import jakarta.annotation.PostConstruct;
 import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +23,7 @@ import java.util.concurrent.Executors;
 
 @Component
 @Getter
+@Slf4j
 public class ServiceUtil {
     /* 用于调用 @Autowired注入的参数 */
     public static ServiceUtil serviceUtil;
@@ -86,6 +88,7 @@ public class ServiceUtil {
         enumerateService.getSatelliteList().forEach(item -> {
             newSingleThreadPoolMap.put(item.getId(), Executors.newSingleThreadExecutor());
         });
+        log.info("valid satAisMonitor=>{}", satAisMonitorService.validTcp());
     }
 
     public static IRedisService getRedisService() {
