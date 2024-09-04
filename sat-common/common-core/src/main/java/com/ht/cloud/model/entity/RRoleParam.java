@@ -2,6 +2,7 @@ package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.model.enums.PermissionTypeEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
@@ -48,6 +49,11 @@ public class RRoleParam implements Serializable {
      * 是否为自定义参数
      */
     private boolean customized;
+
+    /**
+     * 权限类型
+     */
+    private PermissionTypeEnum type;
 
     public RRoleParam(Long roleId, Long satelliteId, Long paramId) {
         super();
