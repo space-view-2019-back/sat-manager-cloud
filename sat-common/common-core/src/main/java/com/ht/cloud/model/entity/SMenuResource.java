@@ -3,6 +3,7 @@ package com.ht.cloud.model.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.ht.cloud.utils.StrUtil;
 import lombok.*;
 
 import java.io.Serializable;
@@ -70,5 +71,7 @@ public class SMenuResource implements Serializable {
      */
     private String resourceCode;
 
-
+    public String permissionKey() {
+        return StrUtil.permissionKey(interfaceUrl, satelliteId);
+    }
 }

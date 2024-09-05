@@ -19,17 +19,12 @@
         <module>sat-telemetry</module>
         <module>sat-data-transmission</module>
         <module>sat-instruction</module>
-        <module>sat-data-migrate</module>
         <module>sat-customized-23</module>
-        <module>sat-image-processor</module>
         <module>sat-space-dynamics</module>
-        <module>sat-data-monitor</module>
-        <module>sat-data-forward</module>
-        <module>sat-ait</module>
         <module>sat-ais-monitor</module>
         <module>sat-ais-handle</module>
-        <module>sat-param-parse-26</module>
-        <module>sat-data-monitor-23</module>
+        <module>sat-data-migrate</module>
+        <module>sat-service-suite</module>
     </modules>
 
     <parent>

@@ -97,4 +97,13 @@ public class StrUtil extends cn.hutool.core.util.StrUtil {
     public static int byteLength(String data) {
         return data.length() / 2;
     }
+
+    public static String permissionKey(String apiUrl, Long satelliteId) {
+        return String.format("%s@%s", apiUrl, satelliteId);
+    }
+
+    public static String permissionKey(String apiUrl) {
+        return permissionKey(apiUrl, null);
+    }
+
 }

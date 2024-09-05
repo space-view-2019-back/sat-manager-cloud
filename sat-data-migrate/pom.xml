@@ -3,13 +3,14 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <artifactId>sat-manager-cloud</artifactId>
         <groupId>com.ht.cloud</groupId>
+        <artifactId>sat-service-suite</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>sat-data-migrate</artifactId>
+    <description>遥测包和遥测数据入库及表创建</description>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
@@ -42,7 +43,7 @@
             <artifactId>sqljdbc4</artifactId>
             <version>4.0</version>
             <scope>system</scope>
-            <systemPath>${pom.basedir}/src/main/resources/lib/sqljdbc4-4.0.jar</systemPath>
+            <systemPath>src/main/resources/lib/sqljdbc4-4.0.jar</systemPath>
         </dependency>
 
         <!-- TDengine Driver-->
