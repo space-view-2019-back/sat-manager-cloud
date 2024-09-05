@@ -23,7 +23,6 @@
         <module>sat-ait</module>
         <module>sat-param-parse-26</module>
         <module>sat-data-monitor-23</module>
-        <module>sat-data-migrate</module>
     </modules>
 
 
