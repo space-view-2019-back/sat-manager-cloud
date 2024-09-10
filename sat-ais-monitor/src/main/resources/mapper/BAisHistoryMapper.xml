@@ -12,8 +12,7 @@
         source_type,
         create_time,
         last_push_time,
-        valid,
-        ( SELECT cn_name FROM b_satellite WHERE ID = satellite_id ) AS sateName
+        valid
         FROM
         b_ais_history
         <where>

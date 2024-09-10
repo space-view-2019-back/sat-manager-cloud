@@ -74,7 +74,7 @@ public class ServiceUtil {
         initTempPath();
         initAisThreadMap();
         initTcpClient();
-        aisPushHistoryService.pushExceptionData();
+//        aisPushHistoryService.pushExceptionData();
         initHandleQueue();
     }
 

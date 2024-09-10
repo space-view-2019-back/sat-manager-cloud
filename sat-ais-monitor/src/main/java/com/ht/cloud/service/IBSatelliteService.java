@@ -6,6 +6,7 @@ import com.ht.cloud.model.bo.ais.AisExtractConfig;
 import com.ht.cloud.model.entity.BSatellite;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * <p>
@@ -26,4 +27,6 @@ public interface IBSatelliteService extends IService<BSatellite> {
     CxwPushConfig getCxyPushConfig();
 
     void updateCxyPushConfig(CxwPushConfig pushDto);
+
+    Map<Long, String> getSatelliteNameMap();
 }

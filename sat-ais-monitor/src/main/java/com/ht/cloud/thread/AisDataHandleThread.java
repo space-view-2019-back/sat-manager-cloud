@@ -80,6 +80,7 @@ public class AisDataHandleThread extends Thread {
             String errorMsg = "文件过小，不做处理";
             log.error("{} ### {}", aisFile.getName(), errorMsg);
             aisHistory.setValid(Boolean.FALSE);
+            aisHistory.setLastPushTime(aisHistory.getCreateTime());
         }
         ServiceUtil.instance.getAisHistoryService().save(aisHistory);
         if (!errorData) {

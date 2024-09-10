@@ -17,6 +17,7 @@ import com.ht.cloud.model.enums.AisPushStatusEnum;
 import com.ht.cloud.model.enums.FileTypeEnum;
 import com.ht.cloud.service.IBAisHistoryService;
 import com.ht.cloud.service.IBFtpConfigService;
+import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRAisPushHistoryService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.ServiceUtil;
@@ -52,6 +53,9 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
     @Autowired
     public BAisHistoryMapper aisHistoryMapper;
 
+    @Autowired
+    public IBSatelliteService satelliteService;
+
     @Override
     public void pushOhx(BAisHistory ohxHistory, File aisFile) {
         try {
@@ -81,6 +85,7 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
         Page<BAisHistory> historyPage = aisHistoryMapper.listPage(queryDto);
         List<BAisHistory> historyList = historyPage.getRecords();
         if (CollectionUtil.isNotEmpty(historyList)) {
+            Map<Long, String> sateNameMap = satelliteService.getSatelliteNameMap();
             List<Long> historyIdList = historyList.stream().map(BAisHistory::getId).collect(Collectors.toList());
             Map<Long, List<RAisPushHistory>> aisPushMap = aisPushHistoryService.lambdaQuery().in(RAisPushHistory::getHistoryId, historyIdList)
                     .eq(ObjectUtil.isNotNull(queryDto.getPushChannel()), RAisPushHistory::getPushChannel, queryDto.getPushChannel())
@@ -89,6 +94,7 @@ public class BAisHistoryServiceImpl extends ServiceImpl<BAisHistoryMapper, BAisH
                     .list().stream().collect(Collectors.groupingBy(RAisPushHistory::getHistoryId));
             List<RAisPushHistory> emptyList = new ArrayList<>();
             historyList.forEach(aisHistory -> {
+                aisHistory.setSateName(sateNameMap.get(aisHistory.getSatelliteId()));
                 aisHistory.setAisPushChannelMap(
                         aisPushMap.getOrDefault(aisHistory.getId(), emptyList).stream().collect(Collectors.groupingBy(RAisPushHistory::getPushChannel)));
             });

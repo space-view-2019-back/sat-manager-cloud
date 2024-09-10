@@ -1,14 +1,21 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.model.bo.CommonResponse;
-import com.ht.cloud.model.dto.ship.QueryAreaShipDto;
+import com.ht.cloud.model.dto.QueryDayTotalDto;
+import com.ht.cloud.model.dto.ship.QueryAisTrack;
+import com.ht.cloud.model.dto.ship.QueryShipAreaDto;
 import com.ht.cloud.model.entity.BVoyageData;
 import com.ht.cloud.model.entity.BVoyagePointData;
+import com.ht.cloud.model.vo.GeoJsonVo;
+import com.ht.cloud.model.vo.ship.AisTrackVo;
 import com.ht.cloud.model.vo.ship.ShipInfoVo;
 import com.ht.cloud.model.vo.ship.ShipPointVo;
 import com.ht.cloud.service.IBVoyageDataService;
+import com.ht.cloud.service.IBVoyageGpsDataService;
 import com.ht.cloud.service.IBVoyagePointDataService;
+import com.ht.cloud.utils.JacksonUtil;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -32,6 +39,9 @@ public class BVoyageDataController {
 
     @Autowired
     private IBVoyagePointDataService voyagePointDataService;
+
+    @Autowired
+    private IBVoyageGpsDataService voyageGpsDataService;
 
     /**
      * 检索船只信息
@@ -62,7 +72,14 @@ public class BVoyageDataController {
      */
 
     @PostMapping("queryArea")
-    public CommonResponse<List<ShipPointVo>> queryArea(@RequestBody @Valid QueryAreaShipDto areaShipDto) {
+    public CommonResponse<List<ShipPointVo>> queryArea(@RequestBody @Valid QueryShipAreaDto areaShipDto) {
+        if (StrUtil.isNotBlank(areaShipDto.getGeom())) {
+            GeoJsonVo geoJson = JacksonUtil.parseObject(areaShipDto.getGeom(), GeoJsonVo.class);
+            if (ObjectUtil.isNull(geoJson)
+                    || null == geoJson.getCoordinates()) {
+                return CommonResponse.error("geom 错误！");
+            }
+        }
         return CommonResponse.success(voyageDataService.queryArea(areaShipDto));
     }
 
@@ -85,4 +102,29 @@ public class BVoyageDataController {
         }
         return CommonResponse.success(voyageData);
     }
+
+    /**
+     * 单船轨迹查询
+     *
+     * @param query
+     * @return
+     */
+    @PostMapping("/searchTrack")
+    public CommonResponse<List<AisTrackVo>> searchTrack(@Valid @RequestBody QueryAisTrack query) {
+        return CommonResponse.success(voyageGpsDataService.searchTrack(query));
+    }
+
+
+    /**
+     * 每日统计
+     *
+     * @param queryDto
+     * @return
+     */
+    @PostMapping("/dayTotal")
+    public CommonResponse<List<ShipPointVo>> dayTotal(@RequestBody @Valid QueryDayTotalDto queryDto) {
+        return CommonResponse.success(voyageGpsDataService.dayTotal(queryDto));
+    }
+
+
 }

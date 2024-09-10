@@ -15,6 +15,7 @@ import com.ht.cloud.model.dto.push.AisPushTotalDto;
 import com.ht.cloud.model.entity.BAisHistory;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.RAisPushHistory;
+import com.ht.cloud.model.enums.AisPushChannelEnum;
 import com.ht.cloud.model.enums.AisPushStatusEnum;
 import com.ht.cloud.model.vo.TimeRangeVO;
 import com.ht.cloud.model.vo.push.AisPushTotalDetailVo;
@@ -172,6 +173,7 @@ public class RAisPushHistoryServiceImpl extends ServiceImpl<RAisPushHistoryMappe
         if (ObjectUtil.isNull(aisPushHistory)) {
             throw new InvalidParamException("ID错误" + pushDto.getDataId());
         }
+
         switch (aisPushHistory.getPushChannel()) {
             case PUSH_CXY -> {
                 if (pushDto.isResetPush()) {
@@ -200,7 +202,7 @@ public class RAisPushHistoryServiceImpl extends ServiceImpl<RAisPushHistoryMappe
 
     @Override
     public void pushExceptionData() {
-        lambdaQuery().ne(RAisPushHistory::getPushStatus, AisPushStatusEnum.SUCCESS).orderByAsc(RAisPushHistory::getPushTime).list()
+        lambdaQuery().ne(RAisPushHistory::getPushStatus, AisPushStatusEnum.SUCCESS).eq(RAisPushHistory::getPushChannel, AisPushChannelEnum.PUSH_CXY).orderByAsc(RAisPushHistory::getPushTime).list()
                 .forEach(aisPushHistory -> {
                     aisPushHistory.setPushStartIdx(aisPushHistory.getPushEndIdx());
                     aisPushHistory.appendDesc("服务重启续推,下标_" + aisPushHistory.getPushEndIdx());

@@ -1,12 +1,14 @@
 package com.ht.cloud.service.impl;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BVoyageDataMapper;
-import com.ht.cloud.model.dto.ship.QueryAreaShipDto;
+import com.ht.cloud.model.dto.ship.QueryShipAreaDto;
 import com.ht.cloud.model.entity.BVoyageData;
 import com.ht.cloud.model.vo.ship.ShipInfoVo;
 import com.ht.cloud.model.vo.ship.ShipPointVo;
 import com.ht.cloud.service.IBVoyageDataService;
+import com.ht.cloud.utils.CollectionUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -34,8 +36,15 @@ public class BVoyageDataServiceImpl extends ServiceImpl<BVoyageDataMapper, BVoya
     }
 
     @Override
-    public List<ShipPointVo> queryArea(QueryAreaShipDto areaShipDto) {
-        areaShipDto.setRandPoint((18 - areaShipDto.getZoom()) * 11);
-        return voyageDataMapper.queryArea(areaShipDto).stream().peek(ShipPointVo::splitInfo).collect(Collectors.toList());
+    public List<ShipPointVo> queryArea(QueryShipAreaDto areaShipDto) {
+//        areaShipDto.setRandPoint((18 - areaShipDto.getZoom()) * 11);
+        if (ObjectUtil.hasNull(areaShipDto.getSlEnd(), areaShipDto.getSlStart())) {
+            areaShipDto.setSlEnd(null);
+            areaShipDto.setSlStart(null);
+        }
+        if (CollectionUtil.isEmpty(areaShipDto.getStList())) {
+            areaShipDto.setStList(null);
+        }
+        return voyageDataMapper.queryArea(areaShipDto);
     }
 }
