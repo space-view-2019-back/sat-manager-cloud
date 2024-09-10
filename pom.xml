@@ -23,6 +23,7 @@
         <module>sat-space-dynamics</module>
         <module>sat-ais-monitor</module>
         <module>sat-ais-handle</module>
+        <module>sat-data-migrate</module>
         <module>sat-service-suite</module>
     </modules>
 
