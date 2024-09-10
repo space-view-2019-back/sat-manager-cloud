@@ -7,6 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * <p>
@@ -27,5 +28,7 @@ public class QueryDayTotalDto {
     @NotNull
     private Long satelliteId;
 
+    private LocalDateTime sTime;
+    private LocalDateTime eTime;
 
 }

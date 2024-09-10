@@ -2,4 +2,31 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.ht.cloud.dao.mapper.BVoyageGpsDataMapper">
 
+    <select id="searchTrack" resultType="com.ht.cloud.model.vo.ship.AisTrackVo">
+        select latitude  as lat,
+               longitude as lon, timestamp, track_direction as td, ship_speed as ss
+        from b_voyage_gps_data
+        where mmsi = #{query.mmsi}
+          and timestamp BETWEEN #{query.startDate}
+          and #{query.endDate}
+        order by timestamp asc
+    </select>
+
+    <select id="dayTotal" resultType="com.ht.cloud.model.vo.ship.ShipPointVo">
+        select bvpd.mmsi,
+               bvpd.latitude            as lat,
+               bvpd.longitude           as lng,
+               bvpd.track_direction     as td,
+               (SELECT (COALESCE(ship_name, '未定义')) || '@' || ship_type
+                from b_voyage_data
+                where mmsi = bvpd.mmsi) as ship
+        FROM (select bvpds.mmsi,
+                     MAX(timestamp) AS max_time
+              from b_voyage_gps_data bvpds
+              where bvpds.timestamp BETWEEN #{query.sTime} and #{query.eTime}
+                and bvpds.satellite_id = #{query.satelliteId}
+              GROUP BY bvpds.mmsi) tem
+                 inner JOIN b_voyage_gps_data bvpd ON bvpd.mmsi = tem.mmsi AND bvpd.timestamp = tem.max_time
+    </select>
+
 </mapper>

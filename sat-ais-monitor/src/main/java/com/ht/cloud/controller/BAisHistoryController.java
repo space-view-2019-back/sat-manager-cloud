@@ -11,12 +11,14 @@ import com.ht.cloud.service.IBAisHistoryService;
 import com.ht.cloud.service.IRAisPushHistoryService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 
+@Slf4j
 @RestController
 @RequestMapping("/aisHistory")
 public class BAisHistoryController {
@@ -40,7 +42,19 @@ public class BAisHistoryController {
     public CommonResponse<AisExtractResult> aisParseDetail(@RequestParam(value = "historyId") Long historyId) {
         List<RAisPushHistory> aisPushHistoryList = aisPushHistoryService.lambdaQuery()
                 .select(RAisPushHistory::getAisTotalInfo).eq(RAisPushHistory::getHistoryId, historyId).eq(RAisPushHistory::getPushChannel, AisPushChannelEnum.PUSH_DFH).list();
+        if (CollectionUtil.isEmpty(aisPushHistoryList)) {
+            return CommonResponse.errorMsg("错误historyId：" + historyId);
+        }
         return CommonResponse.success(JacksonUtil.parseObject(aisPushHistoryList.getFirst().getAisTotalInfo(), AisExtractResult.class));
+    }
+
+    @PostMapping(value = "/getDownloadUrl")
+    public CommonResponse<String> getDownloadUrl(@RequestParam(value = "dataId") Long dataId) {
+        List<RAisPushHistory> aisPushHistoryList = aisPushHistoryService.lambdaQuery().select(RAisPushHistory::getPushObsPath).eq(RAisPushHistory::getId, dataId).list();
+        if (CollectionUtil.isEmpty(aisPushHistoryList)) {
+            return CommonResponse.errorMsg("错误dataId：" + dataId);
+        }
+        return CommonResponse.success("https://qxsj-plat-ais.obs.cn-south-1.myhuaweicloud.com/" + aisPushHistoryList.getFirst().getPushObsPath());
     }
 
 }

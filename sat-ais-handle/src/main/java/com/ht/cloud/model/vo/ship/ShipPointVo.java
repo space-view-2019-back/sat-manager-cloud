@@ -53,9 +53,11 @@ public class ShipPointVo {
     private String ship;
 
     public void splitInfo() {
-        String[] infos = ship.split(StrUtil.AT);
-        sn = infos[0];
-        st = infos[1];
+        if (StrUtil.isNotBlank(ship)) {
+            String[] infos = ship.split(StrUtil.AT);
+            sn = infos[0];
+            st = infos[1];
+        }
     }
 
 }

@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * <p>
@@ -61,5 +63,10 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
     @Override
     public void updateCxyPushConfig(CxwPushConfig pushDto) {
         satelliteMapper.updateCxyPushConfig(JacksonUtil.toJsonString(pushDto));
+    }
+
+    @Override
+    public Map<Long, String> getSatelliteNameMap() {
+        return satelliteMapper.getSatelliteNameList().stream().collect(Collectors.toMap(BSatellite::getId, BSatellite::getCnName));
     }
 }

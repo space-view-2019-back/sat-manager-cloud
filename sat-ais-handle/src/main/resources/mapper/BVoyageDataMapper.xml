@@ -19,20 +19,47 @@
 
     <select id="queryArea" resultType="com.ht.cloud.model.vo.ship.ShipPointVo">
         select bvpd.mmsi,
-               bvpd.latitude                                                                                          as lat,
-               bvpd.longitude                                                                                         as lng,
-               bvpd.track_direction                                                                                   as td,
-               (select (COALESCE(ship_name, '未定义')) || '@' || ship_type
-                from b_voyage_data
-                where mmsi = bvpd.mmsi)                                                                               as ship
+        bvpd.latitude as lat,
+        bvpd.longitude as lng,
+        bvpd.track_direction as td,
+        COALESCE(bvd. ship_name, '未定义') as sn,
+        bvd.ship_type as st
         from b_voyage_point_data bvpd
-        where exist_ship = true
-          and ST_Contains(
+        inner join b_voyage_data bvd
+        on bvd.mmsi = bvpd.mmsi
+        <if test="query.slStart != null">
+            and bvd.length BETWEEN #{query.slStart} and #{query.slEnd}
+        </if>
+        <if test="query.dest != null">
+            and bvd.destination ~ #{query.dest}
+        </if>
+        <if test="query.stList != null">
+            and bvd.ship_type in
+            <foreach collection='query.stList' item='id' open='(' separator=',' close=')'>
+                #{id}
+            </foreach>
+        </if>
+        where
+        <choose>
+            <when test="@cn.hutool.core.util.StrUtil@isNotBlank(query.geom)">
+                ST_Contains(st_setsrid(ST_GeomFromGeoJSON(#{query.geom}),4326),bvpd.geom)
+            </when>
+            <otherwise>
+                ST_Contains(
                 ST_MakeEnvelope(#{query.ldPoint[0]}, #{query.ldPoint[1]}, #{query.ruPoint[0]}, #{query.ruPoint[1]},
-                                4326), geom)
-            limit ${query.randPoint}
-
+                4326), geom)
+            </otherwise>
+        </choose>
+        <if test="query.moored != null">
+            <choose>
+                <when test="query.moored ">
+                    and bvpd.ship_speed = 0
+                </when>
+                <otherwise>
+                    and bvpd.ship_speed > 0
+                </otherwise>
+            </choose>
+        </if>
     </select>
-
 
 </mapper>

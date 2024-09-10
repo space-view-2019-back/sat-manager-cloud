@@ -2,7 +2,7 @@ package com.ht.cloud.dao.mapper;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.ht.cloud.model.dto.ship.QueryAreaShipDto;
+import com.ht.cloud.model.dto.ship.QueryShipAreaDto;
 import com.ht.cloud.model.entity.BVoyageData;
 import com.ht.cloud.model.vo.ship.ShipPointVo;
 import org.apache.ibatis.annotations.Param;
@@ -22,5 +22,5 @@ public interface BVoyageDataMapper extends BaseMapper<BVoyageData> {
 
     List<BVoyageData> queryShip(@Param("item") String item);
 
-    List<ShipPointVo> queryArea(@Param("query") QueryAreaShipDto areaShipDto);
+    List<ShipPointVo> queryArea(@Param("query") QueryShipAreaDto areaShipDto);
 }
