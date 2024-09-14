@@ -117,8 +117,8 @@ public class CRTInstructionData {
         String checkSum = StrUtil.concat(false, result);
         /* 按位取反后加1 */
         String checkSumBin = HexUtil.toFixedLengthBinString(Long.parseLong(checkSum, 16), checkSum.length() << 2);
-        String reversedBin = HexUtil.reverseBit(checkSumBin);
-        long longCheckSum = Long.parseLong(reversedBin, 2) + 1;// 按位取反后加1
+        String invertedBinaryString = HexUtil.invertBinaryString(checkSumBin);
+        long longCheckSum = Long.parseLong(invertedBinaryString, 2) + 1;// 按位取反后加1
         /* 转16进制并返回 */
         return HexUtil.toFixedLengthHexString(longCheckSum, 8);
     }

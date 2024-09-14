@@ -72,8 +72,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * hex To byte array double[].
      */
     public static double[] hexToDouble8(String hexString) {
-        hexString = hexString.toLowerCase();
-        final double[] intArray = new double[hexString.length() / 2];
+        final double[] intArray = new double[hexString.length() >> 1];
         int index = 0;
         for (int i = 0; i < hexString.length(); i = i + 2) {
             intArray[index] = hexToInt(hexString.substring(i, i + 2));
@@ -347,16 +346,17 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 二进制字符串按位取反
+     * 对二进制字符串的每一位进行取反操作
+     *
+     * @param binStr 要取反的二进制字符串
+     * @return 取反后的二进制字符串
      */
-    public static String reverseBit(String binStr) {
-        char[] charArray = binStr.toCharArray();
-        char[] temp = {'1', '0'};
-
-        for (int i = 0, len = binStr.length(); i < len; i++) {
-            charArray[i] = temp[(int) charArray[i] - (int) '0'];
+    public static String invertBinaryString(String binStr) {
+        char[] chars = binStr.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            chars[i] = (chars[i] == '0') ? '1' : '0';
         }
-        return new String(charArray);
+        return new String(chars);
     }
 
     /**
@@ -389,10 +389,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 高低位反转
+     * 高低位反转十六进制字符串
      *
-     * @param hex 十六进制字符串
-     * @return
+     * @param hex 要反转的十六进制字符串
+     * @return 反转后的十六进制字符串
      */
     public static String reverseHex(String hex) {
         char[] charArray = hex.toCharArray();
