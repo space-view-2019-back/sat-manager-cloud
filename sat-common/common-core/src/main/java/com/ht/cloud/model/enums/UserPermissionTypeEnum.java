@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @AllArgsConstructor
-public enum PermissionTypeEnum {
+public enum UserPermissionTypeEnum {
 
     RESOURCE(1, "资源"),
     SATELLITE(2, "卫星"),
@@ -27,9 +27,9 @@ public enum PermissionTypeEnum {
     private String desc;
 
     @JsonCreator
-    public static PermissionTypeEnum getEnum(Integer type) {
-        PermissionTypeEnum[] enums = PermissionTypeEnum.values();
-        for (PermissionTypeEnum temp : enums) {
+    public static UserPermissionTypeEnum getEnum(Integer type) {
+        UserPermissionTypeEnum[] enums = UserPermissionTypeEnum.values();
+        for (UserPermissionTypeEnum temp : enums) {
             if (temp.getType().equals(type)) {
                 return temp;
             }

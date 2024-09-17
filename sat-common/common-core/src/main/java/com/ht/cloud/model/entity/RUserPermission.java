@@ -2,8 +2,8 @@ package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.ht.cloud.model.enums.PermissionTypeEnum;
 import com.ht.cloud.model.enums.UserPermissionModifyTypeEnum;
+import com.ht.cloud.model.enums.UserPermissionTypeEnum;
 import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -39,7 +39,7 @@ public class RUserPermission implements Serializable {
     /**
      * 1-资源 2-卫星 3-参数
      */
-    private PermissionTypeEnum type;
+    private UserPermissionTypeEnum type;
 
     /**
      * 资源id/参数id
