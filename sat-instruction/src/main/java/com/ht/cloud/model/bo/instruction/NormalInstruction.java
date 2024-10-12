@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.BDataBlockTypeDetail;
 import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
+import com.ht.cloud.model.enums.DataBlockValueType;
 import com.ht.cloud.model.enums.RadixEnum;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.*;
@@ -336,15 +337,15 @@ public class NormalInstruction extends BaseInstruction {
             LinkedHashMap<Integer, List<DataBlockContent>> dataBlockContentGroupMap = new LinkedHashMap<>();
             AtomicInteger byteTotalAtomic = new AtomicInteger(0), insGroupAtomic = new AtomicInteger(1);
             dataBlockContentGroupMap.put(insGroupAtomic.get(), new ArrayList<>());
-            blockTypeDetailList.forEach(blockTypeDetail -> {
+            for (int idx = 0; idx < blockTypeDetailList.size(); idx++) {
+                BDataBlockTypeDetail  blockTypeDetail = blockTypeDetailList.get(idx);
                 Long blockTypeDetailId = blockTypeDetail.getId();
                 Integer groupId = insGroupAtomic.get();
-                if (byteTotalAtomic.get() + blockTypeDetail.getByteLength() > splitSize) {
+                if (byteTotalAtomic.addAndGet(blockTypeDetail.getByteLength()) > splitSize && idx > 0) {
                     groupId = insGroupAtomic.incrementAndGet();
                     dataBlockContentGroupMap.put(groupId, new ArrayList<>());
-                    byteTotalAtomic.set(0);
+                    byteTotalAtomic.set(blockTypeDetail.getByteLength());
                 }
-                byteTotalAtomic.addAndGet(blockTypeDetail.getByteLength());
 
                 int hexLen = blockTypeDetail.getByteLength() << 1;
                 String content = null;
@@ -378,6 +379,9 @@ public class NormalInstruction extends BaseInstruction {
                             }
                         }
                         content = selectedOption;
+                        if(content.length() != hexLen){
+                            content = StrUtil.padAfter(content.toUpperCase(), hexLen, valueDefault.substring(0,1));
+                        }
                     }
                     case DATA_BLOCK -> {
                         // 数据块(这种必须填写完整)
@@ -415,12 +419,13 @@ public class NormalInstruction extends BaseInstruction {
                     throw new RuntimeException("【输入数据】不满足正在表达式， " + blockTypeDetail.getDescription() + " >>>>>   " + blockTypeDetail.getValueRegex());
                 }
                 DataBlockContent dataBlockContent = new DataBlockContent(categoryType.getChannelCode(), insBaseTime + offsetTime, content, blockTypeDetail.getDescription(), generateFormat);
+                dataBlockContent.setValueType(blockTypeDetail.getValueType());
                 dataBlockContentGroupMap.get(groupId).add(dataBlockContent);
                 dataBlockContentGroupMap.get(groupId).forEach(item -> item.setGenerateFormat(dataBlockContent.getGenerateFormat()));
                 if (ObjectUtil.isNotNull(categoryType.getApplicationId()) && idSelectedOptionMap.containsKey(blockTypeDetailId)) {
                     dataBlockContent.setApplicationId(categoryType.getApplicationId());
                 }
-            });
+            }
             typeIdContentGroupMap.put(categoryType.getTypeId(), dataBlockContentGroupMap);
         }
         return this.generateTmpDataBlock(typeIdContentGroupMap);
@@ -443,7 +448,6 @@ public class NormalInstruction extends BaseInstruction {
         });
         log.info("==>> {}", JacksonUtil.toJsonString(insList));
         return CollectionUtil.join(insList, StrUtil.AT);
-
     }
 
     private String generateTmpLoadDataBlock(List<DataBlockContent> dataBlockContentList) {
@@ -479,11 +483,29 @@ public class NormalInstruction extends BaseInstruction {
     }
 
     public String generateTmpDataBlock(List<DataBlockContent> dataBlockContentList) {
+        List<DataBlockContent> calcDataBlockContentList = new ArrayList<>();
+
+        StringBuffer dataBuffer = new StringBuffer();
+        //判断是否有【数据块】需要切割，如果没有，进行数据块拼接
+        dataBlockContentList.forEach(dataBlockContent->{
+            if(DataBlockValueType.DATA_BLOCK.equals(dataBlockContent.getValueType())){
+                calcDataBlockContentList.add(new DataBlockContent(dataBuffer.toString(), dataBlockContent.getApplicationId()));
+                dataBuffer.setLength(0);
+                calcDataBlockContentList.add(dataBlockContent);
+            }else {
+                dataBuffer.append(dataBlockContent.getContent());
+            }
+        });
+        //剩余数据拼接
+        if(dataBuffer.length() != 0){
+            calcDataBlockContentList.add(new DataBlockContent(dataBuffer.toString(), dataBlockContentList.getLast().getApplicationId()));
+            dataBuffer.setLength(0);
+        }
+
         DataBlockContent current = dataBlockContentList.get(0);
         StringBuilder blockContentBuffer = new StringBuilder();
-
         //程控数据块拼接
-        dataBlockContentList.forEach(dataBlockContent -> {
+        calcDataBlockContentList.forEach(dataBlockContent -> {
             /**
              * 拼接格式：
              * 虚拟信道识别字(1-Byte)
@@ -498,11 +520,10 @@ public class NormalInstruction extends BaseInstruction {
             blockContent.append(HexUtil.toFixedLengthHexString(getDataBlockLength(blockByteSize), 2));
             blockContent.append(dataBlockContent.getContent());
             blockContentBuffer.append(blockContent);
-
         });
 
 //        int blockNum = 1;
-        String insNum = HexUtil.toFixedLengthHexString(dataBlockContentList.size(), 2); // 指令条数
+        String insNum = HexUtil.toFixedLengthHexString(calcDataBlockContentList.size(), 2); // 指令条数
         String sign = "4F"; // 程控指令块标识
         /* 数据块程控指令标识
          + 本次上注有效字节数(1-Byte)

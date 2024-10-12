@@ -7,6 +7,7 @@ import com.ht.cloud.model.entity.BInstructionBlockCategoryDetail;
 import com.ht.cloud.model.entity.RDataBlockInstructionCategoryType;
 import com.ht.cloud.model.entity.RTemplateBlockCategory;
 import com.ht.cloud.model.enums.CustomBlockGenerateFormat;
+import com.ht.cloud.model.enums.DataBlockValueType;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.utils.StrUtil;
 import lombok.AllArgsConstructor;
@@ -261,6 +262,11 @@ public abstract class BaseInstruction {
         private CustomBlockGenerateFormat generateFormat;
 
         /**
+         * 字段類型，用於數據庫組轉，这个字段目前只用在TMP系列上
+         */
+        private DataBlockValueType valueType;
+
+        /**
          * 申请ID
          */
         @TableField(exist = false)
@@ -278,6 +284,11 @@ public abstract class BaseInstruction {
             this.content = content;
             this.desc = desc;
             this.generateFormat = generateFormat;
+        }
+
+        public DataBlockContent(String content, Long applicationId) {
+            this.content = content;
+            this.applicationId = applicationId;
         }
     }
 
