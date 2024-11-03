@@ -72,8 +72,7 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      * hex To byte array double[].
      */
     public static double[] hexToDouble8(String hexString) {
-        hexString = hexString.toLowerCase();
-        final double[] intArray = new double[hexString.length() / 2];
+        final double[] intArray = new double[hexString.length() >> 1];
         int index = 0;
         for (int i = 0; i < hexString.length(); i = i + 2) {
             intArray[index] = hexToInt(hexString.substring(i, i + 2));
@@ -105,134 +104,111 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
      */
     public static String hex2Bin(String hex) {
         final int len = hex.length();
-        final char[] hexChars = hex.toCharArray();
         final char[] binChars = new char[len << 2];
-        for (int i = 0, j = 0; i < len; i++, j += 4) {
-            final char c = hexChars[i];
+
+        for (int i = 0, j = 0; i < len; i++) {
+            final int c = hex.charAt(i);
             switch (c) {
-                case '0': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '0';
-                    break;
+                case 48 -> { // '0'
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
                 }
-                case '1': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '1';
-                    break;
+                case 49 -> { // '1'
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
                 }
-                case '2': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '0';
-                    break;
+                case 50 -> { // '2'
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
                 }
-                case '3': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '1';
-                    break;
+                case 51 -> { // '3'
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
                 }
-                case '4': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '0';
-                    break;
+                case 52 -> { // '4'
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
                 }
-                case '5': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '1';
-                    break;
+                case 53 -> { // '5'
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
                 }
-                case '6': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '0';
-                    break;
+                case 54 -> { // '6'
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
                 }
-                case '7': {
-                    binChars[j] = '0';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '1';
-                    break;
+                case 55 -> { // '7'
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
                 }
-                case '8': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '0';
-                    break;
+                case 56 -> { // '8'
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
                 }
-                case '9': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '1';
-                    break;
+                case 57 -> { // '9'
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
                 }
-                case 'A':
-                case 'a': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '0';
-                    break;
+                case 65, 97 -> { // 'A', 'a'
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
                 }
-                case 'B':
-                case 'b': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '0';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '1';
-                    break;
+                case 66, 98 -> { // 'B', 'b'
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
                 }
-                case 'C':
-                case 'c': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '0';
-                    break;
+                case 67, 99 -> { // 'C', 'c'
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '0';
                 }
-                case 'D':
-                case 'd': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '0';
-                    binChars[j + 3] = '1';
-                    break;
+                case 68, 100 -> { // 'D', 'd'
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
+                    binChars[j++] = '1';
                 }
-                case 'E':
-                case 'e': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '0';
-                    break;
+                case 69, 101 -> { // 'E', 'e'
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '0';
                 }
-                case 'F':
-                case 'f': {
-                    binChars[j] = '1';
-                    binChars[j + 1] = '1';
-                    binChars[j + 2] = '1';
-                    binChars[j + 3] = '1';
-                    break;
+                case 70, 102 -> { // 'F', 'f'
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
+                    binChars[j++] = '1';
                 }
             }
         }
         return new String(binChars);
     }
-
 
     private static final int[] HEX_DIGITS = new int['F' + 1];
 
@@ -347,16 +323,17 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 二进制字符串按位取反
+     * 对二进制字符串的每一位进行取反操作
+     *
+     * @param binStr 要取反的二进制字符串
+     * @return 取反后的二进制字符串
      */
-    public static String reverseBit(String binStr) {
-        char[] charArray = binStr.toCharArray();
-        char[] temp = {'1', '0'};
-
-        for (int i = 0, len = binStr.length(); i < len; i++) {
-            charArray[i] = temp[(int) charArray[i] - (int) '0'];
+    public static String invertBinaryString(String binStr) {
+        char[] chars = binStr.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            chars[i] = (chars[i] == '0') ? '1' : '0';
         }
-        return new String(charArray);
+        return new String(chars);
     }
 
     /**
@@ -389,10 +366,10 @@ public class HexUtil extends cn.hutool.core.util.HexUtil {
     }
 
     /**
-     * 高低位反转
+     * 高低位反转十六进制字符串
      *
-     * @param hex 十六进制字符串
-     * @return
+     * @param hex 要反转的十六进制字符串
+     * @return 反转后的十六进制字符串
      */
     public static String reverseHex(String hex) {
         char[] charArray = hex.toCharArray();

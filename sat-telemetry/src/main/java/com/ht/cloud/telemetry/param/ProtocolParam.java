@@ -325,15 +325,20 @@ public class ProtocolParam {
                 secondPoint = curvePoints.get(bCurvePointXIndex + 1);
             } else {// 若匹配到的不是第一个点
                 // 取相近点
-                BCurvePoint point = curvePoints.get(bCurvePointXIndex);
-                BCurvePoint point1 = curvePoints.get(bCurvePointXIndex - 1);
-                BCurvePoint point2 = curvePoints.get(bCurvePointXIndex + 1);
-                if (point.getPointX() - point1.getPointX() < point2.getPointX() - point.getPointX()) {
-                    firstPoint = point1;
-                    secondPoint = point;
-                } else {
-                    firstPoint = point;
-                    secondPoint = point2;
+                try {
+                    BCurvePoint point = curvePoints.get(bCurvePointXIndex);
+                    BCurvePoint point1 = curvePoints.get(bCurvePointXIndex - 1);
+                    BCurvePoint point2 = curvePoints.get(bCurvePointXIndex + 1);
+                    if (point.getPointX() - point1.getPointX() < point2.getPointX() - point.getPointX()) {
+                        firstPoint = point1;
+                        secondPoint = point;
+                    } else {
+                        firstPoint = point;
+                        secondPoint = point2;
+                    }
+                }catch (Exception e){
+                    log.error("异常 {}",param.getParaCode());
+                    throw  e;
                 }
             }
             double valueEachPear = (secondPoint.getPointY() - firstPoint.getPointY()) / (secondPoint.getPointX() - firstPoint.getPointX());

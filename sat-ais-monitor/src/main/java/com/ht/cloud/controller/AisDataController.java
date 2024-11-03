@@ -30,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
+/**
+ * 处理 AIS 数据相关的请求，包括数据推送和测试数据初始化等操作。
+ */
 @Slf4j
 @RestController
 @RequestMapping("/aisData")
@@ -38,6 +41,12 @@ public class AisDataController {
     @Autowired
     public IBSatelliteService satelliteService;
 
+    /**
+     * 处理通过 OBS 推送的 AIS 数据。
+     *
+     * @param obsAisDto 包含 AIS 数据的 DTO 对象
+     * @return 返回一个表示操作结果的通用响应对象
+     */
     @PostMapping("/pushByObs")
     public CommonResponse<?> pushByObs(@RequestBody @Valid PushObsAisDto obsAisDto) {
         log.info("playbackByObs AIS数据  ####{}", JacksonUtil.toJsonString(obsAisDto));
@@ -49,11 +58,22 @@ public class AisDataController {
         return CommonResponse.success();
     }
 
+    /**
+     * 验证 TCP 连接的状态。
+     *
+     * @return 返回一个表示连接状态的通用响应对象
+     */
     @GetMapping("/validTcp")
     public CommonResponse<?> validTcp() {
         return CommonResponse.success(!ServiceUtil.instance.getCxwNettyClient().isConnectInterrupted());
     }
 
+    /**
+     * 处理通过远程文件上传的 AIS 数据。
+     *
+     * @param file 上传的文件
+     * @return 返回一个表示操作结果的通用响应对象
+     */
     @RequestMapping("/pushByRemoteFile")
     public CommonResponse<?> pushByRemoteFile(@RequestParam MultipartFile file) {
         AisExtractConfig aisExtractConfig = satelliteService.getAisExtractConfig(file.getOriginalFilename());
@@ -71,7 +91,11 @@ public class AisDataController {
         return CommonResponse.success();
     }
 
-
+    /**
+     * 触发测试数据的推送，并验证 TCP 连接的状态。
+     *
+     * @return 返回一个表示操作结果的通用响应对象
+     */
     @GetMapping("/pushTestData")
     public CommonResponse<?> pushTestData() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
@@ -80,6 +104,9 @@ public class AisDataController {
         return CommonResponse.success(!ServiceUtil.instance.getCxwNettyClient().isConnectInterrupted());
     }
 
+    /**
+     * 初始化测试数据并将其推送到指定的接口。
+     */
     private void initTestData() {
         Date checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 14:53:11", DatePattern.NORM_DATETIME_PATTERN));
 //        Date  checkDate = DateUtil.toDate(LocalDateTimeUtil.parse("2024-08-28 00:00:00", DatePattern.NORM_DATETIME_PATTERN));
