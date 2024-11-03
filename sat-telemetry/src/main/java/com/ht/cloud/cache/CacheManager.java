@@ -8,6 +8,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.ht.cloud.cache.key.DoubleCompositeCacheKey;
 import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
+import com.ht.cloud.cache.key.TrebleCompositeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.HandleWatchRule;
@@ -244,6 +245,10 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static Map<Long, String> satelliteUseAesKeyMap = new HashMap<>();
     @Getter
     private static boolean isParamQuery;
+
+    @Getter
+    private static Map<TrebleCompositeCacheKey, BPackage> subPackageMap = new HashMap<>();
+
     /**
      * 临时路径的获取
      */
@@ -528,6 +533,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             }
             pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), pkg);
             pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
+            if(StrUtil.isNotBlank(pkg.getSubFlag())){
+                subPackageMap.put( new TrebleCompositeCacheKey(pkg.getSatelliteId(),pkg.getPkgFlag(),pkg.getSubFlag()), pkg);
+            }
         }));
         log.info("========pkgFlag-pkgs映射创建完毕...==========");
     }
@@ -1155,6 +1163,10 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     public static void putParamErrorMessage(Long userId, String message, String data) {
         paramErrorMessageCache.getIfPresent(userId).put(message, data);
+    }
+
+    public static BPackage getSubPackage(Long satelliteId, String flag, String subFlag) {
+      return  subPackageMap.get(new TrebleCompositeCacheKey(satelliteId,flag,subFlag));
     }
 
     public static boolean containsParamErrorMessage(Long userId, String message, String data) {

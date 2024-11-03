@@ -38,6 +38,11 @@ public class BPackage implements Serializable {
     private String pkgFlag;
 
     /**
+     * 子包标识
+     */
+    private String subFlag;
+
+    /**
      * 包长
      */
     private Integer pkgLen;

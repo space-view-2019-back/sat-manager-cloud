@@ -99,9 +99,10 @@ public class ParamController {
 
         //包更新
         if (CollectionUtil.isNotEmpty(updatePackageList)) {
+            log.info("{} 刷新【遥测包】缓存 {}", syncSatelliteBo.getSatelliteName(),updatePackageList.size());
             packageService.saveOrUpdateBatch(updatePackageList);
             CacheManager.refreshPackageCache(satelliteId, updatePackageList);
-            log.info("{} 刷新【遥测包】缓存", syncSatelliteBo.getSatelliteName());
+
         }
         if (CollectionUtil.isNotEmpty(removePkgList)) {
             //删除包下面的数据及缓存
@@ -114,8 +115,9 @@ public class ParamController {
 
         //参数更新
         if (CollectionUtil.isNotEmpty(updateParamList)) {
-            paramService.saveOrUpdateBatch(updateParamList);
-            log.info("{} 刷新【遥测参】缓存", syncSatelliteBo.getSatelliteName());
+            log.info("{} 刷新【遥测参】缓存 {}", syncSatelliteBo.getSatelliteName(),updateParamList.size());
+            paramService.removeBatchByIds(updateParamList.stream().map(BParam::getId).collect(Collectors.toList()));
+            paramService.saveBatch(updateParamList);
             CacheManager.refreshParamCache(satelliteId, updateParamList);
         }
         if (CollectionUtil.isNotEmpty(removeParamList)) {
@@ -127,6 +129,7 @@ public class ParamController {
             log.info("{} 用户授权重置", syncSatelliteBo.getSatelliteName());
             paramService.dropUserParam(paramIdList);
         }
+        log.info("======同步完成===");
         return CommonResponse.success();
     }
 

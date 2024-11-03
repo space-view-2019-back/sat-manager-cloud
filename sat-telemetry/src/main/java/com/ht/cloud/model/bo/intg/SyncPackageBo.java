@@ -35,6 +35,10 @@ public class SyncPackageBo {
      * 程序所用包代号
      */
     private String pkgCode;
+    /**
+     * 子包标识
+     */
+    private String subFlag;
 
     /**
      * 需要同步的遥测参
@@ -54,6 +58,7 @@ public class SyncPackageBo {
         entity.setPkgCode(getPkgCode());
         entity.setPkgDesc(getPkgDesc());
         entity.setSatelliteId(satelliteId);
+        entity.setSubFlag(subFlag);
         return entity;
     }
 
