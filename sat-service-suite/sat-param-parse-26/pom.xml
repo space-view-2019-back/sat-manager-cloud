@@ -20,12 +20,6 @@
     </properties>
 
     <dependencies>
-        <!-- common-core -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>common-core</artifactId>
-        </dependency>
-
         <!-- Dynamic DataSource -->
         <dependency>
             <groupId>com.baomidou</groupId>

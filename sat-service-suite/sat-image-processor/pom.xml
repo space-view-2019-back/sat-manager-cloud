@@ -20,12 +20,6 @@
     </properties>
 
     <dependencies>
-        <!-- common-core -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>common-core</artifactId>
-        </dependency>
-
         <!-- jsch -->
         <dependency>
             <groupId>com.jcraft</groupId>

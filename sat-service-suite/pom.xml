@@ -17,13 +17,20 @@
 
     <modules>
         <module>sat-image-processor</module>
-        <module>sat-image-processor</module>
         <module>sat-data-monitor</module>
         <module>sat-data-forward</module>
         <module>sat-ait</module>
         <module>sat-param-parse-26</module>
         <module>sat-data-monitor-23</module>
     </modules>
+
+    <dependencies>
+        <!-- common-core -->
+        <dependency>
+            <groupId>com.ht.cloud</groupId>
+            <artifactId>common-core</artifactId>
+        </dependency>
+    </dependencies>
 
 
     <properties>
