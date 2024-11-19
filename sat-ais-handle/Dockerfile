@@ -1,5 +1,5 @@
 # 使用最新的 OpenJDK 21 镜像作为运行时镜像
-FROM eclipse-temurin:21 as builder
+FROM eclipse-temurin:21 AS builder
 WORKDIR /build
 
 # 改为每个微服务对应的名字

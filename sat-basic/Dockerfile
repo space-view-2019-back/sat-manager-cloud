@@ -1,5 +1,5 @@
 # 使用最新的 OpenJDK 21 镜像作为基础镜像
-FROM eclipse-temurin:21 as builder
+FROM eclipse-temurin:21 AS builder
 WORKDIR /build
 
 # 设定 JAR 文件路径，可以根据需要进行修改

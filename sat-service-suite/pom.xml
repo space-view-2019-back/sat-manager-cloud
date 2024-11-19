@@ -10,7 +10,6 @@
 
     <groupId>com.ht.cloud</groupId>
     <artifactId>sat-service-suite</artifactId>
-
     <packaging>pom</packaging>
     <name>sat-service-suite</name>
     <url>http://maven.apache.org</url>
