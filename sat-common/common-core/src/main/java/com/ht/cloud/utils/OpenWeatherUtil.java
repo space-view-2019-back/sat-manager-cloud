@@ -1,5 +1,9 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
 import com.jayway.jsonpath.JsonPath;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -86,12 +90,36 @@ public class OpenWeatherUtil {
      * @param lon 经度
      */
     public static CloudData getCloudData(LocalDateTime time, Double lat, Double lon) {
-        List<CloudData> cloudDataList = getCloudData(lat, lon);
-        List<CloudData> sortedCloudDataList = cloudDataList.stream()
-                .sorted(Comparator.comparing(e -> Math.abs(Duration.between(time, e.getTime()).getSeconds())))
-                .toList();
+        //        List<CloudData> cloudDataList = getCloudData(lat, lon);
+//        List<CloudData> sortedCloudDataList = cloudDataList.stream()
+//                .sorted(Comparator.comparing(e -> Math.abs(Duration.between(time, e.getTime()).getSeconds())))
+//                .toList();
+//
+//        return sortedCloudDataList.get(0);
+        return getVcwCloudData(time,lat,lon);
+    }
 
-        return sortedCloudDataList.get(0);
+    public static CloudData getVcwCloudData(LocalDateTime time, Double lat, Double lon) {
+        String hour = LocalDateTimeUtil.format(time, "HH")+":00:00" ,day =  LocalDateTimeUtil.format(time, DatePattern.NORM_DATE_PATTERN);
+        //纬度 精度 日期
+        String getUrl= String.format("https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/%s,%s/%s?key=PWDPR5BN6KV5PMPQK34PS4KTJ",lat,lon, day);
+
+        String retJson =  HttpUtil.get(getUrl);
+
+        JSONArray dayArray = JSONObject.parseObject(retJson).getJSONArray("days");
+        for (int dayIdx = 0; dayIdx < dayArray.size(); dayIdx++) {
+            JSONObject dayObject = dayArray.getJSONObject(dayIdx);
+
+            JSONArray hourArray = dayObject.getJSONArray("hours");
+            for (int hourIdx = 0; hourIdx < hourArray.size(); hourIdx++) {
+
+                JSONObject hourObject = hourArray.getJSONObject(hourIdx);
+                if(hour.equals(hourObject.getString("datetime"))){
+                    return new CloudData(LocalDateTimeUtil.parse(day+hour,"yyyy-MM-ddHH:mm:ss") ,  hourObject.getDouble("cloudcover"));
+                }
+            }
+        }
+        return null;
     }
 
     @Data
