@@ -44,6 +44,15 @@ services:
       options:
         max-size: "${LOG_MAX_SIZE}"
 
+  sat-telemetry-consumer:
+    image: "${REGISTRY_URL}/sat-telemetry-consumer:${VERSION}-${ENV}"
+    build:
+      context: ./sat-telemetry
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "${LOG_MAX_SIZE}"
+
   sat-space-dynamics:
     image: "${REGISTRY_URL}/sat-space-dynamics:${VERSION}-${ENV}"
     build:

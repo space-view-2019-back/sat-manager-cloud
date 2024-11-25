@@ -5,12 +5,13 @@ setlocal enabledelayedexpansion
 REM --------------------------
 REM Define basic variables
 REM --------------------------
-set NAMESPACE=satellite-platform
+set NAMESPACE=sat-manager
 set REGISTRY=swr.cn-south-1.myhuaweicloud.com
 set REGISTRY_URL=%REGISTRY%/%NAMESPACE%
 
 REM Define services to build and push
-set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-data-migrate sat-ais-handle sat-ais-monitor
+set services=sat-telemetry-consumer
+REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-data-migrate sat-ais-handle sat-ais-monitor
 
 REM Define retry settings
 set MAX_RETRIES=3
@@ -26,7 +27,7 @@ for /f "tokens=*" %%i in ('git log -1 --format^=%%cd --date^=format:%%Y%%m%%d%%H
 )
 
 REM [ENVIRONMENT CONFIG]
-set ENV=prod
+set ENV=test
 set LOG_MAX_SIZE=300m
 
 REM Check if VERSION is set

@@ -8,7 +8,7 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 10.67.194.3:29891
+        server-addr: nacos-svc-nodeport.sat-manager:8848
   datasource:
     name: postgre_datasource
     type: com.alibaba.druid.pool.DruidDataSource
@@ -18,9 +18,9 @@ spring:
       filters: stat
       driver-class-name: org.postgresql.Driver
       #基本属性
-      url: jdbc:postgresql://10.67.194.3:30265/satmanager_cloud_new
-      username: sat-root
-      password: QxsjCloud@2019
+      url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
+      username: spaceview
+      password: SpaceView2019@PG
       #配置初始化大小/最小/最大
       initial-size: 1
       min-idle: 1
@@ -40,9 +40,9 @@ spring:
       max-pool-prepared-statement-per-connection-size: 35
   data:
     redis:
-      host: ${REDIS_HOST:sat-redis}
-      port: ${REDIS_PORT:6379}
-      password: QxsjCloud@2019
+      host: redis-pvc-nodeport.sat-manager
+      port: 6379
+      password: SpaceView2019@Redis
       database: 0
       timeout: 30000
       lettuce:
@@ -55,6 +55,6 @@ spring:
 
 # RocketMQ配置
 rocketmq:
-  name-server: 10.67.194.3:9876
+  name-server: 10.67.194.38:9876
   producer:
     group: sat-instruction
