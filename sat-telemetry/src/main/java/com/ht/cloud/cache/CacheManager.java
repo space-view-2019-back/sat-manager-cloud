@@ -26,7 +26,6 @@ import com.ht.cloud.thread.HyParamPushThread;
 import com.ht.cloud.utils.*;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -243,8 +242,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     @Getter
     private static Map<Long, String> satelliteUseAesKeyMap = new HashMap<>();
-    @Getter
-    private static boolean isParamQuery;
+
+    /**
+     * 当前服务是否为【实时遥测消费】服务
+     */
+    private static Boolean isConsumerService;
 
     @Getter
     private static Map<TrebleCompositeCacheKey, BPackage> subPackageMap = new HashMap<>();
@@ -258,9 +260,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static HyParamPushThread hyParamPushThread;
     private static EfParamPushThread efParamPushThread;
     private static List<TelemetryTypeEnum> pushTelemetryTypeList = Arrays.asList(TelemetryTypeEnum.DELAYED, TelemetryTypeEnum.REALTIME);
-    /*******************注解信息加载*********************/
-    @Value("${spring.application.name}")
-    private String applicationName;
 
     public static void pushParamData(List<BPackageData> packageDataList) {
         TelemetryTypeEnum typeEnum = packageDataList.get(0).getTypeEnum();
@@ -533,8 +532,8 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             }
             pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), pkg);
             pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), pkg);
-            if(StrUtil.isNotBlank(pkg.getSubFlag())){
-                subPackageMap.put( new TrebleCompositeCacheKey(pkg.getSatelliteId(),pkg.getPkgFlag(),pkg.getSubFlag()), pkg);
+            if (StrUtil.isNotBlank(pkg.getSubFlag())) {
+                subPackageMap.put(new TrebleCompositeCacheKey(pkg.getSatelliteId(), pkg.getPkgFlag(), pkg.getSubFlag()), pkg);
             }
         }));
         log.info("========pkgFlag-pkgs映射创建完毕...==========");
@@ -890,15 +889,15 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         if (CollectionUtil.isNotEmpty(packageList)) {
             packageList.forEach(bPackage -> {
                 String pkgFlag = bPackage.getPkgFlag();
-                //刷新：遥测包基础数据缓存
+                // 刷新：遥测包基础数据缓存
                 pkgFlagPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, pkgFlag), bPackage);
                 pkgFlagBytesPkgsMap.put(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)), bPackage);
-                //刷新：卫星与遥测包基础数据缓存
+                // 刷新：卫星与遥测包基础数据缓存
                 List<BPackage> oldPackageList = satIdPkgsMap.getOrDefault(satelliteId, new ArrayList<>());
                 oldPackageList.removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
                 oldPackageList.add(bPackage);
                 satIdPkgsMap.putIfAbsent(satelliteId, oldPackageList);
-                //刷新：包缓存
+                // 刷新：包缓存
                 pkgIdBPkgCache.put(bPackage.getId(), bPackage);
             });
         }
@@ -907,12 +906,12 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public static void clearPackageCache(Long satelliteId, List<BPackage> packageList) {
         packageList.forEach(bPackage -> {
             String pkgFlag = bPackage.getPkgFlag();
-            //清除：遥测包基础数据缓存
+            // 清除：遥测包基础数据缓存
             pkgFlagPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, pkgFlag));
             pkgFlagBytesPkgsMap.remove(new DoubleCompositeCacheKey(satelliteId, HexUtil.hexToInt(pkgFlag)));
-            //清除：：卫星与遥测包基础数据缓存
+            // 清除：：卫星与遥测包基础数据缓存
             satIdPkgsMap.get(satelliteId).removeIf(item -> pkgFlag.equals(bPackage.getPkgFlag()));
-            //清除：包缓存
+            // 清除：包缓存
             pkgIdBPkgCache.remove(bPackage.getId());
         });
         SpringUtil.getBean(IBPackageService.class).lambdaUpdate().in(BPackage::getId, packageList.stream().map(BPackage::getId).collect(Collectors.toList()))
@@ -928,26 +927,26 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public static void refreshParamCache(Long satelliteId, List<BParam> paramList) {
         if (CollectionUtil.isNotEmpty(paramList)) {
             paramList.forEach(param -> {
-                //刷新：遥测参数代号与遥测参数映射缓存
+                // 刷新：遥测参数代号与遥测参数映射缓存
                 paramCodeBParamCache.put(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()), param);
-                //刷新：遥测参数ID与遥测参数映射缓存
+                // 刷新：遥测参数ID与遥测参数映射缓存
                 paramIdBParamCache.put(param.getId(), param);
-                //刷新：参数id与参数解析器映射缓存
+                // 刷新：参数id与参数解析器映射缓存
                 paramIdProtocolParamMap.put(param.getId(), ProtocolParam.make(param));
-                //刷新：遥测包对应的遥测参数缓存
+                // 刷新：遥测包对应的遥测参数缓存
                 List<BParam> cacheParamList = pkgBParamsCache.getOrDefault(param.getPkgId(), new ArrayList<>());
                 cacheParamList.removeIf(item -> param.getId().equals(item.getId()));
                 cacheParamList.add(param);
                 pkgBParamsCache.putIfAbsent(param.getPkgId(), cacheParamList);
                 switch (param.getProcId()) {
-                    //描述类刷新
+                    // 描述类刷新
                     case DESCRIPTION -> initPramDescHandle(param);
-                    //刷新：曲线析规则
+                    // 刷新：曲线析规则
                     case CURVE, COMPLEMENT_CURVE -> {
                         codeBCurveCache.put(new DoubleCompositeCacheKey(satelliteId, param.getProcDesc()), param.getCurve());
                         curveIdBCurvePointsCache.put(new DoubleCompositeCacheKey(satelliteId, param.getCurve().getId()), param.getCurve().getCurvePointList());
                     }
-                    //刷新：温度解析规则
+                    // 刷新：温度解析规则
                     case TEMPERATURE ->
                             paramCodeBTemperatureCache.put(new DoubleCompositeCacheKey(satelliteId, param.getParaCode()), param.getTemperature());
                 }
@@ -958,13 +957,13 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public static List<Long> clearParamCache(List<BParam> paramList) {
         List<Long> paramIdList = paramList.stream().map(BParam::getId).collect(Collectors.toList());
         paramList.forEach(param -> {
-            //清除：遥测参数代号与遥测参数映射缓存
+            // 清除：遥测参数代号与遥测参数映射缓存
             paramCodeBParamCache.remove(new DoubleCompositeCacheKey(param.getSatelliteId(), param.getParaCode()));
-            //清除：遥测参数ID与遥测参数映射缓存
+            // 清除：遥测参数ID与遥测参数映射缓存
             paramIdBParamCache.remove(param.getId());
-            //清除：参数id与参数解析器映射缓存
+            // 清除：参数id与参数解析器映射缓存
             paramIdProtocolParamMap.remove(param.getId());
-            //清除：遥测包对应的遥测参数缓存
+            // 清除：遥测包对应的遥测参数缓存
             pkgBParamsCache.get(param.getPkgId()).removeIf(item -> param.getId().equals(item.getId()));
         });
         SpringUtil.getBean(IBParamService.class).lambdaUpdate().in(BParam::getId, paramIdList)
@@ -1166,7 +1165,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     public static BPackage getSubPackage(Long satelliteId, String flag, String subFlag) {
-      return  subPackageMap.get(new TrebleCompositeCacheKey(satelliteId,flag,subFlag));
+        return subPackageMap.get(new TrebleCompositeCacheKey(satelliteId, flag, subFlag));
     }
 
     public static boolean containsParamErrorMessage(Long userId, String message, String data) {
@@ -1223,7 +1222,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     public void run(String... args) {
         /* 等待ServiceUtil初始化完毕 */
         log.info("========遥测解析微服务热点数据开始创建...==========");
-        initApplicationAttribute();
         buildSatelliteCache();
         buildSatIdPkgListCache();
         buildPkgFlagPkgsCache();
@@ -1285,10 +1283,30 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         VirtualThreadExecutorSingleton.getInstance().execute(efParamPushThread);
     }
 
-    private void initApplicationAttribute() {
-        log.info("applicationName # {}", applicationName);
-        isParamQuery = "sat-telemetry".equals(applicationName);
+    /**
+     * 设置当前服务是否为消费者角色
+     * <p>
+     * 该方法用于设置当前服务的角色状态，即判断当前服务是作为消费者角色还是提供者角色。
+     *
+     * @param isConsumer 如果为 true，表示当前服务是消费者角色；如果为 false，表示当前服务是提供者角色。
+     */
+    public static void setConsumerService(boolean isConsumer) {
+        isConsumerService = isConsumer;
     }
 
-
+    /**
+     * 获取当前服务是否为消费者角色
+     * <p>
+     * 该方法用于获取当前服务的角色状态。如果服务角色尚未决策完成（`isConsumerService` 仍为 `null`），
+     * 将会每隔 300 毫秒检查一次，直到确定角色为止。角色确定后返回当前角色状态。
+     *
+     * @return 返回一个布尔值，表示当前服务是否为消费者角色。如果为 true，则是消费者角色；如果为 false，则是提供者角色。
+     */
+    public static boolean isConsumerService() {
+        while (isConsumerService == null) {
+            ThreadUtil.safeSleep(300);
+            log.info("当前服务尚未决策出服务类型，300ms后将重试...");
+        }
+        return isConsumerService;
+    }
 }

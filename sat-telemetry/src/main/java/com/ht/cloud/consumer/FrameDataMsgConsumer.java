@@ -13,6 +13,7 @@ import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SpringUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
@@ -20,10 +21,6 @@ import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -35,32 +32,33 @@ import java.util.List;
  **/
 
 @Slf4j
-@Order(999)
-@Component
-public class FrameDataMsgConsumer implements CommandLineRunner {
+public class FrameDataMsgConsumer {
+    /**
+     * CAN 数据消费器实例
+     * <p>
+     * 该变量用于保存 CAN 数据消费器的实例，用于接收和处理来自 RocketMQ 的 CAN 数据消息。
+     */
+    private static DefaultMQPushConsumer canFrameConsumer;
 
-    @Autowired
-    private RocketMQProperties properties;
+    /**
+     * 标记 CAN 数据消费是否被暂停
+     * <p>
+     * 该变量用于标识当前 CAN 数据消费是否处于暂停状态。默认为 false，当实时遥测过境时会设置为 true，暂停消费。
+     */
+    private static boolean canFrameConsumeSuspended = false;
 
-    @Autowired
-    private IRedisService redisService;
-
-    private DefaultMQPushConsumer canFrameConsumer;
-
-    @Autowired
-    private IBSatelliteService satelliteService;
-
-    private boolean canFrameConsumeSuspended = false;
-
-    @Override
-    public void run(String... args) throws Exception {
-        if (CacheManager.isParamQuery()) {
-            log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
-            return;
-        }
+    /**
+     * 启动遥测解析消费线程
+     * <p>
+     * 该方法根据服务的角色，启动遥测解析消费线程。如果当前服务用于参数查询，则不启动消费线程。
+     * 否则，对于每颗卫星启动一个独立的消费线程，同时启动一个通用的 TCP CAN 数据消费线程。
+     *
+     * @throws Exception 启动消费线程时可能抛出的异常
+     */
+    public static void startConsumerThreads() throws Exception {
         log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
 
-        List<BSatellite> satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+        List<BSatellite> satelliteList = SpringUtil.getBean(IBSatelliteService.class).lambdaQuery().eq(BSatellite::getStatus, true).list();
         satelliteList.forEach(satellite -> {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {
@@ -80,13 +78,16 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
             }
         });
 
-        this.scheduleConsumer();
+        scheduleConsumer();
     }
 
     /**
      * 对消费器进行调度
+     * <p>
+     * 该方法定期检查 Redis 中是否存在实时遥测过境标志。如果存在该标志，则暂停 CAN 数据消费；
+     * 如果标志不存在，则恢复 CAN 数据消费。调度线程每隔 5000 毫秒检查一次。
      */
-    public void scheduleConsumer() {
+    public static void scheduleConsumer() {
         final int interval = 5000;
 
         new Thread(() -> {
@@ -97,7 +98,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                 }
 
                 try {
-                    if (redisService.hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
+                    if (SpringUtil.getBean(IRedisService.class).hasKey(RedisGlobalConstant.HASH_SMC_INFORMATION_RECEIVE_TELEMETRY)) {
                         if (!canFrameConsumeSuspended) {
                             log.info("实时遥测过境，CAN数据消费暂停...");
                             canFrameConsumer.suspend();
@@ -119,9 +120,20 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
         }).start();
     }
 
-    private DefaultMQPushConsumer buildConsumer(String topic, String group) throws Exception {
+    /**
+     * 创建并配置消息消费器
+     * <p>
+     * 该方法用于构建和配置一个 RocketMQ 消费者实例，订阅指定的主题并设置消费参数。
+     * 消费者启动后会监听消息队列，并对接收到的消息进行处理。
+     *
+     * @param topic 消费者订阅的主题
+     * @param group 消费者所属的消费组
+     * @return 已配置好的 DefaultMQPushConsumer 实例
+     * @throws Exception 配置或启动消费者时可能抛出的异常
+     */
+    private static DefaultMQPushConsumer buildConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
-        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setNamesrvAddr(SpringUtil.getBean(RocketMQProperties.class).getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1); // 批量消费消息最大条数，[1,1024],默认1
         consumer.setConsumeThreadMin(1); // 最小消费线程数
