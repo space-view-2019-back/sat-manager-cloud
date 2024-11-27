@@ -19,7 +19,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.quartz.JobDataMap;
 import org.quartz.JobExecutionContext;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +35,6 @@ import java.util.List;
  * @create: 2020-01-16
  **/
 
-@Profile("!test")
 @Transactional
 @Slf4j
 @Component("quartzJob")
