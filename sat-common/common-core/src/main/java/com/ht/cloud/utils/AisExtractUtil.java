@@ -115,6 +115,7 @@ public class AisExtractUtil {
     }
 
     public static AisExtractResult extAisBinMsg(String hexData, AisExtractConfig extractConfig, boolean pushToCxy) {
+        long nowTime = System.currentTimeMillis() / 1000;
         String aisRegex = "B87E(0)(.{1})(.*?)(" + extractConfig.getAisEndMark() + ")";
 //        String aisRegex = "B87E(.{2})(.*?)("+extractConfig.getAisEndMark()+")";
         StringBuffer buffer = new StringBuffer();
@@ -139,6 +140,10 @@ public class AisExtractUtil {
                             Long endTime = Long.parseLong(calcData.substring(8, 12), 16) / 1000;
                             Long total = startTime + endTime;
                             long dataTime = total + extractConfig.getGnssDateTime();
+                            if(dataTime > nowTime){
+                                log.error("{} 异常星时 {}",extractConfig.getSatCode(),data);
+                                return;
+                            }
                             if (startTimeSec.get() == 0L) {
                                 startTimeSec.set(dataTime);
                             }
