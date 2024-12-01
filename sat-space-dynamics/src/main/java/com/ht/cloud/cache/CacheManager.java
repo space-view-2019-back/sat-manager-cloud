@@ -47,13 +47,13 @@ public class CacheManager implements CommandLineRunner {
      * key: 卫星ID（satelliteId）
      * value: 一个TreeMap，其键为tleTime（TLE的时间UTC+8），值为对应的TLE数据（BTle对象）
      */
-    public static Map<Long, TreeMap<LocalDateTime, BTle>> satelliteIdToTleCache;
+    public static Map<Long, TreeMap<LocalDateTime, BTle>> satelliteIdToTleTimelineMap;
 
     @Override
     public void run(String... args) {
         log.info("========空间动力学微服务热点数据开始创建...==========");
         buildSatelliteIdToBSatelliteCache();
-        buildSatelliteIdToTleCache();
+        buildSatelliteIdToTleTimelineMap();
         log.info("========空间动力学微服务热点数据创建完毕==========");
     }
 
@@ -67,7 +67,7 @@ public class CacheManager implements CommandLineRunner {
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
-        log.info("========satelliteIdToBSatelliteCache创建完毕...==========");
+        log.info("========satelliteIdToBSatelliteCache定时更新完毕...==========");
     }
 
     /**
@@ -83,8 +83,8 @@ public class CacheManager implements CommandLineRunner {
     /**
      * 建立satelliteID+paramCode-bParam映射缓存
      */
-    private static void buildSatelliteIdToTleCache() {
-        satelliteIdToTleCache = SpringUtil.getBean(IBTleService.class)
+    private static void buildSatelliteIdToTleTimelineMap() {
+        satelliteIdToTleTimelineMap = SpringUtil.getBean(IBTleService.class)
                 .list()
                 .stream()
                 .collect(Collectors.groupingBy(
@@ -97,7 +97,7 @@ public class CacheManager implements CommandLineRunner {
                                 TreeMap::new // 指定 TreeMap 的类型参数为 <LocalDateTime, BTle>
                         )
                 ));
-        log.info("========satelliteIdToTleCache创建完毕...==========");
+        log.info("========satelliteIdToTleTimelineMap创建完毕...==========");
     }
 
     /**
@@ -121,7 +121,7 @@ public class CacheManager implements CommandLineRunner {
      */
     public static BTle getClosestTle(Long satelliteId, LocalDateTime targetTime) {
         // 获取指定卫星ID的TLE映射
-        TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleCache.get(satelliteId);
+        TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleTimelineMap.get(satelliteId);
 
         if (tleMap == null) {
             log.info("没有找到指定卫星ID[{}]的TLE数据", satelliteId);
@@ -162,13 +162,13 @@ public class CacheManager implements CommandLineRunner {
      * @param bTle 要更新或检索的BTle对象
      * @return 如果找到相同的TLE对象，则返回该对象；如果未找到，更新缓存并返回null。
      */
-    public static BTle getOrUpdateTleCache(BTle bTle) {
+    public static BTle getOrUpdateTleTimelineCache(BTle bTle) {
         // 检查缓存中是否已有该卫星ID的记录
-        TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleCache.get(bTle.getSatelliteId());
+        TreeMap<LocalDateTime, BTle> tleMap = satelliteIdToTleTimelineMap.get(bTle.getSatelliteId());
         if (tleMap == null) {
             // 如果没有，创建新的TreeMap并添加到缓存中
             tleMap = new TreeMap<>();
-            satelliteIdToTleCache.put(bTle.getSatelliteId(), tleMap);
+            satelliteIdToTleTimelineMap.put(bTle.getSatelliteId(), tleMap);
         } else {
             // 如果已有记录，检查是否存在具有相同时间戳的TLE数据
             BTle existingBtle = tleMap.get(bTle.getTleTime());
