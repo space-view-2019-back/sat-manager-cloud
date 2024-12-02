@@ -10,8 +10,10 @@ import com.ht.cloud.cache.key.ParamDataCacheKey;
 import com.ht.cloud.cache.key.SatelliteTimeCacheKey;
 import com.ht.cloud.cache.key.TrebleCompositeCacheKey;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
+import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.HandleWatchRule;
+import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
@@ -21,6 +23,7 @@ import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
+import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.thread.EfParamPushThread;
 import com.ht.cloud.thread.HyParamPushThread;
 import com.ht.cloud.utils.*;
@@ -35,6 +38,8 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -260,6 +265,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static HyParamPushThread hyParamPushThread;
     private static EfParamPushThread efParamPushThread;
     private static List<TelemetryTypeEnum> pushTelemetryTypeList = Arrays.asList(TelemetryTypeEnum.DELAYED, TelemetryTypeEnum.REALTIME);
+
+    /* 单线程池 */
+    public static ExecutorService newSingleThreadPool = Executors.newSingleThreadExecutor();
 
     public static void pushParamData(List<BPackageData> packageDataList) {
         TelemetryTypeEnum typeEnum = packageDataList.get(0).getTypeEnum();
@@ -1240,7 +1248,18 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         loadingPushThread();
         log.info("========遥测解析微服务加载推送线程完毕==========");
         loadingAesKey();
+        loadDatPackageQueue();
         initTempPath();
+    }
+
+    private void loadDatPackageQueue() {
+        log.info("========数传遥测包析队列初始化==========");
+        Map<Object, Object>  objectMap =   SpringUtil.getBean(IRedisService.class).hGetAll(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE);
+        if(CollectionUtil.isNotEmpty(objectMap)){
+            objectMap.values().forEach(objVal->{
+                newSingleThreadPool.execute(new DataTransPackageThread(JacksonUtil.parseObject(objVal.toString(), ParseDatConfig.class)));
+            });
+        }
     }
 
     private void loadingAesKey() {

@@ -257,6 +257,7 @@ public class TelemetryFrameController {
                     } else {
                         rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                     }
+//                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                 } catch (Exception e) {
                     log.error("遥测帧解析异常", e);
                 }

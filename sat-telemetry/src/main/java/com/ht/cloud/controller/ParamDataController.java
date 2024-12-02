@@ -10,6 +10,7 @@ import com.github.liaochong.myexcel.core.FreezePane;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
+import com.ht.cloud.model.bo.ParseDatConfig;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
@@ -19,6 +20,7 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.report.ParamReportVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.thread.AlnesImageGenerateThread;
+import com.ht.cloud.thread.DataTransPackageThread;
 import com.ht.cloud.utils.AttachmentExportUtil;
 import com.ht.cloud.utils.BatchParamStatistics;
 import com.ht.cloud.utils.DateUtil;
@@ -62,9 +64,6 @@ public class ParamDataController {
 
     @Autowired
     private IBParamService paramService;
-
-    @Autowired
-    private IBTelemetryPlanService telemetryPlanService;
 
     @Autowired
     private IBSatelliteService satelliteService;
@@ -517,6 +516,21 @@ public class ParamDataController {
         VirtualThreadExecutorSingleton.getInstance().execute(new AlnesImageGenerateThread(telemetryPlan, satellite, bPackage));
         return CommonResponse.success();
     }
+
+
+    /**
+     *
+     * 解析数传遥测包
+     *
+     * @param parseDatConfig
+     * @return
+     */
+    @RequestMapping("/parseDatPackage")
+    public CommonResponse<String> parseDatPackage(@RequestBody ParseDatConfig parseDatConfig) {
+       CacheManager.newSingleThreadPool.execute(new DataTransPackageThread(parseDatConfig));
+        return CommonResponse.success();
+    }
+
 
     /**
      * 解析协议类型自定义包
