@@ -10,6 +10,7 @@ import com.ht.cloud.model.entity.SMenuResource;
 import com.ht.cloud.model.entity.SUser;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
 import com.ht.cloud.service.IBSatelliteService;
+import com.ht.cloud.service.IDEnumerateService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.JacksonUtil;
@@ -36,6 +37,9 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
 
     @Autowired
     private BSatelliteMapper satelliteMapper;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
 
     @Override
     public BSatellite getSatellite(Long id) {
@@ -69,6 +73,12 @@ public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatell
                 .filter(e -> "screen".equals(e.getCode()))
                 .map(SMenuResource::getSatelliteId)
                 .collect(Collectors.toSet());
+    }
+
+
+    @Override
+    public Long getAssignSatellite(String satelliteCode) {
+        return JacksonUtil.jsonToMap(enumerateService.getValue("SATELLITE_LIST_8511"), String.class, Long.class).get(satelliteCode);
     }
 
 }

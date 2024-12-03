@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.ht.cloud.model.dto.satellite.SaveSatelliteVo;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.vo.satellite.ShowSatelliteVo;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
 import java.util.Set;
@@ -27,4 +28,6 @@ public interface IBSatelliteService extends IService<BSatellite> {
      * 获取当前用户的授权卫星
      */
     Set<Long> getAssignSatelliteId();
+
+    Long getAssignSatellite(String satelliteCode);
 }
