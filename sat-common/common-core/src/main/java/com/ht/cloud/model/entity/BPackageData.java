@@ -143,6 +143,23 @@ public class BPackageData implements Serializable {
         this.id = IdUtil.getSnowflakeNextId();
     }
 
+    /**
+     * TMP 用
+     * @param data
+     * @param satelliteTime
+     * @param insertTime
+     * @param packageId
+     */
+    public BPackageData(byte[] data, Timestamp satelliteTime, Timestamp insertTime, Long packageId) {
+        this.insertTime = insertTime;
+        this.satelliteTime = satelliteTime;
+        this.data = data;
+        this.packageId = packageId;
+        this.valid = true;
+        this.typeEnum = TelemetryTypeEnum.DATA_TRANSMISSION;
+        this.type = typeEnum.getType();
+    }
+
     public void setBase64Data(byte[] base64Data) {
         this.base64Data = base64Data;
         this.data = Base64Util.decodeFast(base64Data);
