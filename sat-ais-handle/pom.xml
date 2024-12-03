@@ -25,12 +25,6 @@
     </properties>
 
     <dependencies>
-        <!-- common-core -->
-        <dependency>
-            <groupId>com.ht.cloud</groupId>
-            <artifactId>common-core</artifactId>
-        </dependency>
-
         <!-- jsch -->
         <dependency>
             <groupId>com.jcraft</groupId>
@@ -65,7 +59,7 @@
             <systemPath>${pom.basedir}/src/main/resources/lib/aismessages-3.2.4-SNAPSHOT.jar</systemPath>
         </dependency>
 
-        <!-- 移除对MQ的依赖 -->
+        <!--  common-core，移除对MQ的依赖 -->
         <dependency>
             <groupId>com.ht.cloud</groupId>
             <artifactId>common-core</artifactId>

@@ -10,21 +10,21 @@ spring:
   cloud:
     nacos:
       discovery:
-        server-addr: 10.67.194.3:29891
+        server-addr: nacos-svc-nodeport.sat-manager:8848
     gateway: # gateway简写，通过 网关地址/微服务名/接口地址 去调用服务
       discovery:
         locator:
           enabled: true
       routes:
         - id: websocket1
-          uri: "ws://sat-information:32218/infoWebSocket"
+          uri: "ws://sat-information:30008/infoWebSocket"
           predicates:
             - Path=/infoWebSocket/**
   data:
     redis:
-      host: ${REDIS_HOST:sat-redis}
-      port: ${REDIS_PORT:6379}
-      password: QxsjCloud@2019
+      host: redis-pvc-nodeport.sat-manager
+      port: 6379
+      password: SpaceView2019@Redis
       database: 0
       timeout: 30000
       lettuce:

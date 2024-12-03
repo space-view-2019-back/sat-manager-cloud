@@ -1,100 +1,90 @@
-version: '2'
 services:
   sat-basic:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-basic:latest
+    image: "${REGISTRY_URL}/sat-basic:${VERSION}-${ENV}"
     build:
       context: ./sat-basic
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
-
-  sat-data-transmission:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-transmission:latest
-    build:
-      context: ./sat-data-transmission
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-gateway:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-gateway:latest
+    image: "${REGISTRY_URL}/sat-gateway:${VERSION}-${ENV}"
     build:
       context: ./sat-gateway
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-information:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-information:latest
+    image: "${REGISTRY_URL}/sat-information:${VERSION}-${ENV}"
     build:
       context: ./sat-information
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-instruction:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-instruction:latest
+    image: "${REGISTRY_URL}/sat-instruction:${VERSION}-${ENV}"
     build:
       context: ./sat-instruction
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-telemetry:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-telemetry:latest
+    image: "${REGISTRY_URL}/sat-telemetry:${VERSION}-${ENV}"
     build:
       context: ./sat-telemetry
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
-  sat-customized-23:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-customized-23:latest
+  sat-telemetry-consumer:
+    image: "${REGISTRY_URL}/sat-telemetry-consumer:${VERSION}-${ENV}"
     build:
-      context: ./sat-customized-23
+      context: ./sat-telemetry
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-space-dynamics:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-space-dynamics:latest
+    image: "${REGISTRY_URL}/sat-space-dynamics:${VERSION}-${ENV}"
     build:
       context: ./sat-space-dynamics
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
   sat-data-migrate:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-migrate:latest
+    image: "${REGISTRY_URL}/sat-data-migrate:${VERSION}-${ENV}"
     build:
       context: ./sat-data-migrate
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
-  sat-image-processor:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-image-processor:latest
+  sat-ais-handle:
+    image: "${REGISTRY_URL}/sat-ais-handle:${VERSION}-${ENV}"
     build:
-      context: ./sat-image-processor
+      context: ./sat-ais-handle
     logging:
       driver: "json-file"
       options:
-        max-size: "300m"
+        max-size: "${LOG_MAX_SIZE}"
 
-  sat-python-api:
-    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-python-api:latest
+  sat-ais-monitor:
+    image: "${REGISTRY_URL}/sat-ais-monitor:${VERSION}-${ENV}"
     build:
-      context: ./sat-image-processor/src/main/resources/python
+      context: ./sat-ais-monitor
     logging:
       driver: "json-file"
       options:
-        max-size: "300"
+        max-size: "${LOG_MAX_SIZE}"

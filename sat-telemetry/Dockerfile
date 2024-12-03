@@ -1,5 +1,5 @@
 # 使用最新的 OpenJDK 21 镜像作为基础镜像
-FROM eclipse-temurin:21 as builder
+FROM eclipse-temurin:21 AS builder
 WORKDIR /build
 
 # 设定 JAR 文件路径，可以根据需要进行修改
@@ -15,8 +15,8 @@ LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 
 # 安装 TDengine 客户端
-ENV TD_GZ=3.2.0.0-Linux-x64.tar.gz
-ENV TD_VER=3.2.0.0
+ENV TD_GZ=3.3.3.0-Linux-x64.tar.gz
+ENV TD_VER=3.3.3.0
 RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && \
     tar -xzvf TDengine-client-$TD_GZ && \
     cd  TDengine-client-$TD_VER && \

@@ -75,6 +75,12 @@ public class BTle implements Serializable {
     private Boolean valid;
 
     /**
+     * 数据来源
+     */
+    @TableField(exist = false)
+    private String source;
+
+    /**
      * 构造函数，初始化 TLE 数据并进行校验
      *
      * @param tleLine1 TLE 的第一行数据

@@ -49,7 +49,7 @@ public class WatchRuleController {
     @SaCheckPermission(value = "内部使用")
     public CommonResponse<ShowWatchRuleTotal> analyze(@RequestBody QueryWatchParamTotal queryWatchParamTotal) {
         try {
-            boolean isParamQuery = CacheManager.isParamQuery();
+            boolean isParamQuery = CacheManager.isConsumerService();
             log.info("当前服务是否为参数查询 【{}】", isParamQuery);
             if (!isParamQuery) {
                 log.info("当前服务不支持参数统计回放");

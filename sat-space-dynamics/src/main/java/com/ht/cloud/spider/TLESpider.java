@@ -37,15 +37,15 @@ public class TLESpider implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // crawlFromSpaceTrack();
-        // crawlFromCelestrak();
+        crawlFromSpaceTrack();
+        crawlFromCelestrak();
     }
 
     /**
      * 从Space-Track.org爬取卫星的两行元素（TLE）数据。
      * 该方法每小时第23分执行一次，以避免API调用高峰期，从Space-Track.org获取卫星的TLE数据，
      */
-    @Scheduled(cron = "0 23 * * * *")
+    @Scheduled(cron = "0 23 * * * ? ")
     public void crawlFromSpaceTrack() {
         // 获取存在两行数编号的卫星
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
@@ -76,7 +76,7 @@ public class TLESpider implements CommandLineRunner {
      * 从Celestrak获取卫星的两行元素（TLE）数据。
      * 该方法每小时整点执行一次，尝试从Celestrak获取卫星的TLE数据。
      */
-    @Scheduled(cron = "0 0 * * * *")
+    @Scheduled(cron = "0 0 0/1 * * ?")
     public void crawlFromCelestrak() {
         List<BSatellite> satellites = CacheManager.satelliteIdToBSatelliteCache
                 .values()
