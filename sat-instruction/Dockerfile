@@ -9,8 +9,8 @@ ARG JAR_FILE=target/sat-instruction-1.0-SNAPSHOT.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-# 使用最新的 OpenJDK 21 镜像作为运行时镜像
-FROM eclipse-temurin:21
+# 使用最新的 OpenJDK 21-jre 镜像作为运行时镜像
+FROM eclipse-temurin:21-jre
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
 
@@ -27,5 +27,5 @@ COPY --from=builder /build/application/ ./
 EXPOSE 8081
 
 # 设置容器启动命令
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational"
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational -XX:+ExitOnOutOfMemoryError"
 CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher
