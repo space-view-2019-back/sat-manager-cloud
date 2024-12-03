@@ -20,6 +20,12 @@ public class RedisGlobalConstant {
     public static final String HASH_SMC_TELEMETRY_BPARAM_SATELLITEID_PARACODE_BPARAM = "SMC:TELEMETRY:BPARAM:SATELLITEID:%s";
 
     /**
+     * 待解析入库的数传包
+     */
+    public static final String HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE = "SMC:TELEMETRY:DATA_TRANS_PACKAGE";
+
+
+    /**
      * 离指定时间最近的两行数
      * key-指定时间
      * value-TLE
@@ -276,6 +282,7 @@ public class RedisGlobalConstant {
      * 指令上行状态
      */
     public static String STRING_SMC_SATELLITE_UP_STATUS = "SMC:SATELLITE:UP_STATUS:%s";
+
 
     /* ====================sat-task======================= */
 

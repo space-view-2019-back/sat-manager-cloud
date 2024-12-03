@@ -27,11 +27,26 @@ public class SatelliteTimeUtil {
      * 计算GPS类型时间并返回Timestamp。
      *
      * @param gpsWeek GPS时间周
-     * @param gpsUs   GPS时间微秒
+     * @param gpsUs   GPS时间微秒(0.1)
      * @return 计算后的GPS时间，以Timestamp类型表示
      */
     public static Timestamp calculateGpsTime(long gpsWeek, long gpsUs) {
         Instant utcTime = GPS_TIME.plusSeconds(gpsWeek * 7 * 24 * 60 * 60 + gpsUs / 10000 / 1000);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
+    }
+
+
+
+    /**
+     * 计算GPS类型时间并返回Timestamp。
+     *
+     * @param gpsWeek GPS时间周
+     * @param gpsSec   GPS周内秒
+     * @param gpsUs   GPS时间微秒(0.1)
+     * @return 计算后的GPS时间，以Timestamp类型表示
+     */
+    public static Timestamp calculateGpsTime(long gpsWeek, long gpsSec, long gpsUs) {
+        Instant utcTime = GPS_TIME.plusSeconds(gpsWeek * 7 * 24 * 60 * 60+ gpsSec + gpsUs / 10000 / 1000);
         return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
@@ -96,6 +111,17 @@ public class SatelliteTimeUtil {
      */
     public static Timestamp calcStarGyroDataTime(int sec, int secs) {
         Instant utcTime = STAR_TIME.plusSeconds(sec + secs * 1000 / 22118400);
+        return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
+    }
+
+    /**
+     *  将 UTC累计时间转换为北京时间的Timestamp。
+     * @param sec UTC累计秒，以2020年1月1日0时0分0秒作为起点
+     * @param millis  毫秒
+     * @return 对应的北京时间Timestamp
+     */
+    public static Timestamp calcUTCTime(int sec, int millis) {
+        Instant utcTime = STAR_TIME.plusSeconds(sec).plusMillis(millis);
         return Timestamp.from(utcTime.atZone(UTC_8).toInstant());
     }
 
