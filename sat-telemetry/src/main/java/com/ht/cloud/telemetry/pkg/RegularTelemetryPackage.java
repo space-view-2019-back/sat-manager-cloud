@@ -7,7 +7,10 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
-import com.ht.cloud.utils.*;
+import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.CollectionUtil;
+import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.StrUtil;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -129,12 +132,12 @@ public class RegularTelemetryPackage extends BaseTelemetryPackage {
                 // 数据有问题，直接忽略
                 continue;
             }
-            //判断是否含有子包，如果有子包，需要进行匹配
-            if(StrUtil.isNotBlank(pkg.getSubFlag())){
+            // 判断是否含有子包，如果有子包，需要进行匹配
+            if (StrUtil.isNotBlank(pkg.getSubFlag())) {
                 String subFlag = ByteUtil.toHex(ByteUtil.sub(pkgData, 0, 1));
-                pkg = CacheManager.getSubPackage(satelliteId,pkg.getPkgFlag(),subFlag);
+                pkg = CacheManager.getSubPackage(satelliteId, pkg.getPkgFlag(), subFlag);
                 if (pkg == null) {
-                    log.error("{} 异常子包 {}",pkg.getPkgFlag(),subFlag);
+                    log.error("{} 异常子包 {}", pkg.getPkgFlag(), subFlag);
                     continue;
                 }
             }

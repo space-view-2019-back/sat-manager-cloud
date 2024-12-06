@@ -8,8 +8,7 @@ import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.model.enums.RadixEnum;
 import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.utils.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 
 import java.sql.Timestamp;
@@ -26,24 +25,13 @@ import java.util.stream.Collectors;
 @Slf4j
 @Getter
 @Setter
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class ProtocolParam {
     /**
      * 遥测参数
      */
     private BParam param;
-
-    /**
-     * 堵死构造，要构造使用make函数
-     */
-    private ProtocolParam() {
-    }
-
-    /**
-     * 堵死构造，要构造使用make函数
-     */
-    private ProtocolParam(BParam param) {
-        this.param = param;
-    }
 
     /**
      * 构建根据解析协议解析的遥测参数对象
@@ -87,38 +75,6 @@ public class ProtocolParam {
 
         // 右移操作
         return ByteUtil.shiftRight(maskedBytes, param.getMaskedRightShiftNum());
-    }
-
-    /**
-     * 将paramValue进行格式化，小数保留到小数点后4位，整数直接返回
-     *
-     * @param paramVal 工程值
-     */
-    public static StringBuilder formatParamValue(double paramVal) {
-        /* 处理0的情况 */
-        if (paramVal == 0) {
-            return new StringBuilder("0");
-        }
-
-        StringBuilder sb = new StringBuilder(20); // 预分配StringBuilder大小
-
-        if (paramVal < 0) {
-            sb.append('-'); // 添加负号
-            paramVal = -paramVal; // 取绝对值
-        }
-
-        long intPart = (long) paramVal; // 获取整数部分
-        long fracPart = (long) ((paramVal - intPart) * 10000); // 获取四位小数部分
-
-        sb.append(intPart);// 添加整数部分
-        if (fracPart > 0) {
-            /* 如果小数部分不为0 */
-            sb.append('.'); // 添加小数点
-            String fracStr = Long.toString(fracPart); // 将小数部分转为字符串
-            sb.append("0".repeat(Math.max(0, 4 - fracStr.length()))); // 补齐四位小数
-            sb.append(fracStr); // 添加小数部分
-        }
-        return sb;
     }
 
     /**
@@ -195,14 +151,7 @@ public class ProtocolParam {
         }
 
         /* 格式化工程值 */
-        StringBuilder paramValueDetailBuilder = formatParamValue(paramValue);
-
-        /* 非描述类型直接加个单位 */
-        String paraUnit = param.getParaUnit();
-        if (ObjectUtil.isNull(paraUnit)) {
-            return paramValueDetailBuilder.toString();
-        }
-        return paramValueDetailBuilder.append(paraUnit).toString();
+        return NumberFormatUtil.formatToFourDecimalWithUnit(paramValue, param.getParaUnit());
     }
 
     /**
@@ -336,9 +285,9 @@ public class ProtocolParam {
                         firstPoint = point;
                         secondPoint = point2;
                     }
-                }catch (Exception e){
-                    log.error("异常 {}",param.getParaCode());
-                    throw  e;
+                } catch (Exception e) {
+                    log.error("异常 {}", param.getParaCode());
+                    throw e;
                 }
             }
             double valueEachPear = (secondPoint.getPointY() - firstPoint.getPointY()) / (secondPoint.getPointX() - firstPoint.getPointX());

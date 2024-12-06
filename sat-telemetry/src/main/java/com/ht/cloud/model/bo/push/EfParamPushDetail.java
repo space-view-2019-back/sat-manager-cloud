@@ -2,7 +2,7 @@ package com.ht.cloud.model.bo.push;
 
 
 import com.ht.cloud.model.entity.BParamData;
-import com.ht.cloud.telemetry.param.ProtocolParam;
+import com.ht.cloud.utils.NumberFormatUtil;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,7 +20,10 @@ public class EfParamPushDetail {
     private String d;
 
     public static EfParamPushDetail transEty(BParamData paramData) {
-        return new EfParamPushDetail(paramData.getParaCode(), paramData.getRawValue(), ProtocolParam.formatParamValue(paramData.getParamValue()).toString(), paramData.getParamValueDetail());
+        return new EfParamPushDetail(
+                paramData.getParaCode(),
+                paramData.getRawValue(), NumberFormatUtil.formatToFourDecimalWithUnit(paramData.getParamValue(), ""),
+                paramData.getParamValueDetail());
     }
 
 }

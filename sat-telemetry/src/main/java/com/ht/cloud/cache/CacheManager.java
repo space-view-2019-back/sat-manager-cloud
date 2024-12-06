@@ -261,6 +261,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      */
     @Getter
     private static String tempPath = "";
+
     /*******************推送线程缓存*********************/
     private static HyParamPushThread hyParamPushThread;
     private static EfParamPushThread efParamPushThread;
@@ -728,26 +729,34 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     /**
-     * 修复掩码值
+     * 修复参数的掩码值，并根据规则调整掩码长度、偏移量和参数长度。
+     *
+     * @param iterator 参数迭代器，用于在集合中操作当前参数
+     * @param param    当前需要修复的参数对象
+     * @return 如果参数被移除或修复失败返回 false，否则返回 true
      */
     private static Boolean fixParamMask(Iterator<BParam> iterator, BParam param) {
+        // 获取参数的相关属性
         String paraMask = param.getParaMask();
         Integer paraLen = param.getParaLen();
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
         Integer paraOffset = param.getParaOffset();
 
+        // 移除掩码的前缀 "0x"
         paraMask = paraMask.replace("0x", "");
-        /* 如果全为0，剔除 */
+
+        // 如果掩码全为0，移除该参数
         if (StrUtil.isAllCharsEqual(paraMask, '0')) {
             iterator.remove();
             return false;
         }
-        /* 修复掩码值长度 */
+
+        // 修复掩码值长度
         int paraMaskLen = paraMask.length();
-        int paramHexLen = paraLen << 1;
+        int paramHexLen = paraLen << 1; // 参数长度转为十六进制字符长度
         if (paraMaskLen < paramHexLen) {
-            // 如果是奇数个掩码补充偶数
+            // 如果掩码为奇数长度，补充为偶数
             paraMask = StrUtil.padPre(paraMask, paramHexLen, '0');
             log.info("卫星[{}]中参数[{}]错误，掩码值[{}]为奇数个，已补0！", satelliteId, paraCode, paraMask);
             param.setParaMask("0x" + paraMask);
@@ -756,30 +765,35 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             iterator.remove();
             return false;
         }
-        /* 缩减不必要掩码值 */
+
+        // 缩减不必要的掩码值
         boolean fix = false;
         String fixedParamMask = paraMask;
-        // 计算头部连续00个股
+
+        // 处理掩码值头部连续的 "00"
         Matcher headMatcher = RegexUtil.getMatcher("^(0+)", paraMask);
         if (headMatcher.find()) {
-            int headerZeroByteCount = headMatcher.group().length() >> 1;
+            int headerZeroByteCount = headMatcher.group().length() >> 1; // 计算连续 "00" 的字节数
             if (headerZeroByteCount > 0) {
                 fixedParamMask = fixedParamMask.substring(headerZeroByteCount << 1);
-                param.setParaOffset(paraOffset + headerZeroByteCount);
-                param.setParaLen(fixedParamMask.length() >> 1);
+                param.setParaOffset(paraOffset + headerZeroByteCount); // 调整偏移量
+                param.setParaLen(fixedParamMask.length() >> 1); // 调整参数长度
                 fix = true;
             }
         }
-        // 计算尾部连续00个股
+
+        // 处理掩码值尾部连续的 "00"
         Matcher tailMatcher = RegexUtil.getMatcher("(0+)$", paraMask);
         if (tailMatcher.find()) {
-            int tailZeroByteCount = tailMatcher.group().length() >> 1;
+            int tailZeroByteCount = tailMatcher.group().length() >> 1; // 计算连续 "00" 的字节数
             if (tailZeroByteCount > 0) {
                 fixedParamMask = fixedParamMask.substring(0, fixedParamMask.length() - (tailZeroByteCount << 1));
-                param.setParaLen(fixedParamMask.length() >> 1);
+                param.setParaLen(fixedParamMask.length() >> 1); // 调整参数长度
                 fix = true;
             }
         }
+
+        // 如果掩码进行了修正，更新参数对象并记录日志
         if (fix) {
             param.setParaMask("0x" + fixedParamMask);
             log.info("卫星[{}]中参数[{}]进行优化，掩码值[{}]，paramOffset[{}]，paramLen[{}]，修正后掩码值[{}]，paramOffset[{}],paramLen[{}]",
@@ -1254,9 +1268,9 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
 
     private void loadDatPackageQueue() {
         log.info("========数传遥测包析队列初始化==========");
-        Map<Object, Object>  objectMap =   SpringUtil.getBean(IRedisService.class).hGetAll(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE);
-        if(CollectionUtil.isNotEmpty(objectMap)){
-            objectMap.values().forEach(objVal->{
+        Map<Object, Object> objectMap = SpringUtil.getBean(IRedisService.class).hGetAll(RedisGlobalConstant.HASH_SMS_TELEMETRY_DATA_TRANS_PACKAGE);
+        if (CollectionUtil.isNotEmpty(objectMap)) {
+            objectMap.values().forEach(objVal -> {
                 newSingleThreadPool.execute(new DataTransPackageThread(JacksonUtil.parseObject(objVal.toString(), ParseDatConfig.class)));
             });
         }

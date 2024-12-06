@@ -55,7 +55,7 @@ public class BFrameData implements Serializable {
     private byte[] base64Data;
 
     /**
-     * 原帧数据
+     * 帧序号
      */
     private Integer seq;
 

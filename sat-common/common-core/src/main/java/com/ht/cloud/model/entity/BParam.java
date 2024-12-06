@@ -282,6 +282,9 @@ public class BParam implements Serializable, Cloneable {
         this.paraMaskBytes = HexUtil.hexToBytes(paraMask);
     }
 
+    public void setParaUnit(String paraUnit) {
+        this.paraUnit = StrUtil.isBlank(paraUnit) ? "" : StrUtil.trim(paraUnit);
+    }
 
     public String fixGroup() {
         return String.format("%s_%s_%s_%s", paraLen, paraOffset, paraMask, paraName);

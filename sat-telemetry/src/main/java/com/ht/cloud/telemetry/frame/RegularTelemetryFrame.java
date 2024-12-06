@@ -57,16 +57,26 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         this.frameParseConfig = satellite.getRegularFrameParseConfig();
     }
 
+    /**
+     * 遥测帧解析器
+     * <p>
+     * 该方法负责解析遥测帧数据，包括数据提取、解密校验、帧连续性判断、
+     * 数据解压缩以及遥测包的解析，最终生成帧解析结果并缓存到本地。
+     * </p>
+     *
+     * @return FrameUnpackResult 遥测帧解析结果，如果校验未通过返回 null。
+     * @throws Exception 在数据解析过程中可能抛出的异常。
+     */
     @Override
     public FrameUnpackResult unpack() throws Exception {
         TimerUtil.begin("遥测解析计时");
 
-        /* 提取数据 */
+        // 1. 提取数据
         // TimerUtil.begin("遥测帧提取");
         this.extract();
         // TimerUtil.finish("遥测帧提取");
 
-        /* 数据解密及校验 */
+        // 2. 数据解密及校验
         // TimerUtil.begin("遥测帧解扰&CRC计算");
         this.valid = this.decryptAndVerify();
         if (!this.valid) {
@@ -75,10 +85,10 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         }
         // TimerUtil.finish("遥测帧解扰&CRC计算");
 
-        /* 判断遥测帧连续性，并进行相应操作 */
+        // 3. 判断遥测帧的连续性
         this.concatFrame();
 
-        /* 进行遥测帧拆包 */
+        // 5. 解析遥测包
         // TimerUtil.begin("遥测帧拆包");
         this.packageSearchResult = this.unzipFrame();
         // TimerUtil.finish("遥测帧拆包");
@@ -89,13 +99,13 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         List<BPackageData> packageDataList = this.unpackPackages();
         TimerUtil.finish("遥测包解析");
 
-        /* 生产BFrameData */
+        // 6. 生成解析结果
         FrameUnpackResult frameUnpackResult = new FrameUnpackResult(super.makeBFrameData(), packageDataList);
 
-        /* 缓存当前帧到本地内存，作为下一帧遥测帧的上一帧遥测帧信息 */
+        // 7. 缓存当前遥测帧信息，作为下一帧遥测帧的上一帧遥测帧信息
         CacheManager.cacheRegularTelemetryFrame(this);
 
-        /* 日志输出 */
+        // 返回解析结果
         TimerUtil.finish("遥测解析计时");
         return frameUnpackResult;
     }
@@ -118,22 +128,39 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         aesDecryptedData(config, fixedPackageData, data);
     }
 
-    /* 数据AES解密 */
+    /**
+     * 进行AES解密操作
+     * 根据配置解析固定数据包和帧数据，并完成数据解密。
+     *
+     * @param config           帧解析配置
+     * @param fixedPackageData 固定数据包
+     * @param frameData        遥测帧数据
+     */
     public void aesDecryptedData(BSatellite.RegularFrameParseConfig config, byte[] fixedPackageData, byte[] frameData) {
+        // 获取AES解析配置
         BSatellite.AesParseConfig aesParseConfig = frameParseConfig.getAesParseConfig();
+
+        // 如果未配置AES解析，直接提取加密数据和校验码
         if (ObjectUtil.isNull(aesParseConfig)) {
             this.encryptedData = ByteUtil.subByLength(frameData, config.getDataByteStart(), config.getDataByteLen());
             this.checksum = ByteUtil.subByLength(frameData, config.getChecksumByteStart(), config.getChecksumByteLen());
             return;
         }
+
+        // 提取AES数据包
         byte[] aesPackageData = ByteUtil.subByLength(frameData, config.getDataByteStart(), config.getDataByteLen());
-        //判断主参数
+
+        // 获取主参数配置数据
         BParamData controlParamB = getAesFixedData(aesParseConfig.getLockParamCfgB(), fixedPackageData);
         BParamData controlParamA = getAesFixedData(aesParseConfig.getLockParamCfgA(), fixedPackageData);
         log.info("{}@{} #### {}@{}", controlParamB.getParaCode(), controlParamB.getParamValueDetail(), controlParamA.getParaCode(), controlParamA.getParamValueDetail());
+
+
+        // 初始化加密相关参数
         BParamData telemetryEncrypt, instructionEncrypt, encryptSeq;
         BSatellite.AesParamParseConfig telemetryEncryptCfg, instructionEncryptCfg;
-        //测控B锁定，使用B机
+
+        // 测控B锁定，使用B机
         if (aesParseConfig.getLockParamCfgB().getValue().equals(controlParamB.getRawValue())) {
             telemetryEncrypt = getAesFixedData(aesParseConfig.getTelemetryEncryptCfgB(), fixedPackageData);
             instructionEncrypt = getAesFixedData(aesParseConfig.getInstructionEncryptCfgB(), fixedPackageData);
@@ -147,16 +174,24 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
             telemetryEncryptCfg = aesParseConfig.getTelemetryEncryptCfgA();
             instructionEncryptCfg = aesParseConfig.getInstructionEncryptCfgA();
         }
+
+        // 获取密钥
         int keySeq = encryptSeq.getParamValue().intValue();
+
+        // 设置遥测和遥控密钥
         setAesKey(telemetryEncryptCfg, telemetryEncrypt, Boolean.TRUE, keySeq);
         setAesKey(instructionEncryptCfg, instructionEncrypt, Boolean.FALSE, keySeq);
+
+        // 获取当前使用的密钥
         String useKey = CacheManager.getSatelliteUseAesKeyMap().get(satelliteId);
+
+        // 如果未找到可用密钥，直接设置AES数据
         if (StrUtil.isBlank(useKey)) {
             setAesData(config, aesPackageData);
             return;
         }
         try {
-            //数据解密
+            // 使用AES解密数据并设置
             setAesData(config, HexUtil.hexToBytes(AESUtil.aesCbcNoPaddingDecrypt(useKey, ByteUtil.toHex(aesPackageData))));
         } catch (Exception e) {
             e.printStackTrace();
@@ -170,18 +205,18 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
 
 
     public void setAesKey(BSatellite.AesParamParseConfig aesParamParseConfig, BParamData paramData, boolean isTelemetry, int keySeq) {
-        //进入密码模式
+        // 进入密码模式
         if (aesParamParseConfig.getValue().equals(paramData.getRawValue())) {
             String aesKey = CacheManager.getCacheAesKey(this.satelliteId, isTelemetry, keySeq);
             log.info("[{}],{}状态{},使用秘钥{}", isTelemetry ? "遥测" : "遥控", paramData.getParaCode(), paramData.getParamValueDetail(), keySeq);
-            //设置秘钥
+            // 设置秘钥
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().put(this.satelliteId, aesKey);
             } else {
                 SpringUtil.getBean(IRedisService.class).hSet(RedisGlobalConstant.HASH_SMC_INSTRUCTION_AES_KEY, this.satelliteId.toString(), aesKey);
             }
         } else {
-            //清除密码模式
+            // 清除密码模式
             if (isTelemetry) {
                 CacheManager.getSatelliteUseAesKeyMap().remove(this.satelliteId);
             } else {
@@ -226,9 +261,13 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
         return false;
     }
 
+    /**
+     * 对加密数据进行解密操作
+     * 加密数据使用双字节异或方式进行解密，异或字节分别为 0x09 和 0xD7。
+     */
     public void decrypt() {
-        /* RegularTelemetry解密方法为双字节异或，异或字均为09D7 */
-        this.decryptedData = TelemetryUtil.xorFor09D7(this.encryptedData);
+        //  RegularTelemetry解密方法为双字节异或，异或字均为09D7
+        this.decryptedData = ByteXorUtil.xorFor09D7(this.encryptedData);
     }
 
     /**
@@ -236,9 +275,9 @@ public class RegularTelemetryFrame extends BaseTelemetryFrame {
      */
     public boolean verifyChecksum() {
         if (frameParseConfig.isCalcSignByte()) {
-            return ByteUtil.toInt(this.checksum) == TelemetryUtil.calculateSignChecksum(this.produceCheckSumCalcData());
+            return ByteUtil.toInt(this.checksum) == ChecksumUtil.calculateByteChecksum(this.produceCheckSumCalcData());
         }
-        return ByteUtil.toInt(this.checksum) == TelemetryUtil.calculateChecksum(this.produceCheckSumCalcData());
+        return ByteUtil.toInt(this.checksum) == ChecksumUtil.calculateWord16Checksum(this.produceCheckSumCalcData());
     }
 
     /**

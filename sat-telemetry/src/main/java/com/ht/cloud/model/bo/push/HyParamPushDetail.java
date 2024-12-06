@@ -2,7 +2,7 @@ package com.ht.cloud.model.bo.push;
 
 
 import com.ht.cloud.model.entity.BParamData;
-import com.ht.cloud.telemetry.param.ProtocolParam;
+import com.ht.cloud.utils.NumberFormatUtil;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -18,7 +18,7 @@ public class HyParamPushDetail {
 
     public HyParamPushDetail(String paramCode, Double paramValue) {
         this.paramCode = paramCode;
-        this.paramValue = ProtocolParam.formatParamValue(paramValue).toString();
+        this.paramValue = NumberFormatUtil.formatToFourDecimalWithUnit(paramValue, "");
     }
 
     public HyParamPushDetail(String paramCode, String paramValue) {
