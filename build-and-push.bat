@@ -11,7 +11,7 @@ set REGISTRY_URL=%REGISTRY%/%NAMESPACE%
 
 REM Define services to build and push
 set services=sat-telemetry-consumer
-REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-data-migrate sat-ais-handle sat-ais-monitor
+REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-ais-handle sat-ais-monitor
 
 REM Define retry settings
 set MAX_RETRIES=3
@@ -86,7 +86,7 @@ REM --------------------------
 REM Huawei Cloud SWR Login
 REM --------------------------
 echo [INFO] Logging in to Huawei Cloud SWR...
-docker login -u cn-south-1@O7QOWTFQVJZYI6NDCKUL -p passwd %REGISTRY%
+docker login -u cn-south-1@O7QOWTFQVJZYI6NDCKUL -p 2e013a795113715fec69b74f2f10e56659d01ba2c42fe38cc6a8bad6ac9bffd8 %REGISTRY%
 
 REM --------------------------
 REM Tag and Push Images with progress display and retry mechanism

@@ -37,4 +37,10 @@ public interface TDBFrameDataMapper {
             @Param("satelliteId") Long satelliteId,
             @Param("types") TelemetryTypeEnum[] types,
             @Param("t0") Long t0);
+
+    void createChildTable(@Param("satelliteId") Long satelliteId, @Param("type") TelemetryTypeEnum type);
+
+    void createSTable();
+
+    void dropTables(@Param("satelliteId") Long satelliteId, @Param("type") byte type);
 }

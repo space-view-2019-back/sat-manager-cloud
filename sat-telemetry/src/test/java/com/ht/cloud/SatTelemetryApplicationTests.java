@@ -67,7 +67,7 @@ public class SatTelemetryApplicationTests {
                 .stopReadingOnBlankRow() // 是否遇到空行则停止读取，可选，默认为否
                 .readThen(file, row -> {
                     // Scanner scanner = new Scanner(System.in);
-                    // scanner.nextLine();
+                    // scanner.nextLine(); 
                     List<String> rawList = ((LinkedHashMap<String, String>) row)
                             .values()
                             .stream()

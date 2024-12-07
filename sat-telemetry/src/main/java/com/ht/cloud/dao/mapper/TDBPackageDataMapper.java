@@ -6,6 +6,7 @@ import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * <p>
@@ -25,5 +26,11 @@ public interface TDBPackageDataMapper {
             @Param("packageIds") Long[] packageIds, @Param("types") TelemetryTypeEnum[] types,
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
             @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);
+
+    void createChildTable(@Param("packageId") Long packageId, @Param("type") TelemetryTypeEnum type);
+
+    void createSTable();
+
+    long count(@Param("packageIds") Set<Long> packageIds);
 
 }

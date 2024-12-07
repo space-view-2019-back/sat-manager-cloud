@@ -31,4 +31,41 @@
             AND insert_time BETWEEN #{insertStartTime} AND #{insertEndTime}
         </if>
     </select>
+
+    <update id="createSTable">
+        CREATE
+        STABLE IF NOT EXISTS
+            b_package_data (
+            satellite_time TIMESTAMP,
+            data BINARY(500),
+            valid BOOL,
+            insert_time TIMESTAMP
+            )
+        TAGS
+            (package_id BIGINT, type TINYINT)
+    </update>
+
+    <update id="createChildTable">
+        CREATE TABLE IF NOT EXISTS
+            b_package_data_${packageId}_${type.type}
+            USING
+            b_package_data
+            TAGS
+        (
+            #{packageId},
+            #{type}
+        )
+    </update>
+
+    <select id="count" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM
+        b_package_data
+        WHERE
+        package_id IN
+        <foreach collection="packageIds" item="packageId" separator="," open="(" close=")">
+            #{packageId}
+        </foreach>
+    </select>
+
 </mapper>

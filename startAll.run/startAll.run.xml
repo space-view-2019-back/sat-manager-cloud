@@ -6,7 +6,6 @@
         <toRun name="SatInformationApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInstructionApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatDataTransmissionApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatDataMigrateApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatSpaceDynamicsApplication" type="SpringBootApplicationConfigurationType"/>
         <method v="2"/>
     </configuration>
