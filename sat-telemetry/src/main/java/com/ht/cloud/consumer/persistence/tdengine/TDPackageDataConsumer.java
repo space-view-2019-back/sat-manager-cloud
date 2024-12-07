@@ -10,16 +10,13 @@ import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.Base64Util;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -31,19 +28,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * @create: 2023-10-27
  **/
 @Slf4j
-@Order(999)
-@Component
-public class TDPackageDataConsumer implements CommandLineRunner {
-    @Autowired
-    private RocketMQProperties properties;
-
-    @Autowired
-    private ITDBPackageDataService tdBPackageDataService;
+public class TDPackageDataConsumer {
 
     /**
      * 用于构建批量SQL插入语句的缓冲区
      */
-    private final StringBuilder sqlBuilder = new StringBuilder(TDengineConstant.SQL_MAX_LENGTH);
+    private static final StringBuilder sqlBuilder = new StringBuilder(TDengineConstant.SQL_MAX_LENGTH);
 
     /**
      * 插入头长度
@@ -53,15 +43,14 @@ public class TDPackageDataConsumer implements CommandLineRunner {
     /**
      * 计算一次入库操作的数据量
      */
-    private final AtomicInteger saveNumCounter = new AtomicInteger(0);
+    private static final AtomicInteger saveNumCounter = new AtomicInteger(0);
 
     /**
      * 计算一次入库操作的耗时（ms）
      */
-    private final TimeInterval saveTimer = DateUtil.timer(true);
+    private static final TimeInterval saveTimer = DateUtil.timer(true);
 
-    @Override
-    public void run(String... args) {
+    public static void startConsumerThreads() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
                 buildConsumer(RocketMQGlobalConstant.TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP);
@@ -79,9 +68,9 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      * @param group 消费者分组
      * @throws Exception 可能抛出的异常
      */
-    private void buildConsumer(String topic, String group) throws Exception {
+    private static void buildConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
-        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setNamesrvAddr(SpringUtil.getBean(RocketMQProperties.class).getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1024); // 批量消费消息最大条数，[1,1024]
         consumer.setConsumeThreadMin(1); // 最小消费线程数
@@ -93,7 +82,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
             // 容许数据晚1小时
             long now = System.currentTimeMillis() + 360000;
             saveNumCounter.set(0);
-            this.resetSqlBuffer();
+            resetSqlBuffer();
 
             for (MessageExt messageExt : list) {
                 try {
@@ -103,13 +92,13 @@ public class TDPackageDataConsumer implements CommandLineRunner {
                     }
 
                     // 数据错误，直接剔除
-                    if (!this.validData(pkgData, now)) {
+                    if (!validData(pkgData, now)) {
                         log.warn("存在错误数据{}", JacksonUtil.toJsonString(pkgData));
                         continue;
                     }
 
                     /* 数据正确，进行拼接 */
-                    this.concatSQL(pkgData);
+                    concatSQL(pkgData);
                     saveNumCounter.incrementAndGet();
                 } catch (Exception e) {
                     e.printStackTrace();
@@ -117,7 +106,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
             }
 
             try {
-                this.triggerSave();
+                triggerSave();
             } catch (Exception e) {
                 e.printStackTrace();
                 return ConsumeOrderlyStatus.SUSPEND_CURRENT_QUEUE_A_MOMENT;
@@ -133,7 +122,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      *
      * @throws RuntimeException 可能抛出的异常
      */
-    private void triggerSave() throws Exception {
+    private static void triggerSave() throws Exception {
         // 避免插入空数据
         if (sqlBuilder.length() == INSERT_SQL_HEADER_LEN) {
             return;
@@ -141,7 +130,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
         saveTimer.restart();
         try {
             // 执行插入操作
-            tdBPackageDataService.saveBatch(sqlBuilder.toString());
+            SpringUtil.getBean(ITDBPackageDataService.class).saveBatch(sqlBuilder.toString());
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());
@@ -156,7 +145,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      *
      * @param pkgData 数据包对象
      */
-    private void concatSQL(BPackageData pkgData) {
+    private static void concatSQL(BPackageData pkgData) {
         sqlBuilder.append("b_package_data_")
                 .append(pkgData.getPackageId())
                 .append("_")
@@ -180,7 +169,7 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      * @param now         当前时间戳
      * @return 数据是否有效
      */
-    private boolean validData(BPackageData packageData, long now) {
+    private static boolean validData(BPackageData packageData, long now) {
         Timestamp satelliteTime = packageData.getSatelliteTime();
         return ObjectUtil.isNotNull(satelliteTime)
                 && satelliteTime.getTime() <= now
@@ -191,8 +180,8 @@ public class TDPackageDataConsumer implements CommandLineRunner {
     /**
      * 重置SQLBuffer
      */
-    private void resetSqlBuffer() {
+    private static void resetSqlBuffer() {
         sqlBuilder.setLength(0);
-        this.sqlBuilder.append(TDengineConstant.INSERT_SQL_HEADER);
+        sqlBuilder.append(TDengineConstant.INSERT_SQL_HEADER);
     }
 }

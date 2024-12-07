@@ -7,16 +7,13 @@ import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.IBPackageDataService;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
+import com.ht.cloud.utils.SpringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
 import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,22 +25,14 @@ import java.util.List;
  * @create: 2023-10-27
  **/
 @Slf4j
-@Order(999)
-@Component
-public class PGPackageDataConsumer implements CommandLineRunner {
-    @Autowired
-    private RocketMQProperties properties;
-
-    @Autowired
-    private IBPackageDataService pgBPackageDataService;
+public class PGPackageDataConsumer {
 
     /**
      * 计算一次入库操作的耗时（ms）
      */
-    private final TimeInterval saveTimer = DateUtil.timer(true);
+    private static final TimeInterval saveTimer = DateUtil.timer(true);
 
-    @Override
-    public void run(String... args) {
+    public static void startConsumerThreads() {
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             try {
                 buildConsumer(RocketMQGlobalConstant.TOPIC_POSTGRESQL_PACKAGE_DATA_SAVE_MSG, RocketMQGlobalConstant.CONSUMER_POSTGRESQL_PACKAGE_DATA_SAVE_MSG_GROUP);
@@ -61,9 +50,9 @@ public class PGPackageDataConsumer implements CommandLineRunner {
      * @param group 消费者分组
      * @throws Exception 可能抛出的异常
      */
-    private void buildConsumer(String topic, String group) throws Exception {
+    private static void buildConsumer(String topic, String group) throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(group);
-        consumer.setNamesrvAddr(properties.getNameServer());
+        consumer.setNamesrvAddr(SpringUtil.getBean(RocketMQProperties.class).getNameServer());
         consumer.setPullBatchSize(1024); // consumer去broker中拉取的消费条数，[1,1024]
         consumer.setConsumeMessageBatchMaxSize(1024); // 批量消费消息最大条数，[1,1024]
         consumer.setConsumeThreadMin(1); // 最小消费线程数
@@ -87,7 +76,7 @@ public class PGPackageDataConsumer implements CommandLineRunner {
             }
 
             try {
-                this.triggerSave(batchSaveList);
+                triggerSave(batchSaveList);
             } catch (Exception e) {
                 e.printStackTrace();
                 return ConsumeOrderlyStatus.SUSPEND_CURRENT_QUEUE_A_MOMENT;
@@ -103,11 +92,11 @@ public class PGPackageDataConsumer implements CommandLineRunner {
      *
      * @throws RuntimeException 可能抛出的异常
      */
-    private void triggerSave(List<BPackageData> batchSaveList) throws Exception {
+    private static void triggerSave(List<BPackageData> batchSaveList) throws Exception {
         saveTimer.restart();
         try {
             // 执行插入操作
-            pgBPackageDataService.saveBatch(batchSaveList);
+            SpringUtil.getBean(IBPackageDataService.class).saveBatch(batchSaveList);
         } finally {
             // 打印入库速度
             double saveCostMS = DateUtil.nano2ms(saveTimer.interval());

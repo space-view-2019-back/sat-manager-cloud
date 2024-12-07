@@ -6,6 +6,10 @@ import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.api.naming.pojo.Instance;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.consumer.FrameDataMsgConsumer;
+import com.ht.cloud.consumer.persistence.postgresql.PGFrameDataConsumer;
+import com.ht.cloud.consumer.persistence.postgresql.PGPackageDataConsumer;
+import com.ht.cloud.consumer.persistence.tdengine.TDFrameDataConsumer;
+import com.ht.cloud.consumer.persistence.tdengine.TDPackageDataConsumer;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.utils.ThreadUtil;
 import jakarta.annotation.PostConstruct;
@@ -100,6 +104,12 @@ public class ServiceRegistrationConfig {
 
                         // 开启遥测解析MQ消费线程
                         FrameDataMsgConsumer.startConsumerThreads();
+
+                        // 开启遥测数据从MQ拉取入库线程
+                        PGFrameDataConsumer.startConsumerThreads();
+                        PGPackageDataConsumer.startConsumerThreads();
+                        TDFrameDataConsumer.startConsumerThreads();
+                        TDPackageDataConsumer.startConsumerThreads();
                         break;
                     }
 
