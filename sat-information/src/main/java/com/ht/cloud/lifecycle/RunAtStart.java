@@ -21,7 +21,6 @@ import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.netty.client.NettyClient;
 import com.ht.cloud.netty.server.NettyServer;
 import com.ht.cloud.service.*;
-import com.ht.cloud.spider.SpaceEnvironmentReportSpider;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ServiceUtil;
 import com.ht.cloud.websocket.WebSocketServer;
@@ -69,9 +68,6 @@ public class RunAtStart implements ApplicationRunner {
     @Autowired
     private IBStationService stationService;
 
-    @Autowired
-    private ISUserService userService;
-
     private List<BSatellite> satelliteList;
 
     @Override
@@ -96,11 +92,11 @@ public class RunAtStart implements ApplicationRunner {
     }
 
     private void initTelemetryExitTime() {
-        DEnumerate exitTimeConfig =  enumerateService.getOneByLabel("TELEMETRY_EXIT_TIME");
-        if(ObjectUtil.isNotNull(exitTimeConfig)){
+        DEnumerate exitTimeConfig = enumerateService.getOneByLabel("TELEMETRY_EXIT_TIME");
+        if (ObjectUtil.isNotNull(exitTimeConfig)) {
             SatInfoGlobalConstant.TELEMETRY_EXIT_TIME = Integer.valueOf(exitTimeConfig.getValue());
         }
-        log.info("出境时间间隔为 {} ",SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
+        log.info("出境时间间隔为 {} ", SatInfoGlobalConstant.TELEMETRY_EXIT_TIME);
     }
 
     /**
@@ -150,18 +146,6 @@ public class RunAtStart implements ApplicationRunner {
             redisService.del(linkKey);
         });
         log.info("清除所有连接状态信息！");
-    }
-
-    /**
-     * 检测空间遥感周报是否更新
-     */
-    @Scheduled(cron = "0/30 * * * * ?")
-    public void checkSpaceEnvironmentReportUpdate() {
-        try {
-            SpaceEnvironmentReportSpider.checkUpdate();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 
     /**
