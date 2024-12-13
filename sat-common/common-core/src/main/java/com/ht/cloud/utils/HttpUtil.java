@@ -38,7 +38,7 @@ public class HttpUtil extends cn.hutool.http.HttpUtil {
      * 通过网关请求项目内接口
      *
      * @param requestType 请求类型
-     * @param url         请求地址，例如：http://127.0.0.1:7000/sat-telemetry/telemetryFrame/playBackObsDat
+     * @param url         请求地址，例如：http://127.0.0.1:7000/sat-telemetry-statistics/telemetryFrame/playBackObsDat
      * @param paramsJson  入参,from-传Map<String, Object>的JSON json-传对象的JSON
      * @param clazz       返回对象的Class，如果确定不了可传null
      * @return HTTP响应的结果对象

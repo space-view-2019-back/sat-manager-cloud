@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 
-@FeignClient("sat-telemetry")
+@FeignClient("sat-telemetry-statistics")
 public interface SatTelemetryFeignService {
 
     @PostMapping("/paramData/imageGenerate")

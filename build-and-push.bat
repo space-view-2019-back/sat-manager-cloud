@@ -10,8 +10,8 @@ set REGISTRY=swr.cn-south-1.myhuaweicloud.com
 set REGISTRY_URL=%REGISTRY%/%NAMESPACE%
 
 REM Define services to build and push
-set services=sat-telemetry-consumer
-REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-ais-handle sat-ais-monitor
+set services=sat-telemetry-processing
+REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry-processing sat-telemetry-statistics sat-space-dynamics sat-ais-handle sat-ais-monitor
 
 REM Define retry settings
 set MAX_RETRIES=3

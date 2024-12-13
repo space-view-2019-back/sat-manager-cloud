@@ -18,7 +18,7 @@ forward-config:
     #upd 正确的数据类型
     data-type: "00120201"
     #遥测帧封装地址,不配置只会记录日志，不会转发数据
-    frame-url: 127.0.0.1:7000/sat-telemetry/telemetryFrame/repackageToAlnesFrame
+    frame-url: 127.0.0.1:7000/sat-telemetry-processing/telemetryFrame/repackageToAlnesFrame
   # tcp转发配置
   tcp-config-list:
     #需要 1.地面站指定的卫星（小端）

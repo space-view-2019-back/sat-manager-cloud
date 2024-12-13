@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
  * @author wh
  * @date 2021年07月28日
  */
-@FeignClient("sat-telemetry-consumer")
+@FeignClient("sat-telemetry-processing")
 public interface SatTelemetryConsumerFeignService {
 
     /**

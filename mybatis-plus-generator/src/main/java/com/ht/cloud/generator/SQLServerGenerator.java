@@ -28,7 +28,7 @@ public class SQLServerGenerator {
     /**
      * 模块名
      */
-    private final static String OUTPUT_MODULE_NAME = "sat-telemetry";
+    private final static String OUTPUT_MODULE_NAME = "sat-telemetry-processing";
     /**
      * 包名
      */

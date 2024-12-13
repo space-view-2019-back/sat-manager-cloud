@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
  * @create: 2023-05-29
  **/
 
-@FeignClient("sat-telemetry-consumer")
+@FeignClient("sat-telemetry-processing")
 public interface SatTelemetryConsumerFeignService {
 
     @PostMapping("/check/subscribe")

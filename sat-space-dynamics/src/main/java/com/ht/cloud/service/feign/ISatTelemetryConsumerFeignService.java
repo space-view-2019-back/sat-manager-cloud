@@ -19,7 +19,7 @@ import java.util.Map;
  * @author: JiachengLai
  * @create: 2024-04-08
  **/
-@FeignClient("sat-telemetry")
+@FeignClient("sat-telemetry-statistics")
 public interface ISatTelemetryConsumerFeignService {
 
     /**

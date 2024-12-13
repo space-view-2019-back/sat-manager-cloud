@@ -6,7 +6,10 @@ import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.model.bo.DingTalkMessage;
-import com.ht.cloud.model.entity.*;
+import com.ht.cloud.model.entity.BDingTalkRobot;
+import com.ht.cloud.model.entity.BProvider;
+import com.ht.cloud.model.entity.BStation;
+import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.HWOBSUtil;
 import com.ht.cloud.utils.RobotHelperUtil;
@@ -59,11 +62,6 @@ public class SatInformationApplicationTests {
 
     @Autowired
     private IBStationService stationService;
-
-    @Autowired
-    private ISUserService userService;
-
-    private List<BSatellite> satelliteList;
 
     /**
      * 测试方法

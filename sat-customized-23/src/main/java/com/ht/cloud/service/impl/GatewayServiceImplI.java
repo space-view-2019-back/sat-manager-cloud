@@ -53,7 +53,7 @@ public class GatewayServiceImplI implements IGateWayService {
 
     @Override
     public CommonResponse<Object> playBackObsDat(FramePlaybackConfig config) {
-        String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry/telemetryFrame/playBackObsDat";
+        String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry-processing/telemetryFrame/playBackObsDat";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,
                 backendUrl,
@@ -63,7 +63,7 @@ public class GatewayServiceImplI implements IGateWayService {
 
     @Override
     public CommonResponse<Object> playBackString(FramePlaybackConfig config) {
-        String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry/telemetryFrame/playBackByString";
+        String backendUrl = enumerateService.getByLabel("BACKEND_URL").getValue() + "/sat-telemetry-processing/telemetryFrame/playBackByString";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,
                 backendUrl,
@@ -73,7 +73,7 @@ public class GatewayServiceImplI implements IGateWayService {
 
     @Override
     public CommonResponse<Object> playBackString(String backendUrl, FramePlaybackConfig config) {
-        backendUrl = backendUrl + "/sat-telemetry/telemetryFrame/playBackByString";
+        backendUrl = backendUrl + "/sat-telemetry-processing/telemetryFrame/playBackByString";
         return (CommonResponse<Object>) HttpUtil.requestByGateway(
                 HttpUtil.RequestType.POST_JSON,
                 backendUrl,

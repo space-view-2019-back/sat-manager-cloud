@@ -116,7 +116,7 @@ public class SatDataTransmissionApplicationTests {
             paramMap.put("packageData", ancillaryData);
             paramMap.put("planId", 1L);
             HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
-                    String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", "http://127.0.0.1:7000"),
+                    String.format("%s/sat-telemetry-processing/paramData/handleCustomizedPackage", "http://127.0.0.1:7000"),
                     JacksonUtil.toJsonString(paramMap),
                     null);
         });

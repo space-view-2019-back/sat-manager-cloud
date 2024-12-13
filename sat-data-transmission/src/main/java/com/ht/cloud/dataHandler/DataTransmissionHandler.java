@@ -297,7 +297,7 @@ public class DataTransmissionHandler extends BaseDataTransmissionHandler {
                     paramMap.put("packageData", ancillaryData);
                     paramMap.put("planId", this.dataTransmissionTaskId);
                     HttpUtil.requestByGateway(HttpUtil.RequestType.POST_FORM,
-                            String.format("%s/sat-telemetry/paramData/handleCustomizedPackage", backendUrl),
+                            String.format("%s/sat-telemetry-processing/paramData/handleCustomizedPackage", backendUrl),
                             JacksonUtil.toJsonString(paramMap),
                             null);
                 });

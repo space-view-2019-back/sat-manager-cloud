@@ -2,7 +2,8 @@
     <configuration default="false" name="startAll" type="CompoundRunConfigurationType">
         <toRun name="SatBasicApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatGatewayApplication" type="SpringBootApplicationConfigurationType"/>
-        <toRun name="SatTelemetryApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatTelemetryProcessingApplication" type="SpringBootApplicationConfigurationType"/>
+        <toRun name="SatTelemetryStatisticsApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInformationApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatInstructionApplication" type="SpringBootApplicationConfigurationType"/>
         <toRun name="SatDataTransmissionApplication" type="SpringBootApplicationConfigurationType"/>

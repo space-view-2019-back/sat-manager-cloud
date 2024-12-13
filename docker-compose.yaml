@@ -35,19 +35,19 @@ services:
       options:
         max-size: "${LOG_MAX_SIZE}"
 
-  sat-telemetry:
-    image: "${REGISTRY_URL}/sat-telemetry:${VERSION}-${ENV}"
+  sat-telemetry-processing:
+    image: "${REGISTRY_URL}/sat-telemetry-processing:${VERSION}-${ENV}"
     build:
-      context: ./sat-telemetry
+      context: ./sat-telemetry/sat-telemetry-processing
     logging:
       driver: "json-file"
       options:
         max-size: "${LOG_MAX_SIZE}"
 
-  sat-telemetry-consumer:
-    image: "${REGISTRY_URL}/sat-telemetry-consumer:${VERSION}-${ENV}"
+  sat-telemetry-statistics:
+    image: "${REGISTRY_URL}/sat-telemetry-statistics:${VERSION}-${ENV}"
     build:
-      context: ./sat-telemetry
+      context: ./sat-telemetry/sat-telemetry-statistics
     logging:
       driver: "json-file"
       options:

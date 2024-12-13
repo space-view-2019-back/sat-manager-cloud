@@ -21,7 +21,7 @@ import java.util.Map;
  * @author wh
  * @date 2021年07月28日
  */
-@FeignClient("sat-telemetry")
+@FeignClient("sat-telemetry-statistics")
 public interface SatTelemetryFeignService {
 
     @PostMapping("/paramData/analyze")
