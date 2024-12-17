@@ -210,7 +210,7 @@ public class InstructionApplicationController {
                                 break;
                                 case 3: // 用户输入指令:
                                 {
-                                    if (!selectedOption.matches("([0-9A-F]{2})+")) {
+                                    if (!selectedOption.matches("([0-9A-Z]{2})+")) {
                                         return CommonResponse.errorMsg("指令块【自定义指令】填写异常！" + instructionBlockVo.getId() + "=>" + selectedOption);
                                     }
                                 }
@@ -244,7 +244,7 @@ public class InstructionApplicationController {
                                                     return CommonResponse.errorMsg("数据域【" + efDataBlockTypeDetailVo.getValueType().getDesc() + "】填写异常！" + efDataBlockTypeDetailVo.getId() + "@" + efDataBlockTypeDetailVo.getValueRegex());
                                                 }
                                             } else {
-                                                if (!selectedOption.matches("[0-9A-F]{" + efDataBlockTypeDetailVo.getByteLength() * 2 + "}")) {
+                                                if (!selectedOption.matches("[0-9A-Z]{" + efDataBlockTypeDetailVo.getByteLength() * 2 + "}")) {
                                                     return CommonResponse.errorMsg("数据域【" + efDataBlockTypeDetailVo.getValueType().getDesc() + "】填写异常！" + efDataBlockTypeDetailVo.getId());
                                                 }
                                             }

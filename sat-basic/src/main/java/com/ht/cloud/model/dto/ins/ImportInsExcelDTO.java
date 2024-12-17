@@ -49,7 +49,7 @@ public class ImportInsExcelDTO {
      * 指令内容
      */
     @NotBlank(message = "指令内容不能为空")
-    @Pattern(regexp = "([0-9A-F]{2})+", message = "指令内容错误")
+    @Pattern(regexp = "([0-9A-Z]{2})+", message = "指令内容错误")
     @ApiField("指令内容")
     private String insContent;
 

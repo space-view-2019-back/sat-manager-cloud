@@ -13,7 +13,7 @@ import java.util.Set;
 public class QueryEfTemplateDetailDto {
 
     @NotBlank
-    @Pattern(regexp = "[0-9A-F]{4,6}")
+    @Pattern(regexp = "[0-9A-Z]{4,6}")
     private String satelliteIdentify;
 
     private Set<Long> templateIdSet;

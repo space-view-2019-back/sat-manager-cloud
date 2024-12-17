@@ -453,7 +453,7 @@ public class InstructionController {
                             return CommonResponse.error(String.format("【%s】 第 %s 行,指令名称和指令内容必填", sheetName, index));
                         }
                         if (!insCode.equals(curDto.getInsContent().substring(0, insCode.length()))
-                                || !curDto.getInsContent().matches("([0-9A-F]{2})+")
+                                || !curDto.getInsContent().matches("([0-9A-Z]{2})+")
                                 || !Arrays.asList(9, 57, 121, 249).contains(curDto.getInsContent().length() / 2 - 7)) {
                             return CommonResponse.error(String.format("【%s】 第 %s 行,%s 指令码错误", sheetName, index, curDto.getInsType()));
                         }

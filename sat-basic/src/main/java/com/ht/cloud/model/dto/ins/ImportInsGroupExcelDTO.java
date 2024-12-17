@@ -17,7 +17,7 @@ public class ImportInsGroupExcelDTO {
     /**
      * 分组
      */
-    @Pattern(regexp = "[0-9A-F]{1,8}+", message = "指令分组只能包含0-9A-F")
+    @Pattern(regexp = "[0-9A-Z]{1,8}+", message = "指令分组只能包含0-9A-Z")
     @NotBlank(message = "指令分组不能为空")
     private String groupName;
 

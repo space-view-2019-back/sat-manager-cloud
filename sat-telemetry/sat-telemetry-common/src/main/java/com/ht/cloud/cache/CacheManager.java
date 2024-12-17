@@ -534,7 +534,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
                 StringBuilder regexBuilder = new StringBuilder();
                 for (BPackage pkg : packages) {
                     regexBuilder.append(String.format("(%s%s)", pkg.getPkgFlag(), com.ht.cloud.utils.HexUtil.toFixedLengthHexString(pkg.getPkgLen(), 4)))
-                            .append("[0-9A-F]{").append(pkg.getPkgLen() * 2 - pkg.getPkgFlag().length() - 4).append("}")
+                            .append("[0-9A-Z]{").append(pkg.getPkgLen() * 2 - pkg.getPkgFlag().length() - 4).append("}")
                             .append("|");
                 }
                 regexBuilder.deleteCharAt(regexBuilder.length() - 1);
