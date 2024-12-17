@@ -30,7 +30,7 @@ public class TestController {
 
     @RequestMapping(value = "/watchParamIdProcessCacheMap")
     public LinkedHashMap<String, Integer> watchParamIdProcessCacheMap() {
-        ConcurrentMap<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheConcurrentMap = CacheManager.paramIdProcessCacheMap.asMap();
+        ConcurrentMap<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheConcurrentMap = CacheManager.getParamIdProcessCacheMap().asMap();
 
         LinkedHashMap<String, Integer> paramSizeSortedMap = paramIdProcessCacheConcurrentMap.entrySet()
                 .stream()
@@ -38,7 +38,7 @@ public class TestController {
                     Long paramId = entry.getKey();
                     BParam param = CacheManager.getBParam(paramId);
                     int paramCacheSize = entry.getValue().asMap().size();
-                    return new AbstractMap.SimpleEntry<>(String.format("【%s】%s_%s_[%s字节]", CacheManager.getSatellite(param.getSatelliteId()).getCnName(), param.getParaCode(), param.getParaName(), param.getParaLen()), paramCacheSize);
+                    return new AbstractMap.SimpleEntry<>(String.format("【%s】%s_%s_[%s字节]", CacheManager.getBSatelliteCnName(param.getSatelliteId()), param.getParaCode(), param.getParaName(), param.getParaLen()), paramCacheSize);
                 })
                 .sorted(Map.Entry.comparingByValue(Comparator.reverseOrder())) // 根据缓存大小逆序排序
                 .collect(Collectors.toMap(

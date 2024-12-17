@@ -13,6 +13,6 @@ public class ParamDataNullException extends Exception {
     }
 
     public ParamDataNullException(Long satelliteId, String paramCode) {
-        super(String.format("卫星[%s]中参数[%s]历史值不存在！", satelliteId, paramCode));
+        super(String.format("卫星[%s]参数[%s]历史值不存在！", satelliteId, paramCode));
     }
 }

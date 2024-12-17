@@ -209,7 +209,7 @@ public class HealthCheckConsumer {
         }
 
         /* 开始进行健康判读 */
-        BSatellite satellite = CacheManager.getSatellite(packageData.getBPackage().getSatelliteId());
+        BSatellite satellite = CacheManager.getBSatellite(packageData.getBPackage().getSatelliteId());
         paramDataList.forEach(paramData -> {
             try {
                 /* 不需要判读直接推WebSocket */

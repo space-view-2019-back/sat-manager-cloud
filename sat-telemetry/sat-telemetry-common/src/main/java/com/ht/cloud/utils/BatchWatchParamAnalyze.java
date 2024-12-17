@@ -137,7 +137,7 @@ public class BatchWatchParamAnalyze {
 
         satRuleIdMap.forEach((satelliteId, ruleIds) -> {
 
-            BSatellite satellite = CacheManager.getSatellite(satelliteId);
+            BSatellite satellite = CacheManager.getBSatellite(satelliteId);
 
             watchRuleService.initParamWatchRule(queryWatchParamTotal.getUserId(), ruleIds.stream().toList());
             log.info("开始检索 {}，规则数{} ", satellite.getCnName(), ruleIds);

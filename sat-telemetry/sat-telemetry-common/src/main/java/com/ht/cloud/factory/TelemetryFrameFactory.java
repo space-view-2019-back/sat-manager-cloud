@@ -19,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class TelemetryFrameFactory {
     public static BaseTelemetryFrame makeTelemetryFrame(TelemetryFrameDataMessage message) {
-        BSatellite satellite = CacheManager.getSatellite(message.getSatelliteId());
+        BSatellite satellite = CacheManager.getBSatellite(message.getSatelliteId());
         TelemetryParseConfig parseConfig = message.getParseConfig();
         BSatellite.FrameTypeEnum frameType = satellite.getFrameType();
         try {

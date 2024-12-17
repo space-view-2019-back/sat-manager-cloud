@@ -11,6 +11,7 @@ import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IRedisService;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
+import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -23,8 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
-import java.util.List;
 
 /**
  * @program: sat-manager-cloud
@@ -63,17 +62,23 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        log.info("遥测帧消费线程[启动]...");
-        List<BSatellite> satelliteList = this.satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        satelliteList.forEach(satellite -> {
-            try {
-                String satelliteId = satellite.getId().toString();
-                buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId), RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP.concat(satelliteId));
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        });
+        log.info("遥测帧消费者[启动]...");
 
+        // 筛选状态为启用且有遥测解析规则的卫星，建立遥测解析消费者
+        this.satelliteService.lambdaQuery()
+                .eq(BSatellite::getStatus, true)
+                .isNotNull(BSatellite::getFrameParseConfig)
+                .list()
+                .forEach(satellite -> {
+                    try {
+                        String satelliteId = satellite.getId().toString();
+                        buildConsumer(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId), RocketMQGlobalConstant.CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP.concat(satelliteId));
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+
+        // 建立CAN遥测数据消费者
         try {
             canFrameConsumer = buildConsumer(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, RocketMQGlobalConstant.CONSUMER_TCP_CAN_DATA_MSG_GROUP);
         } catch (Exception e) {
@@ -157,7 +162,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                 /* 校验遥测帧是否重复 */
                 Long satelliteId = frameDataMessage.getSatelliteId();
                 if (BaseTelemetryFrame.isDuplicated(satelliteId, frameDataMessage.getData())) {
-                    BSatellite satellite = CacheManager.getSatellite(satelliteId);
+                    BSatellite satellite = CacheManager.getBSatellite(satelliteId);
                     log.info("[{}]遥测帧重复已抛弃，MQ MessageID[{}]！", satellite.getCnName(), mqMsgId);
                     return ConsumeOrderlyStatus.SUCCESS;
                 }
@@ -177,12 +182,16 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
                         HealthCheckConsumer.consume(frameHandler.makeHealthCheckMessageBO(frameUnpackResult));
                     }
                 } catch (Exception e) {
-                    log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheManager.getSatellite(satelliteId).getCnName(), mqMsgId), e);
+                    log.error(String.format("[%s]解析遥测帧异常！MQ MessageId[%s]", CacheManager.getBSatelliteCnName(satelliteId), mqMsgId), e);
                 }
             }
             return ConsumeOrderlyStatus.SUCCESS;
         });
-        log.info(" 遥测解析订阅创建 {}", topic);
+
+        String tag = CollectionUtil.toList(topic.split("_")).getLast();
+        String topicLabel = "msg".equals(tag) ? "CAN" : CacheManager.getBSatelliteCnName(Long.parseLong(tag)) + "星";
+        log.info("[{}]遥测解析订阅创建完成...", topicLabel);
+
         consumer.start();
         return consumer;
     }

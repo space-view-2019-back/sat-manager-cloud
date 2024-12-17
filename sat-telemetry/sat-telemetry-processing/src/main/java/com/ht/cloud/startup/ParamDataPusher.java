@@ -62,7 +62,7 @@ public class ParamDataPusher implements CommandLineRunner {
     public void run(String... args) {
         loadDatPackageQueue();
         loadingPushThread();
-        log.info("========遥测解析微服务加载推送线程完毕==========");
+        log.info("[参数推送]遥测推送线程加载完毕...");
     }
 
     /**

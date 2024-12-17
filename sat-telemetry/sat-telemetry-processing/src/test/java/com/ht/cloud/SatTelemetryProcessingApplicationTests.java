@@ -257,7 +257,7 @@ public class SatTelemetryProcessingApplicationTests {
                 "E:\\485_CAN_FRAME_FTP_DFHY-01_108C0001_SC_20241203_000122_00000_1003.dat", false,
                 0, parseConfig);
         while (true) {
-            telemetryFrameController.playBackByFile(config);
+            telemetryFrameController.playbackByDat(config);
             log.info("数据回放成功！");
             Scanner scanner = new Scanner(System.in);
             scanner.nextLine();

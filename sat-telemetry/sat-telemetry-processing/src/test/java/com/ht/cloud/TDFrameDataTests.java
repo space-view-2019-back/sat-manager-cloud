@@ -174,7 +174,7 @@ public class TDFrameDataTests {
          */
         private BFrameData convert(BFrameDataCsvBO frameDataCsvBO) {
             long satelliteId = frameDataCsvBO.getSatelliteId();
-            BSatellite satellite = CacheManager.getSatellite(satelliteId);
+            BSatellite satellite = CacheManager.getBSatellite(satelliteId);
             if (satellite == null || satellite.getFrameType() == null) {
                 return null;
             }
