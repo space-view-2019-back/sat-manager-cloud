@@ -22,7 +22,7 @@ spring:
             - Path=/infoWebSocket/**
   data:
     redis:
-      host: redis-pvc-nodeport.sat-manager
+      host: redis-svc-nodeport.sat-manager
       port: 6379
       password: SpaceView2019@Redis
       database: 0

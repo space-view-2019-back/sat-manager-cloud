@@ -38,7 +38,6 @@ public class ServiceLogMsgConsumer {
     public void start() throws Exception {
         DefaultMQPushConsumer consumer = new DefaultMQPushConsumer(RocketMQGlobalConstant.CONSUMER_SERVICE_LOG_MSG_GROUP);
         consumer.setNamesrvAddr(rocketMQProperties.getNameServer());
-
         // 消费者去broker拉取消息时，一次拉取多少条
         consumer.setPullBatchSize(1024);
         // 消费线程数最大值
@@ -47,11 +46,8 @@ public class ServiceLogMsgConsumer {
         consumer.setConsumeConcurrentlyMaxSpan(5000);
         // 是拉消息本地队列缓存消息最大数
         consumer.setPullThresholdForQueue(2500);
-
         consumer.subscribe(RocketMQGlobalConstant.TOPIC_SERVICE_LOG_MSG, "*");
-
         consumer.setMessageListener((MessageListenerConcurrently) (msgs, context) -> {
-
             for (Message msg : msgs) {
                 // 空消息不做处理
                 if (null == msg) {
@@ -63,7 +59,7 @@ public class ServiceLogMsgConsumer {
                 // 截取第一个字符串，判读是否为数组
                 try {
                     if (StrUtil.isLeftBracket(msgBody.substring(0, 1))) {
-                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<LinkedList<SServiceLog>>() {
+                        messageList = JacksonUtil.parseObject(msgBody, new TypeReference<>() {
                         });
                     } else {
                         SServiceLog message = JacksonUtil.parseObject(msgBody, SServiceLog.class);
@@ -101,7 +97,6 @@ public class ServiceLogMsgConsumer {
             log.info(e.getMessage(), e);
         }
     }
-
 }
 
 

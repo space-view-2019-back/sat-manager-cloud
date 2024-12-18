@@ -65,7 +65,7 @@
         <dynamic-datasource.version>4.3.1</dynamic-datasource.version>
         <mybatis-plus-boot-starter.version>3.5.7</mybatis-plus-boot-starter.version>
         <mybatis-spring.version>3.0.3</mybatis-spring.version>
-        <taos-jdbcdriver.version>3.2.5</taos-jdbcdriver.version>
+        <taos-jdbcdriver.version>3.4.0</taos-jdbcdriver.version>
         <!-- <taos-jdbcdriver.version>2.0.36</taos-jdbcdriver.version> -->
         <postgresql-connector.version>42.6.0</postgresql-connector.version>
 
