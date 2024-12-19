@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BPackageDataMapper;
 import com.ht.cloud.model.entity.BPackageData;
@@ -22,6 +23,7 @@ import java.util.List;
  * @since 2023-03-17
  */
 @Service
+@DS("pgMaster")
 public class BPackageDataServiceImpl extends ServiceImpl<BPackageDataMapper, BPackageData> implements IBPackageDataService {
 
     @Autowired

@@ -38,7 +38,9 @@ import java.util.stream.Collectors;
  **/
 @Slf4j
 public class HealthCheckConsumer {
-    private static final int PARAM_ERROR_HISTORY_EXPIRE_SECOND = 3600;
+
+    //异常星时秒值 180天，超过这个时间会校时
+    private static final long EXCEPTION_SATELLITE_TIME_SEC = 60 * 60 * 24 *180;
 
     public static void consume(HealthCheckMessageBO message) {
         try {
@@ -59,7 +61,7 @@ public class HealthCheckConsumer {
     private static Long calculateTimeOffset(HealthCheckMessageBO message) {
         long durationSec = DateUtil.durationSeconds(message.getSatelliteTime(), message.getFrameInsertTime());
         // 使用一周的时间判定
-        if (durationSec >= 604800) {
+        if (durationSec >= EXCEPTION_SATELLITE_TIME_SEC) {
             // 星时与插入时间间隔大于半年则视为星时错误，进行校时操作
             return durationSec;
         }

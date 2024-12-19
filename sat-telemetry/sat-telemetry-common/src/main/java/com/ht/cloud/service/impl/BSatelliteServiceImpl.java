@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ht.cloud.dao.mapper.BSatelliteMapper;
 import com.ht.cloud.model.entity.BSatellite;
@@ -22,6 +23,7 @@ import java.util.Map;
  * @since 2021-03-22
  */
 @Service
+@DS("pgMaster")
 public class BSatelliteServiceImpl extends ServiceImpl<BSatelliteMapper, BSatellite> implements IBSatelliteService {
 
     @Autowired

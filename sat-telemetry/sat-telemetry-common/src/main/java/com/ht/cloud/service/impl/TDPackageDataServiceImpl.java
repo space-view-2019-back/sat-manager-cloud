@@ -1,6 +1,7 @@
 package com.ht.cloud.service.impl;
 
 import cn.hutool.core.date.TimeInterval;
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.entity.BPackage;
@@ -40,7 +41,9 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
+@DS("tdMaster")
 public class TDPackageDataServiceImpl implements ITDBPackageDataService {
+
     @Autowired
     private TDBPackageDataMapper tdPackageDataMapper;
 

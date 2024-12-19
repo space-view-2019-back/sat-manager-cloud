@@ -1,5 +1,6 @@
 package com.ht.cloud.service.impl;
 
+import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
 import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.entity.BFrameData;
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
+@DS("tdMaster")
 public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     @Autowired
     private JdbcTemplate jdbcTemplate;
