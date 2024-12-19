@@ -22,7 +22,7 @@ RUN wget https://www.taosdata.com/assets-download/3.0/TDengine-client-$TD_GZ && 
     cd  TDengine-client-$TD_VER && \
     chmod +x install_client.sh && \
     ./install_client.sh && \
-    echo -e "\nfirstEp        master1.tdengine.qxsjcloud.com:6030 \nlocale                en_US.UTF-8 \ncharset               UTF-8\ntimezone              Asia/Shanghai (CST, +0800)" > /etc/taos/taos.cfg \
+    echo -e "\ntimezone              Asia/Shanghai\nlocale                zh_CN.UTF-8" > /etc/taos/taos.cfg \
 
 # 设置工作目录为应用程序目录
 WORKDIR sat-telemetry-processing
