@@ -45,16 +45,17 @@ public class ErrorParamFixer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // 清除错误的procDesc（当procDesc既不是曲线也不是描述）
+        log.info("开始进行遥测参数解析规则校正，注意将[曲线表]和[温度表]更新到最新...");
+        // 当procDesc既不是曲线也不是描述，进行置空
         clearErrorProcDesc();
 
-        // 针对曲线类型做参数修复
+        // 针对曲线类型做参数修复（针对procDesc为正确曲线但procId不为浮点/双精度，这种需要人工修复）
         fixCurveType();
 
         // 针对温度类型做参数修复
         fixTemperatureType();
 
-        // 针对描述类型做参数修复
+        // 针对描述类型做参数修复（针对procDesc错误的描述，这种需要人工修复）
         fixDescriptionType();
 
         // 再次检查错误的procDesc（除了曲线和描述都不应该有procDesc，这种需要人工修复）
@@ -68,6 +69,7 @@ public class ErrorParamFixer implements CommandLineRunner {
 
         // 校正参数掩码
         collectParamMask();
+        log.info("遥测参数解析规则校正完成！");
     }
 
     private void clearErrorProcDesc() {
@@ -86,13 +88,15 @@ public class ErrorParamFixer implements CommandLineRunner {
                         return false;
                     }
 
-                    // 判断是否为描述格式，至少要有1个"-"
-                    if (procDesc.contains("-")) {
+                    // 判断是否为描述格式，至少要有1个"-"并且以数字开头
+                    if (procDesc.contains("-") && Character.isDigit(procDesc.charAt(0))) {
                         return false;
                     }
 
                     return true;
                 })
+                .toList()
+                .parallelStream()
                 .forEach(param -> {
                     this.paramService.lambdaUpdate()
                             .eq(BParam::getId, param.getId())
@@ -170,6 +174,12 @@ public class ErrorParamFixer implements CommandLineRunner {
         log.info("[曲线类型修复End]检测应该被修正为[曲线/补码曲线]类型的参数修复完成，修复前[{}]个，修复成功[{}]，无法修复[{}]，无法修复paramID[{}]",
                 shouldBeCurveParams.size(), shouldBeCurveParams.size() - failFixParams.size(), failFixParams.size(), failFixParams.stream().map(BParam::getId).toList());
 
+        // 打印出无法修复的曲线描述参数
+        for (int i = 0; i < failFixParams.size(); i++) {
+            BParam param = failFixParams.get(i);
+            log.info("[需人工修复]第[{}]个参数procDesc为曲线描述但porcId错误，paramId：[{}]，procId：[{}]，procDesc：[{}]", i, param.getId(), param.getProcId(), param.getProcDesc());
+        }
+
         // 将procDesc为曲线描述但是在曲线表中无对应记录的参数修复为[无符号整型]
         counter.set(0);
         Map<Long, Set<String>> satelliteToCodeSetCache = this.curveService.list()
@@ -207,7 +217,25 @@ public class ErrorParamFixer implements CommandLineRunner {
                             .set(BParam::getProcId, ProcIdTypeEnum.UNSIGNED_INT)
                             .set(BParam::getProcDesc, null)
                             .update();
-                    log.info("[不存在的曲线修复中...]修复完成[{}]个[{}]参数为[无符号整型]，paramID：[{}]，procDesc：[{}]",
+                    log.info("[描述不存在的曲线修复中...]修复完成[{}]个[{}]参数为[无符号整型]，paramID：[{}]，procDesc：[{}]",
+                            counter.incrementAndGet(), param.getProcId(), param.getId(), param.getProcDesc());
+                });
+
+        // 将procId为[曲线]或[补码曲线]的参数修复为[无符号整型]
+        counter.set(0);
+        this.paramService
+                .lambdaQuery()
+                .in(BParam::getProcId, ProcIdTypeEnum.CURVE, ProcIdTypeEnum.COMPLEMENT_CURVE)
+                .isNull(BParam::getProcDesc)
+                .list()
+                .parallelStream()
+                .forEach(param -> {
+                    this.paramService.lambdaUpdate()
+                            .eq(BParam::getId, param.getId())
+                            .set(BParam::getProcId, ProcIdTypeEnum.UNSIGNED_INT)
+                            .set(BParam::getProcDesc, null)
+                            .update();
+                    log.info("[描述为空的曲线修复中...]修复完成[{}]个[{}]参数为[无符号整型]，paramID：[{}]，procDesc：[{}]",
                             counter.incrementAndGet(), param.getProcId(), param.getId(), param.getProcDesc());
                 });
         log.info("========================[曲线]类型参数修复结束========================");
