@@ -5,6 +5,7 @@ import com.ht.cloud.service.ITDBPackageDataService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Order(2)
 @Component
+@ConditionalOnProperty(name = "startup.TDengineSetupRunner.enabled", havingValue = "true", matchIfMissing = true)
 public class TDengineSetupRunner implements CommandLineRunner {
 
     @Autowired

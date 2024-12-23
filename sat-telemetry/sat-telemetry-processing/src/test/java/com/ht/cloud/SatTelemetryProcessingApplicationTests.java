@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.io.File;
@@ -41,6 +42,13 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @ExtendWith(SpringExtension.class)
+@TestPropertySource(properties = {
+        "consumer.persistence.enabled=false",
+        "consumer.processing.enabled=false",
+        "startup.ErrorParamFixer.enabled=false",
+        "startup.ParamDataPusher.enabled=false",
+        "startup.TDengineSetupRunner.enabled=false",
+})
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class SatTelemetryProcessingApplicationTests {
     @Autowired
@@ -253,9 +261,13 @@ public class SatTelemetryProcessingApplicationTests {
                 .canFlag(false)
                 .dataTypeEnum(TelemetryParseConfig.DataTypeEnum.NO_SEND_HEALTH_MONITOR)
                 .build();
-        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(1719910407820042261L,
-                "E:\\485_CAN_FRAME_FTP_DFHY-01_108C0001_SC_20241203_000122_00000_1003.dat", false,
-                0, parseConfig);
+        FramePlaybackConfig config = FramePlaybackConfig.makeDatConfig(
+                1719910407820042261L,
+                "E:\\485_CAN_FRAME_FTP_DFHY-01_108C0001_SC_20241203_000122_00000_1003.dat",
+                false,
+                0,
+                parseConfig
+        );
         while (true) {
             telemetryFrameController.playbackByDat(config);
             log.info("数据回放成功！");

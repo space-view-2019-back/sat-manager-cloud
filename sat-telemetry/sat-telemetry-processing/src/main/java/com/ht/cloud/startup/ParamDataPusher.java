@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.logging.log4j.core.config.Order;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
@@ -30,6 +31,7 @@ import java.util.concurrent.Executors;
 @Slf4j
 @Order(999)
 @Component
+@ConditionalOnProperty(name = "startup.ParamDataPusher.enabled", havingValue = "true", matchIfMissing = true)
 public class ParamDataPusher implements CommandLineRunner {
 
     @Autowired
