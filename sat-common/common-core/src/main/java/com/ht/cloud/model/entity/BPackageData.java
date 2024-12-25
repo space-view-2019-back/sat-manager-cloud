@@ -8,7 +8,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
-import com.ht.cloud.utils.Base64Util;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -50,14 +49,6 @@ public class BPackageData implements Serializable {
      * 遥测包数据
      */
     private byte[] data;
-
-    /**
-     * data进行Base64Encode之后的数据
-     * TDengine中data字段其实存储的是这个
-     */
-    @JsonIgnore
-    @TableField(exist = false)
-    private byte[] base64Data;
 
     /**
      * 正确性标识
@@ -158,11 +149,6 @@ public class BPackageData implements Serializable {
         this.valid = true;
         this.typeEnum = TelemetryTypeEnum.DATA_TRANSMISSION;
         this.type = typeEnum.getType();
-    }
-
-    public void setBase64Data(byte[] base64Data) {
-        this.base64Data = base64Data;
-        this.data = Base64Util.decodeFast(base64Data);
     }
 
     public void setType(Byte type) {

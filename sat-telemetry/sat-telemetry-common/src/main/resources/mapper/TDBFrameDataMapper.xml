@@ -35,7 +35,6 @@
     </select>
 
     <select id="queryByCost" resultType="com.ht.cloud.model.entity.BFrameData">
-
         SELECT
         satellite_time,
         data as base64Data,
@@ -88,36 +87,4 @@
         satellite_time DESC
         LIMIT 1
     </select>
-
-    <update id="createSTable">
-        CREATE
-        STABLE IF NOT EXISTS
-            b_frame_data (
-            satellite_time TIMESTAMP,
-            data BINARY(1600),
-            seq INT,
-            valid BOOL,
-            insert_time TIMESTAMP,
-            task_id BIGINT
-            )
-        TAGS
-            (satellite_id BIGINT, type TINYINT)
-    </update>
-
-    <update id="createChildTable">
-        CREATE TABLE IF NOT EXISTS
-            b_frame_data_${satelliteId}_${type.type}
-            USING
-            b_frame_data
-            TAGS
-        (
-            #{satelliteId},
-            #{type}
-        )
-    </update>
-
-    <select id="dropTables">
-        drop table IF EXISTS b_frame_data_${satelliteId}_${type}
-    </select>
-
 </mapper>

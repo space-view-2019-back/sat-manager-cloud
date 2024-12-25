@@ -4,8 +4,7 @@
     <select id="query" resultType="com.ht.cloud.model.entity.BPackageData">
         SELECT
         satellite_time,
-        data as base64Data,
-        valid,
+        data,
         insert_time ,
         package_id,
         type
@@ -32,31 +31,6 @@
         </if>
     </select>
 
-    <update id="createSTable">
-        CREATE
-        STABLE IF NOT EXISTS
-            b_package_data (
-            satellite_time TIMESTAMP,
-            data BINARY(500),
-            valid BOOL,
-            insert_time TIMESTAMP
-            )
-        TAGS
-            (package_id BIGINT, type TINYINT)
-    </update>
-
-    <update id="createChildTable">
-        CREATE TABLE IF NOT EXISTS
-            b_package_data_${packageId}_${type.type}
-            USING
-            b_package_data
-            TAGS
-        (
-            #{packageId},
-            #{type}
-        )
-    </update>
-
     <select id="count" resultType="java.lang.Long">
         SELECT COUNT(*)
         FROM
@@ -67,5 +41,4 @@
             #{packageId}
         </foreach>
     </select>
-
 </mapper>

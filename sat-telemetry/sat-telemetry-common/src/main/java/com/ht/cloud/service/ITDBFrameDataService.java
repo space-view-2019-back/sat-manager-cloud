@@ -55,4 +55,6 @@ public interface ITDBFrameDataService {
     void createSTable();
 
     void dropTables(Long satelliteId);
+
+    void createTypeIndex();
 }

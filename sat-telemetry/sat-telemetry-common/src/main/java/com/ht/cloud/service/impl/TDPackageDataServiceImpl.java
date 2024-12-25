@@ -12,11 +12,11 @@ import com.ht.cloud.service.IBPackageDataService;
 import com.ht.cloud.service.IBPackageService;
 import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.SqlExecutor;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.UncategorizedSQLException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
@@ -27,8 +27,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 /**
@@ -49,9 +47,6 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
 
     @Autowired
     private IBPackageDataService pgPackageDataService;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private IBPackageService pgBPackageService;
@@ -142,17 +137,18 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
     @Override
     public void saveBatch(String sql) throws Exception {
         try {
-            this.jdbcTemplate.execute(sql);
+            SqlExecutor.executeSqlOrThrow(sql);
         } catch (UncategorizedSQLException e) {
             log.error("遥测包数据批量入库异常！");
             String cause = e.getCause().getMessage();
             /* 如果表不存在则自动建表 */
             if (cause.contains("Table does not exist")) {
                 log.error("存在遥测包表未分区！");
-                this.partition(pgBPackageService.list()
+                Set<Long> unpartitionedPackageIds = pgBPackageService.list()
                         .stream()
                         .map(BPackage::getId)
-                        .collect(Collectors.toSet()));
+                        .collect(Collectors.toSet());
+                this.partition(unpartitionedPackageIds);
                 this.saveBatch(sql);
             }
             throw e;
@@ -176,32 +172,17 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
      */
     @Override
     public void partition(Set<Long> packageIds) {
-        ExecutorService fixedThreadPool = Executors.newFixedThreadPool(16);
-        CountDownLatch countDownLatch = new CountDownLatch(packageIds.size());
-        packageIds.forEach(packageId -> {
-            fixedThreadPool.execute(() -> {
-                typeEnumList.forEach(typeEnum -> {
-                    try {
-                        tdPackageDataMapper.createChildTable(packageId, typeEnum);
-                        log.info("TD数据库：已创建表名为package_data_{}_{}的分区", packageId, typeEnum.getType());
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        log.error("TD数据库：已创建表名为package_data_{}_{}的分区失败！", packageId, typeEnum.getType());
-                    }
-                });
-                countDownLatch.countDown();
+        packageIds.parallelStream().forEach(packageId -> {
+            typeEnumList.forEach(typeEnum -> {
+                try {
+                    tdPackageDataMapper.createChildTable(packageId, typeEnum);
+                    log.info("TD数据库：已创建表名为package_data_{}_{}的分区", packageId, typeEnum.getType());
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    log.error("TD数据库：已创建表名为package_data_{}_{}的分区失败！", packageId, typeEnum.getType());
+                }
             });
         });
-
-        ThreadUtil.safeAwait(countDownLatch);
-    }
-
-    /**
-     * 创建数据库索引。
-     */
-    @Override
-    public void createIndex() {
-        this.safeExecute("create index type_index on b_package_data(type)");
     }
 
     /**
@@ -213,7 +194,7 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
     public void dropTables(Long packageId) {
         for (TelemetryTypeEnum telemetryTypeEnum : typeEnumList) {
             log.info("删除包{} 类型{}", packageId, telemetryTypeEnum.getDesc());
-            this.safeExecute(MessageFormat.format("drop table b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
+            SqlExecutor.executeSqlSilently(MessageFormat.format("drop table if exists b_package_data_{0}_{1}", packageId.toString(), telemetryTypeEnum.getType()));
         }
     }
 
@@ -235,16 +216,8 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
         return this.tdPackageDataMapper.count(pkgIds);
     }
 
-    /**
-     * 执行SQL语句并忽略任何异常。
-     *
-     * @param sql 要执行的SQL语句
-     */
-    private void safeExecute(String sql) {
-        try {
-            this.jdbcTemplate.execute(sql);
-        } catch (Exception e) {
-            // do nothing
-        }
+    @Override
+    public void createTypeIndex() {
+        this.tdPackageDataMapper.createTypeIndex();
     }
 }

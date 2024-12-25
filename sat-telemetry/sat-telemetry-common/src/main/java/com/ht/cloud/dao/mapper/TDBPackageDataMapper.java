@@ -4,6 +4,7 @@ import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 import java.util.Set;
@@ -27,10 +28,20 @@ public interface TDBPackageDataMapper {
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
             @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);
 
-    void createChildTable(@Param("packageId") Long packageId, @Param("type") TelemetryTypeEnum type);
-
+    @Update("CREATE STABLE IF NOT EXISTS b_package_data (" +
+            "satellite_time TIMESTAMP, " +
+            "insert_time TIMESTAMP, " +
+            "data VARBINARY(512)" +
+            ") TAGS (package_id BIGINT, type TINYINT)")
     void createSTable();
+
+    @Update("CREATE TABLE IF NOT EXISTS b_package_data_${packageId}_${type.type} " +
+            "USING b_package_data " +
+            "TAGS (#{packageId}, #{type})")
+    void createChildTable(@Param("packageId") Long packageId, @Param("type") TelemetryTypeEnum type);
 
     long count(@Param("packageIds") Set<Long> packageIds);
 
+    @Update("CREATE INDEX type_b_package_data ON b_package_data (type)")
+    void createTypeIndex();
 }

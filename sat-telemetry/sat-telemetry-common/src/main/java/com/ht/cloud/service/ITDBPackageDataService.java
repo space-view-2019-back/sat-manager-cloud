@@ -51,11 +51,6 @@ public interface ITDBPackageDataService {
     void partition(Set<Long> packageIds);
 
     /**
-     * 创建数据库索引。
-     */
-    void createIndex();
-
-    /**
      * 删除指定包ID的所有分区表。
      *
      * @param packageId 要删除分区表的包ID
@@ -63,4 +58,6 @@ public interface ITDBPackageDataService {
     void dropTables(Long packageId);
 
     long count(Long satelliteId);
+
+    void createTypeIndex();
 }

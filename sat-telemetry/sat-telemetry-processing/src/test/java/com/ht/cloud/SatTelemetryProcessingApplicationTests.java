@@ -5,6 +5,7 @@ import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.dao.mapper.TDBPackageDataMapper;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
@@ -16,6 +17,7 @@ import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRocketMQService;
 import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.ITDBPackageDataService;
 import com.ht.cloud.utils.*;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,12 @@ public class SatTelemetryProcessingApplicationTests {
 
     @Autowired
     private ITDBFrameDataService tdFrameDataService;
+
+    @Autowired
+    private ITDBPackageDataService tdPackageDataService;
+
+    @Autowired
+    private TDBPackageDataMapper tdPackageDataMapper;
 
     @Test
     public void mockAlnesRealtimeFrameReceive() {

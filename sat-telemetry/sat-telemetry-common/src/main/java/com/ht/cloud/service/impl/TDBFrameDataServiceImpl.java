@@ -10,11 +10,11 @@ import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.ITDBFrameDataService;
 import com.ht.cloud.utils.DateUtil;
+import com.ht.cloud.utils.SqlExecutor;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.UncategorizedSQLException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -36,9 +36,6 @@ import java.util.stream.Collectors;
 @Service
 @DS("tdMaster")
 public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private IBSatelliteService satelliteService;
 
@@ -104,7 +101,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
     @Override
     public void saveBatch(String sql) throws Exception {
         try {
-            this.jdbcTemplate.execute(sql);
+            SqlExecutor.executeSqlOrThrow(sql);
         } catch (UncategorizedSQLException e) {
             log.error("遥测帧数据批量入库异常！");
             String cause = e.getCause().getMessage();
@@ -180,6 +177,11 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
             tdFrameDataMapper.dropTables(satelliteId, telemetryType.getType());
             log.info("删除卫星{} 类型{}", satelliteId, telemetryType.getDesc());
         }
+    }
+
+    @Override
+    public void createTypeIndex() {
+        this.tdFrameDataMapper.createTypeIndex();
     }
 
 }

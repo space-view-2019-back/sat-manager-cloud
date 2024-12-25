@@ -30,7 +30,7 @@ import java.util.List;
 @Slf4j
 @Order()
 @Component
-@ConditionalOnProperty(name = "consumer.persistence.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "consumer.processing.enabled", havingValue = "true", matchIfMissing = true)
 public class PGFrameDataConsumer implements CommandLineRunner {
 
     @Autowired

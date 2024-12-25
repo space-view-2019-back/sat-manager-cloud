@@ -2,9 +2,11 @@ package com.ht.cloud.startup;
 
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.model.entity.BCurve;
+import com.ht.cloud.model.entity.BCurvePoint;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.entity.BTemperature;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
+import com.ht.cloud.service.IBCurvePointService;
 import com.ht.cloud.service.IBCurveService;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IBTemperatureService;
@@ -32,7 +34,7 @@ import java.util.stream.Collectors;
  **/
 @Slf4j
 @Component
-@Order(Integer.MIN_VALUE)
+@Order(Integer.MIN_VALUE + 1)
 @ConditionalOnProperty(name = "startup.ErrorParamFixer.enabled", havingValue = "true", matchIfMissing = true)
 public class ErrorParamFixer implements CommandLineRunner {
 
@@ -41,6 +43,9 @@ public class ErrorParamFixer implements CommandLineRunner {
 
     @Autowired
     private IBCurveService curveService;
+
+    @Autowired
+    private IBCurvePointService curvePointService;
 
     @Autowired
     private IBTemperatureService temperatureService;
@@ -111,6 +116,37 @@ public class ErrorParamFixer implements CommandLineRunner {
 
     private void fixCurveType() {
         log.info("========================[曲线]类型参数修复开始========================");
+        // 检测错误的曲线数据和曲线点数据并删除
+        List<BCurve> allCurves = this.curveService.lambdaQuery().list();
+        List<BCurvePoint> allPoints = this.curvePointService.lambdaQuery().list();
+        Set<String> curveIds = allCurves.stream()
+                .map(BCurve::getId)
+                .collect(Collectors.toSet());
+        Set<String> pointCurveIds = allPoints.stream()
+                .map(BCurvePoint::getCurveId)
+                .collect(Collectors.toSet());
+        // 找出没有曲线点的曲线ID
+        Set<String> curvesToDelete = curveIds.stream()
+                .filter(id -> !pointCurveIds.contains(id))
+                .collect(Collectors.toSet());
+        // 找出没有对应曲线的曲线点ID
+        Set<String> pointsToDelete = allPoints.stream()
+                .filter(point -> !curveIds.contains(point.getCurveId()))
+                .map(BCurvePoint::getId)
+                .collect(Collectors.toSet());
+        if (!curvesToDelete.isEmpty()) {
+            this.curveService.lambdaUpdate()
+                    .in(BCurve::getId, curvesToDelete)
+                    .remove();
+            log.info("[曲线表错误数据删除]已删除找不到曲线点的曲线表数据[{}]条", curvesToDelete.size());
+        }
+        if (!pointsToDelete.isEmpty()) {
+            this.curvePointService.lambdaUpdate()
+                    .in(BCurvePoint::getId, pointsToDelete)
+                    .remove();
+            log.info("[曲线点表错误数据删除]已删除找不到曲线的曲线点表数据[{}]条", pointsToDelete.size());
+        }
+
         // 检测应该被修正为[曲线]的参数
         AtomicInteger counter = new AtomicInteger(0);
         List<BParam> shouldBeCurveParams = this.paramService
@@ -223,7 +259,7 @@ public class ErrorParamFixer implements CommandLineRunner {
                             counter.incrementAndGet(), param.getProcId(), param.getId(), param.getProcDesc());
                 });
 
-        // 将procId为[曲线]或[补码曲线]的参数修复为[无符号整型]
+        // 将procId为[曲线]或[补码曲线]但缺少曲线描述的参数修复为[无符号整型]
         counter.set(0);
         this.paramService
                 .lambdaQuery()

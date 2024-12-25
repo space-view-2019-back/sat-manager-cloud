@@ -251,13 +251,17 @@ public class ProtocolParam {
         /* 根据Code查找曲线表中对应项 */
         BCurve curve = CacheManager.getCurve(satelliteId, procDesc);
         if (curve == null) {
-            throw new RuntimeException(String.format("对应曲线解析方式%s在曲线表中不存在！", procDesc));
+            // 曲线不存在直接返回
+            log.error("[解析错误]参数[{}]对应曲线[{}]在曲线表中不存在！", param.getId(), procDesc);
+            return val;
         }
 
         /* 计算曲线 */
         List<BCurvePoint> curvePoints = CacheManager.getCurvePoints(satelliteId, curve.getId());
         if (ObjectUtil.isNull(curvePoints)) {
-            throw new RuntimeException(String.format("对应曲线%s对应曲线点不存在！", procDesc));
+            // 曲线存在但曲线点不存在直接返回
+            log.error("[解析错误]参数[{}]对应曲线[{}]曲线点不存在！", param.getId(), procDesc);
+            return val;
         }
         int curvePointSize = curvePoints.size();
         if (curvePointSize > 2) {// 不属于y=ax+b类型 通过在曲线点表中匹配点求平均值计算
@@ -299,7 +303,9 @@ public class ProtocolParam {
             double[] constantsFromLinearEquation = CalculateUtil.getConstantsFromLinearEquation(bCurvePoint0.getPointX(), bCurvePoint0.getPointY(), bCurvePoint1.getPointX(), bCurvePoint1.getPointY());
             return constantsFromLinearEquation[0] * val + constantsFromLinearEquation[1];
         } else {
-            throw new RuntimeException(String.format("对应曲线解析方式%s在曲线点表中数量不足2点！", procDesc));
+            // 曲线存在但曲线点不足2点直接返回
+            log.error("[解析错误]参数[{}]对应曲线[{}]曲线点不足2点！", param.getId(), procDesc);
+            return val;
         }
     }
 

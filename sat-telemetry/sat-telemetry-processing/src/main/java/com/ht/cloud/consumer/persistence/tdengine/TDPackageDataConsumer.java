@@ -6,7 +6,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.TDengineConstant;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.utils.Base64Util;
+import com.ht.cloud.utils.ByteUtil;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -164,13 +164,12 @@ public class TDPackageDataConsumer implements CommandLineRunner {
                 .append(" VALUES ")
                 .append("(")
                 .append(pkgData.getSatelliteTime().getTime())
-                .append(",'")
-                .append(Base64Util.encodeToString(pkgData.getData(), false))
-                .append("',")
-                .append(pkgData.getValid())
                 .append(",")
                 .append(pkgData.getInsertTime().getTime())
-                .append(")");
+                .append(",")
+                .append("'\\x")
+                .append(ByteUtil.toHex(pkgData.getData()))
+                .append("')");
     }
 
     /**

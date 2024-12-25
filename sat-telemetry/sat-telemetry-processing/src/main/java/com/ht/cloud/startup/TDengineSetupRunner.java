@@ -30,11 +30,12 @@ public class TDengineSetupRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        /* 创建超级表 */
+        // 创建超级表
         tdBFrameDataService.createSTable();
         tdBPackageDataService.createSTable();
-        tdBPackageDataService.createSTable();
-        // 创建超级表索引
-        tdBPackageDataService.createIndex();
+
+        // TDDO：创建索引（TDengine只会在超级表的第一个TAG列自动建立索引，其余都需要自己去建立）
+        this.tdBFrameDataService.createTypeIndex();
+        this.tdBPackageDataService.createTypeIndex();
     }
 }
