@@ -1,7 +1,7 @@
 package com.ht.cloud;
 
-import com.ht.cloud.alnes.orbitraisingpropulsioncontrol.model.FixedPropulsionDurationOrbitRaisingControlTelemetryPackage;
 import com.ht.cloud.alnes.orbitraisingpropulsioncontrol.model.InputParameters;
+import com.ht.cloud.alnes.orbitraisingpropulsioncontrol.model.PlanningResult;
 import com.ht.cloud.alnes.orbitraisingpropulsioncontrol.model.RealTimeTelemetryInputParameters;
 import com.ht.cloud.model.bo.KeplerianElements;
 import com.ht.cloud.model.bo.geo.StationVisibilityResult;
@@ -19,7 +19,9 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -28,56 +30,46 @@ import java.util.List;
  * @author: JiachengLai
  * @create: 2024-10-15
  **/
-
 @Slf4j
 @ExtendWith(SpringExtension.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-public class AlnesOrbitControlPlanningRealTimeTelemetryTest {
+public class AlnesOrbitControlPlanningRealTimeTelemetryTests {
 
     public static void main(String[] args) {
         OrekitUtil.init();
 
-        // 初始化入参
-        RealTimeTelemetryInputParameters telemetryInputParameters = new RealTimeTelemetryInputParameters();
+        // 用户界面输入这些参数，并保存到数据库中
+        RealTimeTelemetryInputParameters telemetryInputParameters = mockUserConfiguration();
 
-        // 初始化GNSS遥测数据
-        List<GnssPvtData> gnssPvtDataList = initGnssDataArray0924();
+        // 当地面系统收到卫星遥测时，获取控制四类的GNSS数据传入，这里模拟第一次收到GNSS数据的圈次
+        List<GnssPvtData> gnssPvtDataList = mockGnssDataList0924();
 
-        // 使用GNSS数据分析未来2天对济南站的可见性情况
+        // TODO：开始判断是否需要推进（变轨）
+
+
+        // 收到第一条GNSS数据的时候就使用GNSS数据分析未来2天对济南站的可见性情况，
         GnssPvtData gnssPvtData = gnssPvtDataList.getFirst();
-
-        // System.out.println(KeplerianElements.getKeplerianElements(gnssPvtData));
-
-        BStation station = new BStation();
-        station.setLongitude(117.33);
-        station.setLatitude(36.62);
-        station.setAltitude(290.0);
-        station.setMinElevation(5.0);
-        station.setName("济南站");
-
-        List<StationVisibilityResult> visibilityResults = GnssStationVisibilityAnalysisUtil.analyseWithGnss(gnssPvtData, station, gnssPvtData.getGnssTime(), gnssPvtData.getGnssTime().plusDays(2));
-        log.info("可见性分析结果：");
-        visibilityResults.forEach(result -> {
-            log.info("开始时间: {}", DateUtil.formatByDefault(result.getStartTime()));
-            log.info("结束时间: {}", DateUtil.formatByDefault(result.getEndTime()));
-            log.info("持续时间: {}", result.getDuration() + " 分钟");
-            log.info("最大仰角: {}", result.getMaxElevation() + " 度");
-            log.info("--------------------");
-        });
-        log.info("总可见次数: {}", visibilityResults.size());
-        visibilityResults.removeIf(item -> item.getDuration() < telemetryInputParameters.getMinimumVisibleTime());
-        log.info("剔除测控站最短可见时长 {},还剩可见次数 {}", telemetryInputParameters.getMinimumVisibleTime(), visibilityResults.size());
+        BStation station = telemetryInputParameters.getBStation();
+        // 可见性分析未来两天地面站接收情况
+        List<StationVisibilityResult> visiblePlans = GnssStationVisibilityAnalysisUtil.analyseWithGnss(gnssPvtData, station, gnssPvtData.getGnssTime(), gnssPvtData.getGnssTime().plusDays(2));
+        // 剔除不满足最短可见时长的圈次
+        visiblePlans.removeIf(item -> item.getDuration() < telemetryInputParameters.getGroundMinVisibleTime());
+        // 可见情况划分周期，间隔时间超过9小时为1个周期
+        List<List<StationVisibilityResult>> groupedVisiblePlans = groupByStartTime(visiblePlans);
+        // 打印各个周期的弧段信息
+        printGroupedVisibilityResults(groupedVisiblePlans);
+        log.info("总可见次数: {}", visiblePlans.size());
 
         // 找到规划参考测控弧段索引
-        List<Integer> referenceControlArcIndexes = findReferenceControlArcIndexes(visibilityResults);
+        List<Integer> referenceControlArcIndexes = findReferenceControlArcIndexes(visiblePlans);
 
         // 获取定推进时长升轨控制规划的规划时间范围
         Integer initialTimeDelay = telemetryInputParameters.getInitialTimeDelay();
         Integer finalTimeAdvance = telemetryInputParameters.getFinalTimeAdvance();
         List<TimeRangeVO> planTimeRangeList = new ArrayList<>();
         for (int i = 0; i < referenceControlArcIndexes.size() - 1; i++) {
-            StationVisibilityResult startVisibleResult = visibilityResults.get(referenceControlArcIndexes.get(i));
-            StationVisibilityResult endVisibleResult = visibilityResults.get(referenceControlArcIndexes.get(i + 1));
+            StationVisibilityResult startVisibleResult = visiblePlans.get(referenceControlArcIndexes.get(i));
+            StationVisibilityResult endVisibleResult = visiblePlans.get(referenceControlArcIndexes.get(i + 1));
 
             TimeRangeVO timeRange = new TimeRangeVO();
             timeRange.setStartTime(startVisibleResult.getEndTime().plusMinutes(initialTimeDelay).minusSeconds(1));
@@ -102,15 +94,46 @@ public class AlnesOrbitControlPlanningRealTimeTelemetryTest {
             inputParameters.setPlannedStartTime(Duration.between(baseTime, planTimeRange.getStartTime()).getSeconds());
             inputParameters.setPlannedEndTime(Duration.between(baseTime, planTimeRange.getEndTime()).getSeconds());
 
-            List<FixedPropulsionDurationOrbitRaisingControlTelemetryPackage> telemetryPackages = FixedPropulsionDurationOrbitRaisingControlTelemetryPackage.generateTelemetryPackages(inputParameters);
+            List<PlanningResult> telemetryPackages = PlanningResult.generateTelemetryPackages(inputParameters);
             System.out.println();
         });
     }
 
     /**
+     * 模拟用户输入配置参数
+     */
+    public static RealTimeTelemetryInputParameters mockUserConfiguration() {
+        // 参数源于《（公开）组网卫星星座部署规划软件测试算例20240925V1》文件
+        return RealTimeTelemetryInputParameters.builder()
+                .satelliteCode("CS201")
+                .satelliteIdentifier("0x1234")
+                .satelliteMass(138.0)
+                .propellantMass(3.8)
+                .thrust(9.0)
+                .specificImpulse(1250.0)
+                .propulsionModeSwitchTime(300)
+                .singlePropulsionDuration(30)
+                .referenceSemiMajorAxis(7353.137)
+                .targetSemiMajorAxisOffset(-0.5)
+                .groundName("济南站")
+                .groundStationLongitude(117.33)
+                .groundStationLatitude(36.62)
+                .groundStationAltitude(290.0)
+                .groundMinElevationAngle(5.0)
+                .groundMinVisibleTime(4)
+                .planningControlCycleCount(1)
+                .initialControlSegment(1)
+                .initialTimeDelay(20)
+                .finalControlSegment(1)
+                .finalTimeAdvance(20)
+                .referenceCoordinateSystem(1)
+                .build();
+    }
+
+    /**
      * 2024/9/24 8:30:00~2024/9/24 8:38:10期间的模拟GNSS遥测数据如下表所示
      */
-    public static List<GnssPvtData> initGnssDataArray0924() {
+    public static List<GnssPvtData> mockGnssDataList0924() {
         // 初始化二维数组，将所有数据按行存入
         String[][] gnssDataArray = {
                 {"2024/09/24 08:30:00", "-1660.827", "4174.996", "5406.403", "-6.91834", "-0.0013", "-2.1132"},
@@ -225,4 +248,72 @@ public class AlnesOrbitControlPlanningRealTimeTelemetryTest {
         // 返回符合条件的索引
         return referenceArcIndexes;
     }
+
+    /**
+     * 将StationVisibilityResult对象的List根据开始时间正序排序，
+     * 并按照前后结果开始时间间隔大于9小时分组。
+     *
+     * @param visibilityResults 输入的StationVisibilityResult列表
+     * @return 分组后的List<List < StationVisibilityResult>>
+     */
+    public static List<List<StationVisibilityResult>> groupByStartTime(List<StationVisibilityResult> visibilityResults) {
+        // 按开始时间正序排序
+        List<StationVisibilityResult> sortedList = visibilityResults.stream()
+                .sorted(Comparator.comparing(StationVisibilityResult::getStartTime))
+                .toList();
+
+        // 初始化结果分组列表
+        List<List<StationVisibilityResult>> result = new ArrayList<>();
+        List<StationVisibilityResult> currentGroup = new ArrayList<>();
+
+        for (StationVisibilityResult current : sortedList) {
+            if (!currentGroup.isEmpty()) {
+                StationVisibilityResult last = currentGroup.getLast();
+                // 检查当前对象和上一个对象的开始时间间隔是否大于9小时
+                long hoursBetween = ChronoUnit.HOURS.between(last.getStartTime(), current.getStartTime());
+                if (hoursBetween > 9) {
+                    // 如果间隔大于9小时，先将当前分组加入结果集，然后创建新分组
+                    result.add(new ArrayList<>(currentGroup));
+                    currentGroup.clear();
+                }
+            }
+
+            // 将当前对象加入当前分组
+            currentGroup.add(current);
+        }
+
+        // 将最后一个分组加入结果集
+        if (!currentGroup.isEmpty()) {
+            result.add(currentGroup);
+        }
+
+        return result;
+    }
+
+    /**
+     * 输出每个周期的可见性分析结果，字段信息合并到一行展示，
+     * 不同周期之间用分割线分隔，并标明当前是第几个周期的第几个可见性分析结果。
+     *
+     * @param groupedResults 分组后的List<List<StationVisibilityResult>>
+     */
+    public static void printGroupedVisibilityResults(List<List<StationVisibilityResult>> groupedResults) {
+        int cycleIndex = 1; // 周期计数器
+        for (List<StationVisibilityResult> group : groupedResults) {
+            log.info("--------------------");
+            log.info("第 {} 个周期：", cycleIndex);
+            int resultIndex = 1; // 当前周期内结果计数器
+            for (StationVisibilityResult result : group) {
+                log.info("周期 {} 的第 {} 个可见性分析结果: 开始时间: {}, 结束时间: {}, 持续时间: {} 分钟, 最大仰角: {} 度",
+                        cycleIndex,
+                        resultIndex,
+                        DateUtil.formatByDefault(result.getStartTime()),
+                        DateUtil.formatByDefault(result.getEndTime()),
+                        result.getDuration(),
+                        result.getMaxElevation());
+                resultIndex++;
+            }
+            cycleIndex++;
+        }
+    }
+
 }

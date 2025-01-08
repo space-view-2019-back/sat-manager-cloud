@@ -7,6 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.orekit.utils.Constants;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
+public class PlanningResult {
     /**
      * 规划类型码
      * 显示格式：按编码显示汉字
@@ -155,42 +156,76 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
     private Double finalOrbitAltitude;
 
     /**
+     * 计算轨道角速度
+     *
+     * 根据开普勒定律，轨道角速度与轨道半长轴的关系如下：
+     * n = sqrt(μ / a^3)
+     * 其中，μ 为地球的标准引力参数，a 为轨道的半长轴。
+     * 该函数用于计算给定半长轴的轨道角速度，返回单位为弧度每秒（rad/s）的结果。
+     *
+     * @param semiMajorAxis 轨道的半长轴，单位为米（m）。它是椭圆轨道的一个重要参数，表示轨道长轴的一半长度。
+     * @return 轨道角速度，单位为弧度每秒（rad/s）。表示卫星沿轨道运动时的角速度。
+     */
+    public static Double calculateOrbitalAngularVelocity(Double semiMajorAxis) {
+        // 计算轨道角速度n = sqrt(μ / a^3)
+        return Math.sqrt(Constants.WGS84_EARTH_MU / Math.pow(semiMajorAxis, 3));
+    }
+
+    /**
+     * 计算轨道周期
+     *
+     * 轨道周期与轨道角速度之间的关系为：
+     * T = 2π / n
+     * 其中，T 为轨道周期，n 为轨道角速度。
+     * 该函数用于根据给定的轨道角速度计算轨道周期，返回单位为秒（s）的结果。
+     *
+     * @param orbitalAngularVelocity 轨道角速度，单位为弧度每秒（rad/s）。表示卫星沿轨道运动时的角速度。
+     * @return 轨道周期，单位为秒（s）。表示卫星完成一个完整轨道所需的时间。
+     */
+    public static Double calculateOrbitalPeriod(Double orbitalAngularVelocity) {
+        return 2.0 * Math.PI / orbitalAngularVelocity;
+    }
+
+    /**
+     * 根据推力、推力时间和飞行器质量计算速度增量 ΔV
+     *
+     * @param thrust 推力 (Fp)，单位 N
+     * @param thrustTime 推力时间 (Tp)，单位 s
+     * @param mass 飞行器质量 (ms)，单位 kg
+     * @return 速度增量 ΔV
+     */
+    public static double calculateDeltaV(double thrust, double thrustTime, double mass) {
+        // 使用公式 ΔV = Fp * Tp / ms
+        return (thrust * thrustTime) / mass;
+    }
+
+    /**
      * 根据输入参数计算并生成遥测包
      */
-    public static List<FixedPropulsionDurationOrbitRaisingControlTelemetryPackage> generateTelemetryPackages(InputParameters inputParameters) {
+    public static List<PlanningResult> generateTelemetryPackages(InputParameters input) {
         /* 1）计算轨道角速度 */
-        // μ 为地球标准引力参数，单位为 m^3/s^2
-        double mu = 3.986005e14;
-        // 平根半长轴 a，单位 m
-        double semiMajorAxis = inputParameters.getKeplerianElements().getSemiMajorAxis();
-        // 计算轨道角速度n = sqrt(μ / a^3)
-        double orbitalAngularVelocity = Math.sqrt(mu / Math.pow(semiMajorAxis, 3));
+        Double semiMajorAxis = input.getKeplerianElements().getSemiMajorAxis();
+        double orbitalAngularVelocity = calculateOrbitalAngularVelocity(semiMajorAxis);
 
-        /* 2）计算轨道周期 */
-        // T = 2π / n
-        double orbitalPeriod = 2 * Math.PI / orbitalAngularVelocity;
-
+        /* 2）计算平均轨道周期 */
+        double orbitalPeriod = calculateOrbitalPeriod(orbitalAngularVelocity);
 
         /* 3）计算单次变轨参考速度增量 */
-        // 获取推力 F_p
-        double thrust = inputParameters.getThrust();
-        // 获取单次推进时长 T_p，单位转换为秒
-        double propulsionDuration = inputParameters.getSinglePropulsionDuration() * 60;
-        // 获取卫星质量 m_s
-        double satelliteMass = inputParameters.getSatelliteMass();
-        // ΔV = F_p * T_p / m_s
-        double deltaV = thrust * propulsionDuration / satelliteMass;
+        Double thrust = input.getThrust();
+        int propulsionDuration = input.getSinglePropulsionDuration() * 60;
+        Double satelliteMass = input.getSatelliteMass();
+        double deltaV = calculateDeltaV(thrust, propulsionDuration, satelliteMass);
 
         /* 4）计算单次变轨参考半长轴增量 */
         // Δa_p = 2 * ΔV / n
         double deltaSemiMajorAxis = 2 * deltaV / orbitalAngularVelocity;
         /* 5）计算需要变轨的总次数Na */
         // 获取参考轨道半长轴 a_r
-        double referenceSemiMajorAxis = inputParameters.getReferenceSemiMajorAxis() * 1000;  // a_r
+        double referenceSemiMajorAxis = input.getReferenceSemiMajorAxis() * 1000;  // a_r
         // 获取目标轨道半长轴偏量 Δa_r
-        double targetSemiMajorAxisOffset = inputParameters.getTargetSemiMajorAxisOffset() * 1000;  // Δa_r
+        double targetSemiMajorAxisOffset = input.getTargetSemiMajorAxisOffset() * 1000;  // Δa_r
         // 计算总变轨次数 N_a = floor((a_r + Δa_r - a) / Δa_p)
-        double initialSemiMajorAxis = inputParameters.getKeplerianElements().getSemiMajorAxis();
+        double initialSemiMajorAxis = semiMajorAxis;
         double totalManeuvers = Math.floor((referenceSemiMajorAxis + targetSemiMajorAxisOffset - initialSemiMajorAxis) / deltaSemiMajorAxis);
         // 检查 N_a 是否小于 0
         if (totalManeuvers < 0) {
@@ -205,7 +240,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
 
         /* 3）计算轨道半通径 */
         // 获取偏心率 e
-        double eccentricity = inputParameters.getKeplerianElements().getEccentricity();
+        double eccentricity = input.getKeplerianElements().getEccentricity();
         // p = a(1 - e^2)
         double semiLatusRectum = semiMajorAxis * (1 - Math.pow(eccentricity, 2));
 
@@ -216,7 +251,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
         final double Re = 6378.137 * 1000;
 
         // 轨道倾角 i，单位为弧度
-        double inclination = inputParameters.getKeplerianElements().getInclination();
+        double inclination = input.getKeplerianElements().getInclination();
         // λ点的计算公式：
         // λ = (1 - 3 * J2 / 4 * (Re / p)^2 * sqrt(1 - e^2) * (1 - 3 * cos^2(i))) * n
 
@@ -225,7 +260,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
         double term3 = 1 - 3 * Math.pow(Math.cos(inclination), 2);
         double averageLatitudeAngularVelocity = term1 * term2 * term3 * orbitalAngularVelocity;
 
-        double v = InputParameters.calculateMeanLatitudeAngularRate(inputParameters);
+        double v = InputParameters.calculateMeanLatitudeAngularRate(input);
 
         /* 计算轨道近地点幅角速率,TODO：这里的i0和n哪来的？ */
         // TODO：计算n时a使用平根
@@ -245,7 +280,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
 
         /* 计算单次变轨推进剂消耗量 */
         // 获取比冲 I_sp
-        double specificImpulse = inputParameters.getSpecificImpulse();
+        double specificImpulse = input.getSpecificImpulse();
         // 地球重力加速度 g，g 取典型值 9.80665 m/s^2
         double g = 9.80665;
         // Δm_p = F_p * T_p / (I_sp * g)
@@ -253,11 +288,11 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
 
         /* 计算起始时刻平均纬度幅角 */
         // 获取轨道平近点角 M
-        double orbitalTrueAnomaly = inputParameters.getKeplerianElements().getMeanAnomaly();
+        double orbitalTrueAnomaly = input.getKeplerianElements().getMeanAnomaly();
         // 轨道历元时刻 t_o
-        double orbitalEpochTime = inputParameters.getOrbitalEpochTime();
+        double orbitalEpochTime = input.getOrbitalEpochTime();
         // 规划起始时刻 t_p0
-        double plannedStartTime = inputParameters.getPlannedStartTime();
+        double plannedStartTime = input.getPlannedStartTime();
         // λ_p0 = mod((ω + M + λ点 * (t_p0 - t_o)), 2π)
         double lambda_p0 = MathUtil.modInPositiveRange((periapsisAngularVelocity + orbitalTrueAnomaly + averageLatitudeAngularVelocity * (plannedStartTime - orbitalEpochTime)), 2 * Math.PI);
 
@@ -275,7 +310,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
 
         /* 计算变轨圈数 */
         // 规划结束时刻 t_pf
-        double plannedEndTime = inputParameters.getPlannedEndTime();
+        double plannedEndTime = input.getPlannedEndTime();
         // N_p = floor((t_pf - t_a1) / T) + 1
         double maneuverCount = Math.floor((plannedEndTime - firstApogeeTime) / orbitalPeriod) + 1;
 
@@ -286,9 +321,9 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
         }
 
         /* 生成返回的List */
-        List<FixedPropulsionDurationOrbitRaisingControlTelemetryPackage> telemetryPackages = new ArrayList<>();
+        List<PlanningResult> telemetryPackages = new ArrayList<>();
         for (int k = 1; k <= maneuverCount; k++) {
-            FixedPropulsionDurationOrbitRaisingControlTelemetryPackage telemetryPackage = new FixedPropulsionDurationOrbitRaisingControlTelemetryPackage();
+            PlanningResult telemetryPackage = new PlanningResult();
 
             // 设置规划类型
             telemetryPackage.setPlanningTypeCode("人机交互");
@@ -301,7 +336,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
             LocalDateTime baseTime = DateUtil.toLocalDateTime("2017-01-01 08:00:00");
             // 计算第 k 次远地点时刻 t_ak TODO：如果则计算第2至 的远地点时刻，这里没看懂
             double ta_k = firstApogeeTime + (k - 1) * orbitalPeriod;
-            long switchTime = (long) Math.floor(ta_k - 0.5 * propulsionDuration - inputParameters.getPropulsionModeSwitchTime());
+            long switchTime = (long) Math.floor(ta_k - 0.5 * propulsionDuration - input.getPropulsionModeSwitchTime());
             telemetryPackage.setPropulsionModeSwitchTime(baseTime.plusSeconds(switchTime));
 
             /* P(k,3) = floor(t_ak - 0.5T_p) */
@@ -331,7 +366,7 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
             telemetryPackage.setSpecificImpulse(specificImpulse);
 
             /* P(k,10) = m_s - m_p */
-            telemetryPackage.setSatelliteDryMass(satelliteMass - inputParameters.getPropellantMass());
+            telemetryPackage.setSatelliteDryMass(satelliteMass - input.getPropellantMass());
 
             /* P(k,11) = m_s */
             telemetryPackage.setSatelliteInitialMass(satelliteMass);
@@ -341,16 +376,16 @@ public class FixedPropulsionDurationOrbitRaisingControlTelemetryPackage {
             telemetryPackage.setSatelliteFinalMass(finalSatelliteMass);
 
             /* P(k,13) = m_p - (k - 1)Δm_p */
-            double initialPropellantMass_k = inputParameters.getPropellantMass() - (k - 1) * deltaPropellantMass;
+            double initialPropellantMass_k = input.getPropellantMass() - (k - 1) * deltaPropellantMass;
             telemetryPackage.setPropellantInitialMass(initialPropellantMass_k);
 
             /* P(k,14) = m_p - k * Δm_p */
-            double finalPropellantMass_k = inputParameters.getPropellantMass() - k * deltaPropellantMass;
+            double finalPropellantMass_k = input.getPropellantMass() - k * deltaPropellantMass;
             telemetryPackage.setPropellantFinalMass(finalPropellantMass_k);
 
             /* P(k,15) = a (k = 1) */
             if (k == 1) {
-                telemetryPackage.setInitialSemiMajorAxis(inputParameters.getKeplerianElements().getSemiMajorAxis());
+                telemetryPackage.setInitialSemiMajorAxis(semiMajorAxis);
             } else {
                 /* P(k,15) = P(k-1,16) (k > 1) */
                 telemetryPackage.setInitialSemiMajorAxis(telemetryPackages.getLast().getFinalSemiMajorAxis());

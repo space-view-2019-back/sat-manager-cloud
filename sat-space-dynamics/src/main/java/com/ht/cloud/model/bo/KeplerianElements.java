@@ -27,7 +27,7 @@ import org.orekit.utils.PVCoordinates;
 @Builder
 public class KeplerianElements {
     /**
-     * 半长轴 (a)
+     * 半长轴 (a)，单位 m
      */
     private Double semiMajorAxis;
 
