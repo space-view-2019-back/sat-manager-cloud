@@ -92,7 +92,7 @@ public class OrbitUtil {
             double trueAnomaly = keplerianOrbit.getTrueAnomaly();
 
             // 计算纬度辐角 u，并确保结果在 [0, 2π) 范围内
-            return MathUtil.positiveMod(argumentOfPerigee + trueAnomaly, 2 * Math.PI);
+            return MathUtil.modInPositiveRange(argumentOfPerigee + trueAnomaly, 2 * Math.PI);
         } else if (orbit instanceof KeplerianOrbit) {
             // 如果已经是 KeplerianOrbit 类型
             KeplerianOrbit keplerianOrbit = (KeplerianOrbit) orbit;
@@ -102,7 +102,7 @@ public class OrbitUtil {
             double trueAnomaly = keplerianOrbit.getTrueAnomaly();
 
             // 计算纬度辐角 u，并确保结果在 [0, 2π) 范围内
-            return MathUtil.positiveMod(argumentOfPerigee + trueAnomaly, 2 * Math.PI);
+            return MathUtil.modInPositiveRange(argumentOfPerigee + trueAnomaly, 2 * Math.PI);
         } else {
             throw new IllegalArgumentException("Unsupported Orbit type: " + orbit.getClass().getName());
         }
@@ -143,10 +143,10 @@ public class OrbitUtil {
         KeplerianElements keplerianElements = KeplerianElements.builder()
                 .semiMajorAxis(a)
                 .eccentricity(e)
-                .inclination(MathUtil.positiveMod(i, doublePI))
-                .rightAscensionOfAscendingNode(MathUtil.positiveMod(raan, doublePI))
-                .argumentOfPerigee(MathUtil.positiveMod(pa, doublePI))
-                .meanAnomaly(MathUtil.positiveMod(anomaly, doublePI))
+                .inclination(MathUtil.modInPositiveRange(i, doublePI))
+                .rightAscensionOfAscendingNode(MathUtil.modInPositiveRange(raan, doublePI))
+                .argumentOfPerigee(MathUtil.modInPositiveRange(pa, doublePI))
+                .meanAnomaly(MathUtil.modInPositiveRange(anomaly, doublePI))
                 .build();
 
         // 打印六根数
