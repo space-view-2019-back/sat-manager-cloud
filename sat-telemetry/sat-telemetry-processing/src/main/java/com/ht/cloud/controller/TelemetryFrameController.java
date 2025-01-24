@@ -253,9 +253,9 @@ public class TelemetryFrameController {
                 try {
                     /* 修改为走MQ，避免阻塞(区分CAN数据和实时遥测) */
                     if (TelemetryParseConfig.DataTypeEnum.REALTIME.equals(playBackConfig.getParseConfig().dataTypeEnum)) {
-                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satelliteId.toString()), tcpData);
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME.concat(satelliteId.toString()), tcpData);
                     } else {
-                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
+                        rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_CAN_TELEMETRY_FRAME, tcpData);
                     }
 //                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                 } catch (Exception e) {

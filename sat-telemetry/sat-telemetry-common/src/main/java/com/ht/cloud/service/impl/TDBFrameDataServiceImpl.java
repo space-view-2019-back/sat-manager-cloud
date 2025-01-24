@@ -2,7 +2,7 @@ package com.ht.cloud.service.impl;
 
 import com.baomidou.dynamic.datasource.annotation.DS;
 import com.ht.cloud.dao.mapper.TDBFrameDataMapper;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
+import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
@@ -134,7 +134,7 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
         for (int i = 0; i < satelliteNum; i++) {
             int finalI = i;
             List<Long> finalSatelliteIdList = satelliteIdList;
-            CachedThreadPoolSingleton.getInstance().execute(() -> {
+            VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 Long satelliteId = finalSatelliteIdList.get(finalI);
                 typeEnumList.forEach(typeEnum -> {
                     try {

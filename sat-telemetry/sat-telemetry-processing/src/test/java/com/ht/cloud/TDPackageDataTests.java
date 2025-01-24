@@ -62,7 +62,7 @@ public class TDPackageDataTests {
             SelectVO selectVO = new SelectVO();
             selectVO.setLabel(String.valueOf(System.currentTimeMillis() / 1000));
             satelliteList.forEach(satellite -> {
-                rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(satellite.getId().toString()), selectVO);
+                rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME.concat(satellite.getId().toString()), selectVO);
             });
             integer.incrementAndGet();
             ThreadUtil.safeSleep(1000);

@@ -105,7 +105,7 @@ public class SatTelemetryProcessingApplicationTests {
                             message.setData(HexUtil.hexToBytes(frame.substring(0, len << 1)));
                             TelemetryParseConfig parseConfig = new TelemetryParseConfig(Long.parseLong(rawList.get(6)), DateUtil.toTimestamp(rawList.get(5).replaceAll("'", ""), "yyyy-MM-dd HH:mm:ss.SSS"), TelemetryParseConfig.DataTypeEnum.REALTIME, false);
                             message.setParseConfig(parseConfig);
-                            rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, message);
+                            rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME, message);
                         }
                     }
                 });
@@ -118,7 +118,7 @@ public class SatTelemetryProcessingApplicationTests {
             Scanner scanner = new Scanner(System.in);
             String content = scanner.nextLine();
             TelemetryFrameDataMessage frameDataMessage = JacksonUtil.parseObject(content, TelemetryFrameDataMessage.class);
-            rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG, frameDataMessage);
+            rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME, frameDataMessage);
         }
     }
 

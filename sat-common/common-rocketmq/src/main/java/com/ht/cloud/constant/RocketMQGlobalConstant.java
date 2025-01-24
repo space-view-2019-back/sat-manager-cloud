@@ -29,16 +29,15 @@ public class RocketMQGlobalConstant {
      * 常规遥测帧数据推送渠道号
      * 推送内容： 遥测帧数据
      */
-    public static final String TOPIC_TELEMETRY_FRAME_DATA_MSG = "topic_telemetry_frame_data_msg_";
-    public static final String CONSUMER_TELEMETRY_FRAME_DATA_MSG_GROUP = "consumer_telemetry_frame_data_msg_group_";
-
+    public static final String TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME = "TELEMETRY_TASK_TELEMETRY_FRAME";
+    public static final String CONSUMER_GROUP_TELEMETRY_TASK_TELEMETRY_FRAME = createConsumerGroup(TOPIC_TELEMETRY_TASK_TELEMETRY_FRAME);
 
     /**
-     * tcp数据推送渠道号
-     * 推送内容： TCP数据
+     * tcp数据推送CAN遥测帧渠道号
+     * 推送内容： 从TCP推送过来的CAN遥测帧
      */
-    public static final String TOPIC_TCP_CAN_DATA_MSG = "topic_tcp_can_data_msg";
-    public static final String CONSUMER_TCP_CAN_DATA_MSG_GROUP = "consumer_tcp_can_data_msg_group";
+    public static final String TOPIC_CAN_TELEMETRY_FRAME = "CAN_TELEMETRY_FRAME";
+    public static final String CONSUMER_GROUP_CAN_TELEMETRY_FRAME = createConsumerGroup(TOPIC_CAN_TELEMETRY_FRAME);
 
     /**
      * 指令健康状态判读前判渠道号
@@ -99,4 +98,15 @@ public class RocketMQGlobalConstant {
      */
     public static final String TOPIC_TDENGINE_PACKAGE_DATA_SAVE_MSG = "topic_tdengine_package_data_save_msg";
     public static final String CONSUMER_TDENGINE_PACKAGE_DATA_SAVE_MSG_GROUP = "consumer_tdengine_package_data_save_msg_group";
+
+
+    /**
+     * 根据 Topic 生成对应的 Consumer Group
+     *
+     * @param topic Topic 名称
+     * @return Consumer Group 名称
+     */
+    private static String createConsumerGroup(String topic) {
+        return "CONSUMER_GROUP_" + topic;
+    }
 }

@@ -31,6 +31,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -64,7 +65,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * key-satelliteId
      * value-CaffeineCache<frame,flag>
      */
-    private static final Cache<Long, Cache<BytesWrapper, Integer>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
+    private static final Cache<Long, Cache<BytesWrapper, Boolean>> satelliteIdFrameCacheMap = Caffeine.newBuilder().build();
     /**
      * 遥测参数数据缓存（用于组装自定义遥测参数）
      * key-paramId&taskId&delayFlag
@@ -137,7 +138,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 卫星对象缓存
      */
-    private static Map<Long, BSatellite> SATELLITE_ID_TO_BSATELLITE_CACHE;
+    private static Map<Long, BSatellite> satelliteIdToBSatelliteCache;
     /**
      * 遥测参数代号与遥测参数映射缓存
      * key-satelliteId+paramCode
@@ -323,7 +324,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * value-BSatellite
      */
     private static void buildSatelliteIdToBSatelliteCache() {
-        SATELLITE_ID_TO_BSATELLITE_CACHE = SpringUtil.getBean(IBSatelliteService.class)
+        satelliteIdToBSatelliteCache = SpringUtil.getBean(IBSatelliteService.class)
                 .list()
                 .stream()
                 .collect(Collectors.toMap(BSatellite::getId, e -> e));
@@ -336,7 +337,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
      * @param satelliteId 卫星id
      */
     public static BSatellite getBSatellite(Long satelliteId) {
-        return SATELLITE_ID_TO_BSATELLITE_CACHE.get(satelliteId);
+        return satelliteIdToBSatelliteCache.get(satelliteId);
     }
 
     /**
@@ -393,28 +394,39 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     }
 
     /**
-     * 判断遥测帧是否重复
+     * 检查指定卫星的遥测帧是否存在于缓存中
+     *
+     * @param satelliteId 卫星ID
+     * @param frame 遥测帧数据
+     * @return 如果帧数据已存在，则返回 true；否则返回 false
      */
     public static Boolean isFrameExist(Long satelliteId, byte[] frame) {
-        Cache<BytesWrapper, Integer> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
+        Cache<BytesWrapper, Boolean> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
         if (ObjectUtil.isNull(frameCacheMap)) {
             return false;
         }
-        return ObjectUtil.isNotNull(frameCacheMap.getIfPresent(new BytesWrapper(frame)));
+        return frameCacheMap.getIfPresent(new BytesWrapper(frame)) != null;
     }
 
+    /**
+     * 记录指定卫星的遥测帧数据到缓存中
+     * 如果该卫星的帧缓存不存在，则新建缓存，并且设置最大缓存大小为256，超时时间为60秒
+     *
+     * @param satelliteId 卫星ID
+     * @param frame 遥测帧数据
+     */
     public static void recordFrame(Long satelliteId, byte[] frame) {
-        Cache<BytesWrapper, Integer> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
+        Cache<BytesWrapper, Boolean> frameCacheMap = satelliteIdFrameCacheMap.getIfPresent(satelliteId);
         /* 先判断对应卫星是否存在帧缓存Map */
-        if (ObjectUtil.isNull(frameCacheMap)) {
+        if (frameCacheMap == null) {
             frameCacheMap = Caffeine
                     .newBuilder()
                     .maximumSize(256)
+                    .expireAfterAccess(60, TimeUnit.SECONDS)
                     .build();
             satelliteIdFrameCacheMap.put(satelliteId, frameCacheMap);
         }
-        /* 将源码值与工程值映射关系置入缓存 */
-        frameCacheMap.put(new BytesWrapper(frame), 1);
+        frameCacheMap.put(new BytesWrapper(frame), Boolean.TRUE);
     }
 
     /**

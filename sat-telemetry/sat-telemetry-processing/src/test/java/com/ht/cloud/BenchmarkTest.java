@@ -24,7 +24,7 @@ public class BenchmarkTest {
     static String bin = HexUtil.hex2Bin(frame);
     String xorKey = "09D7";
     String xorKeyBin = HexUtil.hex2Bin(xorKey);
-    static byte[] bytes;
+    static byte[] bytes = HexUtil.hexToBytes(frame);
 
     public static byte[] byteArray = ByteUtil.subByLength(HexUtil.hexToBytes(frame), 0, 510);
 
