@@ -1,5 +1,7 @@
 package com.ht.cloud.utils;
 
+import com.ht.cloud.constant.RadixConversionConstant;
+
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -61,6 +63,7 @@ public class ByteUtil {
 
     /**
      * 将给定的byte数组转换为float类型。
+     * 已经是性能最优解了，无需更多优化
      *
      * @param bytes 要转换的byte数组，长度必须为4（一个float的字节长度）
      * @return 转换后的float值
@@ -69,17 +72,12 @@ public class ByteUtil {
         if (bytes.length != 4) {
             throw new IllegalArgumentException("Byte array length must be 4");
         }
-
-        int intBits = ((bytes[0] & 0xFF) << 24) |
-                ((bytes[1] & 0xFF) << 16) |
-                ((bytes[2] & 0xFF) << 8) |
-                (bytes[3] & 0xFF);
-
-        return Float.intBitsToFloat(intBits);
+        return ByteBuffer.wrap(bytes).getFloat();
     }
 
     /**
      * 将给定的8字节byte数组转换为double类型。
+     * 已经是性能最优解了，无需更多优化
      *
      * @param bytes 要转换的byte数组，长度必须为8（一个double的字节长度）
      * @return 转换后的double值
@@ -88,17 +86,7 @@ public class ByteUtil {
         if (bytes.length != 8) {
             throw new IllegalArgumentException("Byte array length must be 8");
         }
-
-        long longBits = ((long) bytes[0] & 0xFF) << 56 |
-                ((long) bytes[1] & 0xFF) << 48 |
-                ((long) bytes[2] & 0xFF) << 40 |
-                ((long) bytes[3] & 0xFF) << 32 |
-                ((long) bytes[4] & 0xFF) << 24 |
-                ((long) bytes[5] & 0xFF) << 16 |
-                ((long) bytes[6] & 0xFF) << 8 |
-                (long) bytes[7] & 0xFF;
-
-        return Double.longBitsToDouble(longBits);
+        return ByteBuffer.wrap(bytes).getDouble();
     }
 
     /**
@@ -255,7 +243,6 @@ public class ByteUtil {
      * @return 转换后的十六进制字符串
      */
     public static String toHex(byte[] bytes) {
-        final char[] hexDigits = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'};
         int bytesLen = bytes.length;
         char[] chars = new char[bytesLen << 1];
         // 遍历字节数组
@@ -263,13 +250,12 @@ public class ByteUtil {
             int b = bytes[i];
             int index = i << 1;
             // 获取字节的高四位和低四位的值，并映射到对应的十六进制字符
-            chars[index] = hexDigits[(b >> 4) & 0xF];
-            chars[index + 1] = hexDigits[b & 0xF];
+            chars[index] = RadixConversionConstant.HEX_DIGITS[(b >> 4) & 0xF];
+            chars[index + 1] = RadixConversionConstant.HEX_DIGITS[b & 0xF];
         }
         // 将字符数组转换为字符串并返回
         return new String(chars);
     }
-
 
     /**
      * byte[] to Bin String
@@ -311,17 +297,5 @@ public class ByteUtil {
         }
 
         return shifted;
-    }
-
-    /**
-     * 将long转换为byte数组。
-     *
-     * @param value 要转换的long值
-     * @return 包含long值的byte数组
-     */
-    public static byte[] toBytes(long value) {
-        ByteBuffer buffer = ByteBuffer.allocate(Long.BYTES);
-        buffer.putLong(value);
-        return buffer.array();
     }
 }

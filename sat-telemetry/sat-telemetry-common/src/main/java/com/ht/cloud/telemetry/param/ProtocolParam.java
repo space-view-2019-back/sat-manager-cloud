@@ -87,34 +87,43 @@ public class ProtocolParam {
     }
 
     /**
-     * 源码值解析值根据协议转换为工程值
+     * 根据协议类型将源码值解析并转换为工程值。
+     *
+     * @param taskId          任务ID
+     * @param param           参数对象，包含必要的参数信息
+     * @param rawValueBytes   源码值的字节数组
+     * @param procIdType      协议类型，用于确定如何解析源码值
+     * @param delayFlag       延时标志，可能影响温度值的处理
+     * @return 返回解析后的工程值
+     * @throws Exception      若解析过程中发生错误，则抛出异常
      */
-    public static Double getParamValue(Long taskId, BParam param,
-                                       byte[] rawValueBytes,
-                                       ProcIdTypeEnum procIdType,
-                                       DelayFlagEnum delayFlag) throws Exception {
+    public static Double calculateParamValue(Long taskId,
+                                             BParam param,
+                                             byte[] rawValueBytes,
+                                             ProcIdTypeEnum procIdType,
+                                             DelayFlagEnum delayFlag) throws Exception {
         return switch (procIdType) {
             case UNSIGNED_INT, DESCRIPTION ->
                 // 无符号整数
-                    handleUnsignedInt(rawValueBytes);
+                    (double) ByteUtil.toLong(rawValueBytes);
             case COMPLEMENT ->
                 // 补码
-                    handleComplement(rawValueBytes);
+                    (double) handleComplement(rawValueBytes);
             case FLOAT ->
                 // 浮点数
-                    handleFloat(rawValueBytes);
+                    (double) ByteUtil.toFloat(rawValueBytes);
             case DOUBLE ->
                 // 双精度
-                    handleDouble(rawValueBytes);
+                    ByteUtil.toDouble(rawValueBytes);
             case CURVE ->
                 // 曲线（源码值为无符号整型）
-                    handleCurveType(param, handleUnsignedInt(rawValueBytes));
+                    handleCurveType(param, ByteUtil.toLong(rawValueBytes));
             case COMPLEMENT_CURVE ->
                 // 补码曲线（源码值为补码）
                     handleCurveType(param, handleComplement(rawValueBytes));
             case TEMPERATURE ->
                 // 温度
-                    handleTemperature(taskId, param, handleUnsignedInt(rawValueBytes), delayFlag);
+                    handleTemperature(taskId, param, ByteUtil.toLong(rawValueBytes), delayFlag);
             case ASCII ->
                 // 外挂处理
                     handleASCII(rawValueBytes);
@@ -124,10 +133,10 @@ public class ProtocolParam {
             case FUNCTION ->
                 // 自定义函数
                     handleFunction(param, taskId);
-            case SOURCE_CODE ->
+            case HEX ->
                 // 源码类型
                     0.00;
-            default -> throw new RuntimeException(String.format("不存在的解析协议[%s]!", procIdType.getType()));
+            default -> 0.00;
         };
     }
 
@@ -180,10 +189,10 @@ public class ProtocolParam {
             byte[] maskedRawValue = maskRawValue(param, unmaskedRawValue);
             String rawValueHex = ByteUtil.toHex(maskedRawValue);
             // 源码值解析值根据协议转换为工程值
-            Double paramValue = getParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
+            Double paramValue = calculateParamValue(taskId, this.param, maskedRawValue, this.param.getProcId(), delayFlag);
             // 工程值格式化
             String paramValueDetail = getParamValueDetail(this.param, paramValue);
-            if (cacheData && !this.param.getProcId().equals(ProcIdTypeEnum.SOURCE_CODE)) {
+            if (cacheData && !this.param.getProcId().equals(ProcIdTypeEnum.HEX)) {
                 // 将解析结果置入缓存
                 CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
             }
@@ -200,18 +209,11 @@ public class ProtocolParam {
     }
 
     /**
-     * 处理无符号整型类型
-     */
-    private static double handleUnsignedInt(byte[] rawValueBytes) {
-        return (double) ByteUtil.toLong(rawValueBytes);
-    }
-
-    /**
      * 处理补码，将源码值转化为对应的补码
      * 正数直接返回
      * 负数取反+1
      */
-    public static double handleComplement(byte[] rawValueBytes) throws Exception {
+    public static long handleComplement(byte[] rawValueBytes) throws Exception {
         int length = rawValueBytes.length;
         int signBit = rawValueBytes[0] & 0x80; // Get the sign bit
 
@@ -225,27 +227,13 @@ public class ProtocolParam {
             result = -((~result & mask) + 1);
         }
 
-        return (double) result;
-    }
-
-    /**
-     * 处理单精度浮点数
-     */
-    private static double handleFloat(byte[] rawValueBytes) {
-        return ByteUtil.toFloat(rawValueBytes);
-    }
-
-    /**
-     * 处理双精度浮点数
-     */
-    private static double handleDouble(byte[] rawValueBytes) {
-        return ByteUtil.toDouble(rawValueBytes);
+        return result;
     }
 
     /**
      * 处理曲线
      */
-    public static double handleCurveType(BParam param, Double val) throws Exception {
+    public static double handleCurveType(BParam param, long val) throws Exception {
         String procDesc = param.getProcDesc();
         long satelliteId = param.getSatelliteId();
         /* 根据Code查找曲线表中对应项 */
@@ -270,7 +258,7 @@ public class ProtocolParam {
                     .collect(Collectors.toList());
             int bCurvePointXIndex;
             /* 二分查找离给定值最近的点 */
-            bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, val);
+            bCurvePointXIndex = CommonUtil.binarySearch(bCurvePointXList, (double) val);
             BCurvePoint firstPoint;
             BCurvePoint secondPoint;
             if (bCurvePointXIndex == 0) {// 若匹配到的点为第一个点
@@ -312,7 +300,7 @@ public class ProtocolParam {
     /**
      * 处理温度
      */
-    public static Double handleTemperature(Long taskId, BParam param, Double val, DelayFlagEnum delayFlag) throws Exception {
+    public static Double handleTemperature(Long taskId, BParam param, long val, DelayFlagEnum delayFlag) {
         //!!!温度
         Long satelliteId = param.getSatelliteId();
         String paraCode = param.getParaCode();
