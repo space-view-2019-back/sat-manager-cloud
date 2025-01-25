@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.cache.ProtocolParamCache;
 import com.ht.cloud.cache.wrapper.BytesWrapper;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.telemetry.ParamProcessCache;
@@ -30,7 +31,7 @@ public class TestController {
 
     @RequestMapping(value = "/watchParamIdProcessCacheMap")
     public LinkedHashMap<String, Integer> watchParamIdProcessCacheMap() {
-        ConcurrentMap<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheConcurrentMap = CacheManager.getParamIdProcessCacheMap().asMap();
+        ConcurrentMap<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheConcurrentMap = ProtocolParamCache.getParamIdProcessCacheMap().asMap();
 
         LinkedHashMap<String, Integer> paramSizeSortedMap = paramIdProcessCacheConcurrentMap.entrySet()
                 .stream()

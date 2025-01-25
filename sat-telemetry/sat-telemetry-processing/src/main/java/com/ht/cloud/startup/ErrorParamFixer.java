@@ -53,6 +53,9 @@ public class ErrorParamFixer implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         log.info("开始进行遥测参数解析规则校正，注意将[曲线表]和[温度表]更新到最新...");
+        // 将不合理的procId都修正成ProcIdTypeEnum.HEX
+        fixProcId();
+
         // 当procDesc既不是曲线也不是描述，进行置空
         clearErrorProcDesc();
 
@@ -77,6 +80,27 @@ public class ErrorParamFixer implements CommandLineRunner {
         // 校正参数掩码
         collectParamMask();
         log.info("遥测参数解析规则校正完成！");
+    }
+
+    private void fixProcId() {
+        log.info("========================[错误ProcId]修正开始========================");
+        AtomicInteger counter = new AtomicInteger(0);
+        this.paramService
+                .lambdaQuery()
+                .notIn(BParam::getProcId, ProcIdTypeEnum.COMPLEMENT, ProcIdTypeEnum.DOUBLE, ProcIdTypeEnum.CURVE, ProcIdTypeEnum.FLOAT,
+                        ProcIdTypeEnum.DESCRIPTION, ProcIdTypeEnum.UNSIGNED_INT, ProcIdTypeEnum.TEMPERATURE, ProcIdTypeEnum.ASCII, ProcIdTypeEnum.COMPLEMENT_CURVE,
+                        ProcIdTypeEnum.FUNCTION, ProcIdTypeEnum.FORMULA, ProcIdTypeEnum.HEX)
+                .list()
+                .parallelStream()
+                .forEach(param -> {
+                    this.paramService.lambdaUpdate()
+                            .eq(BParam::getId, param.getId())
+                            .set(BParam::getProcId, ProcIdTypeEnum.HEX)
+                            .set(BParam::getProcDesc, null)
+                            .update();
+                    log.info("[修复]清除完成[{}]个参数协议，paramID：[{}]，procId：[{}]修正为[源码]", counter.incrementAndGet(), param.getId(), param.getProcId() == null ? "未知" : param.getProcId().getDesc());
+                });
+        log.info("========================[错误ProcId]修正结束========================");
     }
 
     private void clearErrorProcDesc() {

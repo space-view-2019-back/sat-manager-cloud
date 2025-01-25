@@ -526,7 +526,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static void buildPkgBParamsCache() {
         Map<Long, List<BParam>> pkgIdParamsMap = SpringUtil.getBean(IBParamService.class)
                 .lambdaQuery()
-                .ne(BParam::getProcId, ProcIdTypeEnum.UNKNOWN.getType())
                 .isNotNull(BParam::getPkgId)
                 .isNotNull(BParam::getParaOffset)
                 .isNotNull(BParam::getParaLen)

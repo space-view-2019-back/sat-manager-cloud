@@ -12,7 +12,6 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ProcIdTypeEnum {
-    UNKNOWN(0, "未知"),
     COMPLEMENT(67, "补码"), // 补码就是有符号整型
     DOUBLE(68, "双精度"),
     CURVE(69, "曲线"),
