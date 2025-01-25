@@ -2,6 +2,7 @@ package com.ht.cloud.telemetry.param;
 
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.cache.ProtocolParamCache;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
@@ -166,15 +167,18 @@ public class ProtocolParam {
     /**
      * 参数解析
      */
-    public BParamData unpack(Long taskId, DelayFlagEnum delayFlag,
+    public BParamData unpack(Long taskId,
+                             DelayFlagEnum delayFlag,
                              byte[] data,
-                             Timestamp satelliteTime, Timestamp insertTime, boolean cacheData) throws Exception {
+                             Timestamp satelliteTime,
+                             Timestamp insertTime,
+                             boolean cacheData) throws Exception {
         try {
             /* 根据byteOffset与byteLen提取未掩码的源码 */
             byte[] unmaskedRawValue = ProtocolParam.extractUnmaskedRawValue(param, data);
             /* 先拿历史缓存 */
             Long paramId = this.param.getId();
-            ParamProcessCache paramProcessCache = CacheManager.getParamProcessCache(paramId, unmaskedRawValue);
+            ParamProcessCache paramProcessCache = ProtocolParamCache.getParamProcessCache(paramId, unmaskedRawValue);
             if (paramProcessCache != null) {
                 /* 如果存在解析缓存，直接读取解析缓存 */
                 return new BParamData(
@@ -194,7 +198,7 @@ public class ProtocolParam {
             String paramValueDetail = getParamValueDetail(this.param, paramValue);
             if (cacheData && !this.param.getProcId().equals(ProcIdTypeEnum.HEX)) {
                 // 将解析结果置入缓存
-                CacheManager.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
+                ProtocolParamCache.putParamProcessCache(paramId, unmaskedRawValue, rawValueHex, paramValue, paramValueDetail);
             }
             /* 构建BParamData对象 */
             return new BParamData(

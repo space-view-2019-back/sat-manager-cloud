@@ -15,7 +15,6 @@ import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.ProcIdTypeEnum;
 import com.ht.cloud.service.*;
-import com.ht.cloud.telemetry.ParamProcessCache;
 import com.ht.cloud.telemetry.frame.RegularTelemetryFrame;
 import com.ht.cloud.telemetry.param.ProtocolParam;
 import com.ht.cloud.telemetry.param.factory.CustomFunctionFactory;
@@ -49,16 +48,6 @@ import java.util.stream.Collectors;
 @Order(2)
 @Component
 public class CacheManager extends CacheUtil implements CommandLineRunner {
-    /* ++++++++++++++++++++++++++++++++++BSatellite相关缓存++++++++++++++++++++++++++++++++++ */
-    /**
-     * 遥测参数解析映射存储
-     * key-ParamProcessCacheKey
-     * value-CaffeineCache<rawValue,ParamProcessCache>
-     * 单星内存占用约50MB
-     */
-    @Getter
-    private static final Cache<Long, Cache<BytesWrapper, ParamProcessCache>> paramIdProcessCacheMap = Caffeine.newBuilder().build();
-
     /* ++++++++++++++++++++++++++++++++++BParam相关缓存++++++++++++++++++++++++++++++++++ */
     /**
      * 遥测帧数据缓存，用于遥测帧去重
@@ -427,38 +416,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             satelliteIdFrameCacheMap.put(satelliteId, frameCacheMap);
         }
         frameCacheMap.put(new BytesWrapper(frame), Boolean.TRUE);
-    }
-
-    /**
-     * 缓存参数解析映射
-     */
-    public static void putParamProcessCache(Long paramId, byte[] unmaskedRawValue, String rawValue, Double paramValue, String paramValueDetail) {
-        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
-        /* 先判断对应参数是否存在缓存 */
-        if (rawValueParamProcessCacheMap == null) {
-            rawValueParamProcessCacheMap = Caffeine
-                    .newBuilder()
-                    .maximumSize(9999)
-                    .build();
-            paramIdProcessCacheMap.put(paramId, rawValueParamProcessCacheMap);
-        }
-
-        /* 将源码值与工程值映射关系置入缓存 */
-        rawValueParamProcessCacheMap.put(new BytesWrapper(unmaskedRawValue), new ParamProcessCache(rawValue, paramValue, paramValueDetail));
-    }
-
-    /**
-     * 获取参数解析缓存
-     *
-     * @param paramId  参数id
-     * @param rawValue 源码值
-     */
-    public static ParamProcessCache getParamProcessCache(Long paramId, byte[] rawValue) {
-        Cache<BytesWrapper, ParamProcessCache> rawValueParamProcessCacheMap = paramIdProcessCacheMap.getIfPresent(paramId);
-        if (rawValueParamProcessCacheMap == null) {
-            return null;
-        }
-        return rawValueParamProcessCacheMap.getIfPresent(new BytesWrapper(rawValue));
     }
 
     /**
