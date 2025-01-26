@@ -36,29 +36,63 @@ public class ByteUtil {
     }
 
     /**
-     * 将byte[]转为int，要求byte[]字节数小于等于4字节
+     * 使用 ByteBuffer 将 byte 数组转换为 Integer。
+     * 注意，如果byte[]长度刚好等于4，注意其第一位是符号位
+     * 已经是性能最优解了，无需更多优化
      *
-     * @param bytes 待转换的byte[]
+     * @param bytes 输入的字节数组，长度为 0 到 4。
+     * @return 转换后的有符号 Integer。
      */
     public static int toInt(byte[] bytes) {
-        int result = 0;
-        for (int i = 0, len = bytes.length; i < len; i++) {
-            result |= (bytes[i] & 0xFF) << ((bytes.length - 1 - i) << 3);
+        int bytesLen = bytes.length; // 提取字节数组的长度，避免重复获取
+        if (bytesLen > 4) {
+            throw new IllegalArgumentException("字节数组的长度不得超过 4");
         }
-        return result;
+
+        // 如果字节数组长度为 4，直接包装 ByteBuffer
+        if (bytesLen == 4) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            return buffer.getInt();
+        }
+
+        // 如果字节数组长度小于 4，使用 Arrays.copyOf 填充前导零
+        byte[] paddedBytes = new byte[4];
+        System.arraycopy(bytes, 0, paddedBytes, 4 - bytesLen, bytesLen);
+
+        // 创建一个 ByteBuffer 来包装填充后的字节数组
+        ByteBuffer buffer = ByteBuffer.wrap(paddedBytes);
+
+        return buffer.getInt();
     }
 
     /**
-     * 将byte[]转为long，要求byte[]字节数小于等于8字节
+     * 使用 ByteBuffer 将 byte[] 转换为 long，要求 byte[] 字节数小于等于 8 字节
+     * 注意，如果byte[]长度刚好等于8，注意其第一位是符号位
+     * 已经是性能最优解了，无需更多优化
      *
-     * @param bytes 待转换的byte[]
+     * @param bytes 待转换的 byte[]
+     * @return 转换后的 long 值
      */
     public static long toLong(byte[] bytes) {
-        long result = 0;
-        for (int i = 0, len = bytes.length; i < len; i++) {
-            result |= (bytes[i] & 0xFFL) << ((bytes.length - 1 - i) << 3);
+        int bytesLen = bytes.length; // 提取字节数组的长度，避免重复获取
+        if (bytesLen > 8) {
+            throw new IllegalArgumentException("字节数组的长度不得超过 8");
         }
-        return result;
+
+        // 如果字节数组长度为 8，直接包装 ByteBuffer
+        if (bytesLen == 8) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            return buffer.getLong();
+        }
+
+        // 如果字节数组长度小于 8，使用 Arrays.copyOf 填充前导零
+        byte[] paddedBytes = new byte[8];
+        System.arraycopy(bytes, 0, paddedBytes, 8 - bytesLen, bytesLen);
+
+        // 创建一个 ByteBuffer 来包装填充后的字节数组
+        ByteBuffer buffer = ByteBuffer.wrap(paddedBytes);
+
+        return buffer.getLong();
     }
 
     /**
@@ -70,7 +104,7 @@ public class ByteUtil {
      */
     public static float toFloat(byte[] bytes) {
         if (bytes.length != 4) {
-            throw new IllegalArgumentException("Byte array length must be 4");
+            throw new IllegalArgumentException("字节数组的长度必须为 4");
         }
         return ByteBuffer.wrap(bytes).getFloat();
     }
@@ -84,7 +118,7 @@ public class ByteUtil {
      */
     public static double toDouble(byte[] bytes) {
         if (bytes.length != 8) {
-            throw new IllegalArgumentException("Byte array length must be 8");
+            throw new IllegalArgumentException("字节数组的长度必须为 8");
         }
         return ByteBuffer.wrap(bytes).getDouble();
     }

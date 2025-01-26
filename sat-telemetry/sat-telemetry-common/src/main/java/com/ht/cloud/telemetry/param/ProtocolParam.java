@@ -105,7 +105,7 @@ public class ProtocolParam {
                                              DelayFlagEnum delayFlag) throws Exception {
         return switch (procIdType) {
             case UNSIGNED_INT, DESCRIPTION ->
-                // 无符号整数
+                // 无符号整数（暂时支持最高63位的无符号整数）
                     (double) ByteUtil.toLong(rawValueBytes);
             case COMPLEMENT ->
                 // 补码
