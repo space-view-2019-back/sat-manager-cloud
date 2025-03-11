@@ -218,6 +218,12 @@ public class TDPackageDataServiceImpl implements ITDBPackageDataService {
 
     @Override
     public void createTypeIndex() {
-        this.tdPackageDataMapper.createTypeIndex();
+        try {
+            this.tdPackageDataMapper.createTypeIndex();
+        } catch (Exception e) {
+            if (!e.getMessage().contains("index already exists in db")) {
+                e.printStackTrace();
+            }
+        }
     }
 }

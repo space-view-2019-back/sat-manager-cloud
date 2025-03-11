@@ -181,7 +181,13 @@ public class TDBFrameDataServiceImpl implements ITDBFrameDataService {
 
     @Override
     public void createTypeIndex() {
-        this.tdFrameDataMapper.createTypeIndex();
+        try {
+            this.tdFrameDataMapper.createTypeIndex();
+        } catch (Exception e) {
+            if (!e.getMessage().contains("index already exists in db")) {
+                e.printStackTrace();
+            }
+        }
     }
 
 }

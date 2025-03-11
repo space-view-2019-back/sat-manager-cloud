@@ -86,7 +86,7 @@ public class BParam implements Serializable, Cloneable {
     /**
      * 单位
      */
-    private String paraUnit;
+    private String paraUnit = StrUtil.EMPTY;
 
     /**
      * 最小值
@@ -283,7 +283,9 @@ public class BParam implements Serializable, Cloneable {
     }
 
     public void setParaUnit(String paraUnit) {
-        this.paraUnit = StrUtil.isBlank(paraUnit) ? "" : StrUtil.trim(paraUnit);
+        if (StrUtil.isNotBlank(paraUnit)) {
+            this.paraUnit = StrUtil.trim(paraUnit);
+        }
     }
 
     public String fixGroup() {

@@ -10,7 +10,6 @@ import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
 import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.telemetry.frame.BaseTelemetryFrame;
-import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import com.ht.cloud.utils.ThreadUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -150,9 +149,7 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
             return ConsumeOrderlyStatus.SUCCESS;
         });
 
-        String tag = CollectionUtil.toList(topic.split("_")).getLast();
-        String topicLabel = "msg".equals(tag) ? "CAN" : CacheManager.getBSatelliteCnName(Long.parseLong(tag)) + "星";
-        log.info("[{}]遥测解析订阅创建完成...", topicLabel);
+        log.info("[{}]遥测解析订阅创建完成...", topic);
         consumer.start();
     }
 }
