@@ -8,6 +8,7 @@ import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.utils.OpenWeatherUtil;
 import com.ht.cloud.utils.OrekitUtil;
+import com.ht.cloud.utils.TimerUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import com.ht.cloud.utils.geojson.GeoToolsUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -67,7 +68,8 @@ public class AreaVisibilityAnalysisUtil {
             Double maxYawAngle, Double verticalHalfAngle, Double horizontalHalfAngle,
             String geoJson, BTle bTle,
             LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException, IOException {
-        verticalHalfAngle = verticalHalfAngle + maxYawAngle;
+        // TODO：这里的做法是错误的，卫星运动的时候，随着卫星姿态的不同，视场是会发生变化的，如果希望分析在不同侧摆角下的可见性，可以考虑分阶段计算，即分别分析不同侧摆角（例如 -30°、0°、30°）下的可见性结果
+        verticalHalfAngle = verticalHalfAngle + maxYawAngle;  // 将垂直半视场角与最大侧摆角相加
         List<ImagingVisibilityResult> roughDetails = analysis(0.0, verticalHalfAngle, horizontalHalfAngle, geoJson, bTle, startTime, endTime);
         return roughDetails.stream()
                 .sorted(Comparator.comparing(ImagingVisibilityResult::getStartTime))
@@ -75,18 +77,30 @@ public class AreaVisibilityAnalysisUtil {
     }
 
     /**
-     * @param yawAngle            侧摆角
-     * @param verticalHalfAngle   垂直半视场角
-     * @param horizontalHalfAngle 水平半视场角
-     * @param geoJson             成像目标的GeoJson
-     * @param bTle                两行数
-     * @param startTime           预计开始时间（UTC+8）
-     * @param endTime             预计结束时间（UTC+8）
+     * 分析卫星在指定时间范围内对目标区域的可见性。
+     * 该方法基于轨道传播模型计算卫星轨道，并利用事件检测器确定卫星成像视场与目标区域的重叠情况。
+     *
+     * @param yawAngle            偏航角（单位：度），表示卫星的侧摆角
+     * @param verticalHalfAngle   视场的垂直半角（单位：度）
+     * @param horizontalHalfAngle 视场的水平半角（单位：度）
+     * @param geoJson             目标区域的GeoJSON字符串
+     * @param bTle                TLE数据对象，包含卫星的轨道参数
+     * @param startTime           可见性分析的起始时间
+     * @param endTime             可见性分析的结束时间
+     * @return 返回可见性分析结果列表，其中包含每个可见时间段的详细信息
+     * @throws InvalidEventException 如果事件数据无效或时间范围设置不当
+     * @throws IOException           如果读取GeoJSON数据时发生错误
      */
+
     public static List<ImagingVisibilityResult> analysis(
-            Double yawAngle, Double verticalHalfAngle, Double horizontalHalfAngle,
-            String geoJson, BTle bTle,
-            LocalDateTime startTime, LocalDateTime endTime) throws InvalidEventException, IOException {
+            Double yawAngle,
+            Double verticalHalfAngle,
+            Double horizontalHalfAngle,
+            String geoJson,
+            BTle bTle,
+            LocalDateTime startTime,
+            LocalDateTime endTime
+    ) throws InvalidEventException, IOException {
         TLE tle = new TLE(bTle);
         TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
         AbsoluteDate absoluteStartDate = AbsoluteDateUtil.utc8ToAbsoluteDate(startTime);
@@ -103,7 +117,9 @@ public class AreaVisibilityAnalysisUtil {
                 Constants.EIGEN5C_EARTH_C60);
 
         /* 姿态与侧摆角设置 */
-        LofOffset attitudeProvider = new LofOffset(initialOrbit.getFrame(),
+        // TODO：没有考虑俯仰角、航向角
+        LofOffset attitudeProvider = new LofOffset(
+                initialOrbit.getFrame(),
                 LOFType.VVLH,
                 RotationOrder.XYZ,
                 FastMath.toRadians(yawAngle), // 飞行方向偏转，侧摆角
@@ -125,6 +141,7 @@ public class AreaVisibilityAnalysisUtil {
                 Vector3D.PLUS_J, FastMath.toRadians(horizontalHalfAngle),
                 0.0);
 
+        // TODO：这里maxCheck、samplingStep、THRESHOLD的算法是错误的，没有考虑卫星的视场会随着飞行发生变化，也没有考虑侧摆角、俯仰角、航向角
         /* 连续检查卫星视场与目标区域重叠情况之间的最大时间间隔，根据沿卫星飞行方向视场大小/卫星飞行速度(m/s)计算合适的maxCheck */
         // 计算轨道高度
         double orbitHeight = tle.getOrbitalAltitudeAtTleTime(); // 轨道高度，以米为单位
@@ -156,6 +173,7 @@ public class AreaVisibilityAnalysisUtil {
         final EventsLogger logger = new EventsLogger();
         propagator.addEventDetector(logger.monitorDetector(detector));
         propagator.propagate(absoluteStartDate, AbsoluteDateUtil.utc8ToAbsoluteDate(endTime));
+        log.info("推导时间[{}],[{}]", startTime, endTime);
 
         /* 获取目标点的可见性详情 */
         List<EventsLogger.LoggedEvent> events = logger.getLoggedEvents();
@@ -211,6 +229,7 @@ public class AreaVisibilityAnalysisUtil {
                 LocalDateTime startTime = visibilityResult.getStartTime();
                 visibilityResult.setEndTime(eventTime);
                 visibilityResult.setDuration(Duration.between(startTime, eventTime).getSeconds());
+                log.info("结果时间[{}],[{}]", startTime, eventTime);
                 visibilityResult.setEndAreaGeometry(fovSimpleFeature);
                 visibilityResult.setVisibleAreaGeometry(FovUtil.calculateFovFootprintGeometry(initialOrbit, attitudeProvider, fov, startTime, eventTime, maxCheck));
                 visibilityResult.setAscendingFlag(tle.calculateAscendingFlag(eventTime));
@@ -218,8 +237,11 @@ public class AreaVisibilityAnalysisUtil {
                 /* 获取区域中心点 */
                 Point centroid = visibilityResult.getVisibleAreaGeometry().getCentroid();
                 try {
+                    TimerUtil.timer("云量获取");
+                    // TODO：这里耗时严重
                     OpenWeatherUtil.CloudData cloudData = OpenWeatherUtil.getCloudData(startTime, centroid.getY(), centroid.getX());
                     visibilityResult.setCloudData(cloudData);
+                    TimerUtil.timer("云量获取");
                 } catch (Exception e) {
                     log.error("云量数据获取失败！", e);
                     visibilityResult.setCloudData(null);

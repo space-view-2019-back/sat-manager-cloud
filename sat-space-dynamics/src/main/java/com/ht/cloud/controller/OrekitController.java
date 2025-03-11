@@ -149,7 +149,8 @@ public class OrekitController {
      */
     @PostMapping("/analyseAreaVisibility")
     public CommonResponse<?> analyseAreaVisibility(@Valid @RequestBody ImagingAnalysisConditionDTO condition) {
-        /* 卫星数据校验 */
+        TimerUtil.timer("可见性分析耗时");
+        // 卫星数据校验
         Long satelliteId = condition.getSatelliteId();
         BSatellite satellite = CacheManager.getSatellite(satelliteId);
         String satelliteCnName = satellite.getCnName();
@@ -158,28 +159,40 @@ public class OrekitController {
             return CommonResponse.error(String.format("[%s]相机视场配置为空！", satelliteCnName));
         }
 
-        /* 成像可见性分析 */
+        // 成像可见性分析
         Map<Long, List<ImagingVisibilityResult>> satIdVisibleDetailsMap = new HashMap<>();
         try {
             // 略微扩大范围，避免点目标分析失败
             LocalDateTime scheduledStartTime = condition.getScheduledStartTime().minusSeconds(5);
             LocalDateTime scheduledEndTime = condition.getScheduledEndTime().plusSeconds(5);
             LocalDateTime middleTime = DateUtil.getMiddleTime(scheduledStartTime, scheduledEndTime);
+
+            // 查找最新两行
             BTle closestTle = CacheManager.getClosestTle(satelliteId, middleTime);
             if (closestTle == null) {
                 throw new RuntimeException(MessageFormat.format("卫星{0}在时间点{1}找不到最近两行！", satelliteId, DateUtil.formatByDefault(middleTime)));
             }
+
+            // 成像可见性分析
             Double yawAngle = condition.getYawAngle();
             List<ImagingVisibilityResult> visibleDetails = AreaVisibilityAnalysisUtil.analysis(
-                    yawAngle, fovConfig.getVerticalHalfAngle(), fovConfig.getHorizontalHalfAngle(),
-                    condition.getTarget(), closestTle,
-                    scheduledStartTime, scheduledEndTime);
+                    yawAngle,
+                    fovConfig.getVerticalHalfAngle(),
+                    fovConfig.getHorizontalHalfAngle(),
+                    condition.getTarget(),
+                    closestTle,
+                    scheduledStartTime,
+                    scheduledEndTime
+            );
+
+            // 结果收集
             satIdVisibleDetailsMap.put(satelliteId, visibleDetails);
         } catch (InvalidEventException e) {
             return CommonResponse.error(e.getMessage());
         } catch (Exception e) {
             e.printStackTrace();
         }
+        TimerUtil.timer("可见性分析耗时");
         return CommonResponse.success(satIdVisibleDetailsMap);
     }
 
