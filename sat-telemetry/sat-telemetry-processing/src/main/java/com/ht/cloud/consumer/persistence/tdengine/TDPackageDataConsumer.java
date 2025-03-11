@@ -6,7 +6,7 @@ import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.constant.TDengineConstant;
 import com.ht.cloud.model.entity.BPackageData;
 import com.ht.cloud.service.ITDBPackageDataService;
-import com.ht.cloud.utils.ByteUtil;
+import com.ht.cloud.utils.Base64Util;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import lombok.extern.slf4j.Slf4j;
@@ -157,6 +157,22 @@ public class TDPackageDataConsumer implements CommandLineRunner {
      * @param pkgData 数据包对象
      */
     private void concatSQL(BPackageData pkgData) {
+        /* TODO：后续从varchar改为varbinary后使用这个 */
+        // sqlBuilder.append("b_package_data_")
+        //         .append(pkgData.getPackageId())
+        //         .append("_")
+        //         .append(pkgData.getType())
+        //         .append(" VALUES ")
+        //         .append("(")
+        //         .append(pkgData.getSatelliteTime().getTime())
+        //         .append(",")
+        //         .append(pkgData.getInsertTime().getTime())
+        //         .append(",")
+        //         .append("'\\x")
+        //         .append(ByteUtil.toHex(pkgData.getData()))
+        //         .append("')");
+
+        /* TODO：后续从varchar改为varbinary后删除 */
         sqlBuilder.append("b_package_data_")
                 .append(pkgData.getPackageId())
                 .append("_")
@@ -164,12 +180,13 @@ public class TDPackageDataConsumer implements CommandLineRunner {
                 .append(" VALUES ")
                 .append("(")
                 .append(pkgData.getSatelliteTime().getTime())
+                .append(",'")
+                .append(Base64Util.encodeToString(pkgData.getData(), false))
+                .append("',")
+                .append(pkgData.getValid())
                 .append(",")
                 .append(pkgData.getInsertTime().getTime())
-                .append(",")
-                .append("'\\x")
-                .append(ByteUtil.toHex(pkgData.getData()))
-                .append("')");
+                .append(")");
     }
 
     /**

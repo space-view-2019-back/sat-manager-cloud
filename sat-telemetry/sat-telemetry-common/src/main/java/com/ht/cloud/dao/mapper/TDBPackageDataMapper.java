@@ -28,11 +28,23 @@ public interface TDBPackageDataMapper {
             @Param("satelliteStartTime") Long satelliteStartTime, @Param("satelliteEndTime") Long satelliteEndTime,
             @Param("insertStartTime") Long insertStartTime, @Param("insertEndTime") Long insertEndTime);
 
-    @Update("CREATE STABLE IF NOT EXISTS b_package_data (" +
-            "satellite_time TIMESTAMP, " +
-            "insert_time TIMESTAMP, " +
-            "data VARBINARY(512)" +
-            ") TAGS (package_id BIGINT, type TINYINT)")
+    /* TODO：后续从varchar改为varbinary后使用这个 */
+    // @Update("CREATE STABLE IF NOT EXISTS b_package_data (" +
+    //         "satellite_time TIMESTAMP, " +
+    //         "insert_time TIMESTAMP, " +
+    //         "data VARBINARY(512)" +
+    //         ") TAGS (package_id BIGINT, type TINYINT)")
+    // void createSTable();
+
+    /* TODO：后续从varchar改为varbinary后删除 */
+    @Update("""
+            CREATE STABLE IF NOT EXISTS b_package_data (
+                satellite_time TIMESTAMP,
+                data BINARY(500),
+                valid BOOL,
+                insert_time TIMESTAMP
+            ) TAGS (package_id BIGINT, type TINYINT)
+            """)
     void createSTable();
 
     @Update("CREATE TABLE IF NOT EXISTS b_package_data_${packageId}_${type.type} " +
