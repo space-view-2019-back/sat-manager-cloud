@@ -4,7 +4,11 @@
     <select id="query" resultType="com.ht.cloud.model.entity.BPackageData">
         SELECT
         satellite_time,
-        data,
+        -- TODO：后续从varchar改为varbinary后删除
+        data as base64Data,
+        valid,
+        -- TODO：后续从varchar改为varbinary后恢复
+        -- data,
         insert_time ,
         package_id,
         type
