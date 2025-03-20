@@ -100,13 +100,14 @@ public class WebSocketSession {
         if (null == sendData) {
             channel.writeAndFlush(new TextWebSocketFrame("success"));
         } else {
-            byte[] gzipMsg;
-            try {
-                gzipMsg = ParallelGzipUtil.compress(sendData);
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-            channel.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(gzipMsg)));
+            channel.writeAndFlush(new TextWebSocketFrame(sendData));
+//            byte[] gzipMsg;
+//            try {
+//                gzipMsg = ParallelGzipUtil.compress(sendData);
+//            } catch (Exception e) {
+//                throw new RuntimeException(e);
+//            }
+//            channel.writeAndFlush(new BinaryWebSocketFrame(Unpooled.wrappedBuffer(gzipMsg)));
         }
     }
 

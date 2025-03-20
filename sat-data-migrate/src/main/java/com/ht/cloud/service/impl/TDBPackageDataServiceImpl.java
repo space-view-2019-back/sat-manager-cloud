@@ -48,6 +48,7 @@ public class TDBPackageDataServiceImpl implements ITDBPackageDataService {
         add(TelemetryTypeEnum.DELAYED);
         add(TelemetryTypeEnum.CAN_REALTIME);
         add(TelemetryTypeEnum.CAN_DELAYED);
+        add(TelemetryTypeEnum.BDS_REALTIME);
     }};
 
     /**

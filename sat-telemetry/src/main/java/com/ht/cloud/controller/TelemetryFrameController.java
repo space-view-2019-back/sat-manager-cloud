@@ -16,6 +16,7 @@ import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.dto.bds.ReceiveBdsFrameDTO;
 import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTelemetryPlan;
@@ -31,6 +32,7 @@ import com.ht.cloud.telemetry.FrameQualityData;
 import com.ht.cloud.utils.*;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,6 +44,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.sql.Timestamp;
+import java.text.ParseException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -88,7 +91,6 @@ public class TelemetryFrameController {
         }
 
         BTelemetryPlan plan = this.telemetryPlanService.getById(planId);
-
         /* 若圈次不存在，返回空数据 */
         if (ObjectUtil.isNull(plan)) {
             return CommonResponse.validateError("测控圈次不存在!");
@@ -452,6 +454,25 @@ public class TelemetryFrameController {
             return CommonResponse.error("不存在指定时间段数据");
         }
         return CommonResponse.success(DateUtil.toLocalDateTime(bFrameData.getSatelliteTime()));
+    }
+
+    @RequestMapping("/receiveBds")
+    public CommonResponse<String> receiveBds(@RequestBody @Valid ReceiveBdsFrameDTO receiveBdsFrameDTO) {
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                IdUtil.getSnowflakeNextId(),
+                DateUtil.toTimestamp(LocalDateTime.now()),
+                TelemetryParseConfig.DataTypeEnum.REALTIME,
+                Boolean.FALSE);
+        TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(receiveBdsFrameDTO.getSatelliteId(),
+                HexUtil.hexToBytes(receiveBdsFrameDTO.getBdsData()),  parseConfig);
+        try {
+            tcpData.setBds(Boolean.TRUE);
+            rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG
+                    .concat(tcpData.getSatelliteId().toString()), tcpData);
+        } catch (Exception e) {
+            log.error("遥测帧解析异常", e);
+        }
+        return CommonResponse.success();
     }
 
 }

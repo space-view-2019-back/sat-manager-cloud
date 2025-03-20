@@ -1,5 +1,6 @@
 package com.ht.cloud.factory.provider;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SatInfoGlobalConstant;
 import com.ht.cloud.model.bo.DataTransmissionMessageBO;
@@ -343,14 +344,16 @@ public class SatProvider extends BaseProvider {
                     } else {
                         int telEndIndex = hexData.length() - providerConfig.getCodeOffset();
                         String telHexData = StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex);
-                        /**
-                         * 正常遥测帧不做处理
-                         * 异常遥测帧，头部追加1ACFFC1D，并移除后4字节
-                         * 2022-06-16
-                         */
-                        String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
-                        if (!RegexUtil.test(telHexData, frameRegex)) {
-                            telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
+                        if(ObjectUtil.isNotNull(msg.getSatellite().getRegularFrameParseConfig())){
+                            /**
+                             * 正常遥测帧不做处理
+                             * 异常遥测帧，头部追加1ACFFC1D，并移除后4字节
+                             * 2022-06-16
+                             */
+                            String frameRegex = msg.getSatellite().getRegularFrameParseConfig().getFrameRegex();
+                            if (!RegexUtil.test(telHexData, frameRegex)) {
+                                telHexData = SatInfoGlobalConstant.SPLIT_1ACFFC1D.concat(StrUtil.subWithLength(hexData, providerConfig.getCodeOffset(), telEndIndex - 8));
+                            }
                         }
                         msg.setTelemetryData(telHexData);
                     }

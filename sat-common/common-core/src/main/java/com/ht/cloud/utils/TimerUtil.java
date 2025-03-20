@@ -30,7 +30,7 @@ public class TimerUtil {
      */
     private static String generateThreadSpecificLabel(String label) {
         // 对于虚拟线程，Thread.getId() 总是返回相同ID，因此使用 Thread.currentThread().threadId() 作为标签的后缀
-        return label + "-" + Thread.currentThread().threadId();
+        return label + "-" + Thread.currentThread().getId();
     }
 
     /**

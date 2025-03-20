@@ -140,7 +140,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     /**
      * 建立遥测包与遥测参数的缓存（仅用于遥测解析，因为会过滤掉解析规则错误的参数）
      */
-    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-F]{3,10}$";
+    private static final String CURVE_REGEX = "^Q\\d{3}|CV_[0-9A-Z]{3,10}$";
     private static final String DESCRIPTION_REGEX = "(\\d+)-([^|]+)";
     /**
      * 卫星对象缓存
@@ -504,7 +504,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
         if (rawValueParamProcessCacheMap == null) {
             rawValueParamProcessCacheMap = Caffeine
                     .newBuilder()
-                    .maximumSize(9999)
+                    .maximumSize(256)
                     .build();
             paramIdProcessCacheMap.put(paramId, rawValueParamProcessCacheMap);
         }
@@ -880,6 +880,7 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static void buildSatIdPkgListCache() {
         satIdPkgsMap = SpringUtil.getBean(IBPackageService.class)
                 .lambdaQuery()
+                .eq(BPackage::getSatelliteId,Long.valueOf("1719181840624689152"))
                 .orderByAsc(BPackage::getUpdateTime)
                 .list()
                 .stream()
@@ -972,8 +973,11 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
             // 清除：参数id与参数解析器映射缓存
             paramIdProtocolParamMap.remove(param.getId());
             // 清除：遥测包对应的遥测参数缓存
-            pkgBParamsCache.get(param.getPkgId()).removeIf(item -> param.getId().equals(item.getId()));
+            if(pkgBParamsCache.containsKey(param.getPkgId())){
+                pkgBParamsCache.get(param.getPkgId()).removeIf(item -> param.getId().equals(item.getId()));
+            }
         });
+
         SpringUtil.getBean(IBParamService.class).lambdaUpdate().in(BParam::getId, paramIdList)
                 .remove();
         return paramIdList;

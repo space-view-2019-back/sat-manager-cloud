@@ -1,8 +1,8 @@
 package com.ht.cloud.websocket;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.constant.RedisGlobalConstant;
 import com.ht.cloud.constant.SystemGlobalConstant;
-import com.ht.cloud.factory.CachedThreadPoolSingleton;
 import com.ht.cloud.model.entity.SUser;
 import com.ht.cloud.model.enums.WebSocketPushEnum;
 import com.ht.cloud.model.vo.WebSocketClientInfo;
@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Arrays;
-import java.util.Map;
+import java.util.List;
 
 @Slf4j
 public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
@@ -82,9 +82,7 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
             if (null != parsms && parsms.length > 0) {
                 clientInfo.getParamsSet().addAll(Arrays.asList(parsms));
                 try {
-                    CachedThreadPoolSingleton.getInstance().execute(() -> {
-                        pushLastParam(channel, parsms);
-                    });
+                    pushLastParam(channel, parsms);
                 } catch (Exception e) {
                     log.info("首次推送参数数据失败", e);
                 }
@@ -94,17 +92,14 @@ public class TextWebSocketFrameHandler extends SimpleChannelInboundHandler<TextW
     }
 
     private void pushLastParam(Channel channel, String[] parsms) {
-        Map<Object, Object> paramMap = ServiceUtil.instance.getRedisService().hGetAll(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID);
-        for (int index = 0; index < parsms.length; index++) {
-            String paramKey = parsms[index];
-            if (!channel.isActive()) {
-                break;
-            }
-            Object dataObj = paramMap.get(paramKey);
+        List<Object> paramIdList = Arrays.asList(parsms);
+        List<Object> paramCacheList = ServiceUtil.instance.getRedisService()
+                .hGetBatch(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_PARAMDATA_PARAMID,  paramIdList );
+        paramCacheList.stream().filter(ObjectUtil::isNotNull).forEach(dataObj->{
             if (null != dataObj) {
                 WebSocketSession.sendMessage(channel, dataObj.toString());
             }
-        }
+        });
     }
 
     private boolean handleUserPush(WebSocketClientInfo info, Channel channel) {

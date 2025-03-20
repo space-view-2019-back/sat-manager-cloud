@@ -2,6 +2,7 @@ package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.date.TimeInterval;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.ObjectUtil;
@@ -11,8 +12,11 @@ import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.ParseDatConfig;
+import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermission;
+import com.ht.cloud.model.bo.sbt.SbtDcsAssignPermissionDetail;
 import com.ht.cloud.model.dto.ParamDataQueryConditionDTO;
 import com.ht.cloud.model.dto.QueryParamDataDTO;
+import com.ht.cloud.model.dto.QuerySbtParamDataDTO;
 import com.ht.cloud.model.dto.report.BatchParamAnalyzeDTO;
 import com.ht.cloud.model.entity.*;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
@@ -26,9 +30,11 @@ import com.ht.cloud.utils.BatchParamStatistics;
 import com.ht.cloud.utils.DateUtil;
 import com.ht.cloud.utils.JacksonUtil;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,6 +43,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListSet;
@@ -70,6 +77,9 @@ public class ParamDataController {
 
     @Autowired
     private IBPackageService packageService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
 
     /**
      * 获得历史遥测遥测参数数据(按照星时分组)
@@ -531,6 +541,37 @@ public class ParamDataController {
         return CommonResponse.success();
     }
 
+    @PostMapping("/sbtQuery")
+    public CommonResponse<?> sbtParamData(@RequestBody @Valid QuerySbtParamDataDTO querySbtParamDataDTO) {
+        long  maxBetMin = 30, betMin =  LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime(), ChronoUnit.MINUTES);
+        if(betMin > maxBetMin){
+            return CommonResponse.errorMsg("查询间隔不能超过 "+maxBetMin+" 分钟");
+        }
+        SbtDcsAssignPermission sbtDcsAssignPermission =
+                JacksonUtil.parseObject(enumerateService.getByLabel("SBT_DCS_PARAM_PER").getValue(),SbtDcsAssignPermission.class);
+        if(!sbtDcsAssignPermission.hasPermission(querySbtParamDataDTO.getSatelliteCode())){
+            return CommonResponse.errorMsg("无该卫星权限 "+querySbtParamDataDTO.getSatelliteCode());
+        }
+        SbtDcsAssignPermissionDetail sbtDcsAssignPermissionDetail = sbtDcsAssignPermission.getPermissions()
+                .get(querySbtParamDataDTO.getSatelliteCode());
+        List<Long> paramIdList  =  new ArrayList<>();
+        if(CollectionUtil.isNotEmpty(querySbtParamDataDTO.getParamNameList())){
+            List<String> paramNameList  =  new ArrayList<>();
+            paramNameList.addAll(querySbtParamDataDTO.getParamNameList());
+            sbtDcsAssignPermissionDetail.getPermissionDetail().keySet().forEach(paramName->{
+                        paramNameList.remove(paramName);
+                    });
+            if(CollectionUtil.isNotEmpty(paramNameList)){
+                return CommonResponse.errorMsg("异常参数权限 "+CollectionUtil.join(paramNameList,","));
+            }
+            querySbtParamDataDTO.getParamNameList().forEach(paramName->{
+                paramIdList.add(sbtDcsAssignPermissionDetail.getPermissionDetail().get(paramName));
+            });
+        }else {
+            paramIdList.addAll(sbtDcsAssignPermissionDetail.getPermissionDetail().values().stream().collect(Collectors.toList()));
+        }
+        return CommonResponse.success(query(ParamDataQueryConditionDTO.makeSbtQuery(paramIdList,querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime())));
+    }
 
     /**
      * 解析协议类型自定义包

@@ -14,7 +14,7 @@ public class VirtualThreadExecutorSingleton {
     }
 
     private static class Holder {
-        private static final ExecutorService INSTANCE = Executors.newVirtualThreadPerTaskExecutor();
+        private static final ExecutorService INSTANCE = Executors.newCachedThreadPool();
     }
 
     public static ExecutorService getInstance() {

@@ -31,8 +31,19 @@ public class TelemetryFrameDataMessage {
      */
     private TelemetryParseConfig parseConfig;
 
+    /**
+     * 是否为北斗短报文
+     */
+    private boolean bds;
+
     public TelemetryFrameDataMessage(Long satelliteId, TelemetryParseConfig parseConfig) {
         this.satelliteId = satelliteId;
+        this.parseConfig = parseConfig;
+    }
+
+    public TelemetryFrameDataMessage(Long satelliteId, byte[] data, TelemetryParseConfig parseConfig) {
+        this.satelliteId = satelliteId;
+        this.data = data;
         this.parseConfig = parseConfig;
     }
 }

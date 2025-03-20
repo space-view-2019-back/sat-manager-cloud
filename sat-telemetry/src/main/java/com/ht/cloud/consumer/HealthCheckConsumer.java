@@ -188,7 +188,7 @@ public class HealthCheckConsumer {
 
     private static void paramDataHealthCheck(TelemetryParseConfig parseConfig, BPackageData packageData) {
         /* 延遥数据不更新Redis缓存、不健康判读、不推送WebSocket */
-        boolean delayFlag = packageData.getDelayFlagEnum() == DelayFlagEnum.DELAYED;
+        boolean delayFlag = packageData.getDelayFlagEnum().equals(DelayFlagEnum.DELAYED) ;
         if (delayFlag) {
             return;
         }

@@ -198,14 +198,9 @@ public class SaTokenConfigure {
      */
     private void allowCors() {
         String reqOrigin = SaHolder.getRequest().getHeader("Origin");
-        // 设置允许跨域的域名
-        String origin = "";
-        if ("prod".equals(activeProfile)) {
-            // 来源为空，或不在名单内，需要拒绝掉请求
-            if (StrUtil.isNotBlank(reqOrigin) && reqOrigin.contains(".qxsjcloud.com")) {
-                origin = reqOrigin;
-            }
-        } else {
+        // 设置允许跨域的域名（正式）
+        String origin = "https://satmanager.qxsjcloud.com";
+        if (!"prod".equals(activeProfile)) {
             // 测试环境和开发环境直接放开，这里不可以直接用*，Chrome不允许
             origin = StrUtil.isNotEmpty(reqOrigin) ? reqOrigin : "*";
         }

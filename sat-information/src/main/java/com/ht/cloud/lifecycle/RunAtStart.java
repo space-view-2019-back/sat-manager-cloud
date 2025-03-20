@@ -155,30 +155,30 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 检测空间遥感周报是否更新
      */
-    @Scheduled(cron = "0/30 * * * * ?")
-    public void checkSpaceEnvironmentReportUpdate() {
-        try {
-            SpaceEnvironmentReportSpider.checkUpdate();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
+//    @Scheduled(cron = "0/30 * * * * ?")
+//    public void checkSpaceEnvironmentReportUpdate() {
+//        try {
+//            SpaceEnvironmentReportSpider.checkUpdate();
+//        } catch (Exception e) {
+//            throw new RuntimeException(e);
+//        }
+//    }
 
-    /**
-     * 暂时先使用定时脚本 ，断线重连入境前五分钟的圈次的关联TCP
-     */
-    @Scheduled(cron = "0/30 * * * * ?")
-    public void tmpRefreshTelemetryTcp() {
-        refreshTelemetryTcp();
-    }
+//    /**
+//     * 暂时先使用定时脚本 ，断线重连入境前五分钟的圈次的关联TCP
+//     */
+//    @Scheduled(cron = "0/30 * * * * ?")
+//    public void tmpRefreshTelemetryTcp() {
+//        refreshTelemetryTcp();
+//    }
 
-    /**
-     * 历史文件处理
-     */
-    @Scheduled(cron = "0/30 * * * * ?")
-    public void handleFtpFile() {
-        fileHistoryService.handleFtpFile();
-    }
+//    /**
+//     * 历史文件处理
+//     */
+//    @Scheduled(cron = "0/30 * * * * ?")
+//    public void handleFtpFile() {
+//        fileHistoryService.handleFtpFile();
+//    }
 
     private void refreshTelemetryTcp() {
         /* 查询出所有五分钟后即将入境的圈次 */
@@ -321,33 +321,33 @@ public class RunAtStart implements ApplicationRunner {
     /**
      * 寰宇切换密钥
      */
-    @Scheduled(cron = "0 0 0 * * ?")
-    public void changeSecretKey() {
-        Long providerId = 3L;
-        List<Long> unComSatIdList = new ArrayList<>();
-        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        /*判断是否含有正在过境的圈次*/
-        for (BSatellite bSatellite : satList) {
-            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, providerId, bSatellite.getId());
-            Object planObj = redisService.get(redisKey);
-            if (null != planObj) {
-                unComSatIdList.add(bSatellite.getId());
-            }
-        }
-        /* 没有正在进行的圈次，直接替换密钥*/
-        if (CollectionUtil.isEmpty(unComSatIdList)) {
-            secretkeyService.changeSecretKey(providerId);
-        } else {
-            /*有正在进行的圈次，需要等待圈次完成*/
-            Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString());
-            if (null != obj) {
-                SecretKey chcheKey = JacksonUtil.parseObject(obj.toString(), SecretKey.class);
-                chcheKey.setStatus(SecretKeyStatusEnum.WAIT_REPLACE.getStatus());
-                chcheKey.setSatIdList(unComSatIdList);
-                redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(chcheKey));
-            }
-        }
-    }
+//    @Scheduled(cron = "0 0 0 * * ?")
+//    public void changeSecretKey() {
+//        Long providerId = 3L;
+//        List<Long> unComSatIdList = new ArrayList<>();
+//        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
+//        /*判断是否含有正在过境的圈次*/
+//        for (BSatellite bSatellite : satList) {
+//            String redisKey = String.format(RedisGlobalConstant.STRING_SMC_INFORMATION_RECEIVE_ING_PRO_ID_SAT_ID, providerId, bSatellite.getId());
+//            Object planObj = redisService.get(redisKey);
+//            if (null != planObj) {
+//                unComSatIdList.add(bSatellite.getId());
+//            }
+//        }
+//        /* 没有正在进行的圈次，直接替换密钥*/
+//        if (CollectionUtil.isEmpty(unComSatIdList)) {
+//            secretkeyService.changeSecretKey(providerId);
+//        } else {
+//            /*有正在进行的圈次，需要等待圈次完成*/
+//            Object obj = redisService.hGet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString());
+//            if (null != obj) {
+//                SecretKey chcheKey = JacksonUtil.parseObject(obj.toString(), SecretKey.class);
+//                chcheKey.setStatus(SecretKeyStatusEnum.WAIT_REPLACE.getStatus());
+//                chcheKey.setSatIdList(unComSatIdList);
+//                redisService.hSet(RedisGlobalConstant.HASH_SMC_INFORMATION_SECRET_KEY_PROVIDER_ID, providerId.toString(), JacksonUtil.toJsonString(chcheKey));
+//            }
+//        }
+//    }
 
     private void clearTcpLog(String... redisKeys) {
         for (String redisKey : redisKeys) {
