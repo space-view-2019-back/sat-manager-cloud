@@ -65,7 +65,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @PostMapping("/list")
-    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display"})
+    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display","taskManagement:display"})
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
         SUser user = ExtendedStpUtil.getLoginInfo();
         Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
