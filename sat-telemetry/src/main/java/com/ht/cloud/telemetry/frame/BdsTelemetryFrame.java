@@ -122,7 +122,7 @@ public class BdsTelemetryFrame extends BaseTelemetryFrame {
      * 遥测帧数据拆分为遥测包
      */
     public BdsTelemetryPackage unzipFrame() {
-        BPackage bdsPackage = CacheManager.getBPackage(satelliteId, "BDS");
+        BPackage bdsPackage = CacheManager.getBPackage(satelliteId, "BDA6A8");
         return new BdsTelemetryPackage(getTaskId(),satellite,bdsPackage,fixedPackageData);
     }
 
