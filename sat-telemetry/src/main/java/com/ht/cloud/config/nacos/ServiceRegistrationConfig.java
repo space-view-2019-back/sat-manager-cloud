@@ -26,9 +26,9 @@ import java.util.List;
  * @author: JiachengLai
  * @create: 2024-11-26
  **/
-@Component
+// @Component
 @Slf4j
-@Configuration
+// @Configuration
 public class ServiceRegistrationConfig {
 
     /**

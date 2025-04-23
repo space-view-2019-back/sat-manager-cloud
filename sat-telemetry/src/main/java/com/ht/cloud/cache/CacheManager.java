@@ -880,7 +880,6 @@ public class CacheManager extends CacheUtil implements CommandLineRunner {
     private static void buildSatIdPkgListCache() {
         satIdPkgsMap = SpringUtil.getBean(IBPackageService.class)
                 .lambdaQuery()
-                .eq(BPackage::getSatelliteId,Long.valueOf("1719181840624689152"))
                 .orderByAsc(BPackage::getUpdateTime)
                 .list()
                 .stream()

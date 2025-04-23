@@ -15,7 +15,7 @@ import java.util.Properties;
  * @create: 2024-11-26
  **/
 
-@Configuration
+// @Configuration
 public class NacosConfig {
 
     /**

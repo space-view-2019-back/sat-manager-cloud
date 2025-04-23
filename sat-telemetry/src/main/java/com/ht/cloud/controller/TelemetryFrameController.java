@@ -11,11 +11,13 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.FrameExtract;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
+import com.ht.cloud.model.dto.UpdateAlnesPushChannel;
 import com.ht.cloud.model.dto.bds.ReceiveBdsFrameDTO;
 import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BSatellite;
@@ -23,6 +25,7 @@ import com.ht.cloud.model.entity.BTelemetryPlan;
 import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBSatelliteService;
 import com.ht.cloud.service.IBTelemetryPlanService;
@@ -34,13 +37,12 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import org.openjdk.jmh.util.FileUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.sql.Timestamp;
@@ -259,6 +261,7 @@ public class TelemetryFrameController {
                     } else {
                         rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TCP_CAN_DATA_MSG, tcpData);
                     }
+
 //                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                 } catch (Exception e) {
                     log.error("遥测帧解析异常", e);
@@ -300,6 +303,52 @@ public class TelemetryFrameController {
             return CommonResponse.error("遥测帧回放失败！");
         }
     }
+  @RequestMapping("/test2")
+    public CommonResponse<?> test2(@RequestParam String fileName,@RequestParam String data) throws Exception {
+      TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+              IdUtil.getSnowflakeNextId(),
+              DateUtil.toTimestamp(LocalDateTime.now()),
+              TelemetryParseConfig.DataTypeEnum.REALTIME,
+              false);
+
+      Collection<String> logsData = FileUtils.readAllLines( new File("C:\\Users\\wh\\Desktop\\logs\\"+fileName));
+      logsData.stream().forEach(item -> {
+          String[] tiems =item.split("#");
+          if("000209".equals(tiems[1].substring(0,6)) ){
+              parseConfig.setTempDate(tiems[0]);
+              parseConfig.setPushByWebsocket(true);
+              String hexData  = tiems[1].substring(64);
+              if("5024".equals(hexData.substring(0,4))){
+
+                  TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(1873897065939390464L, HexUtil.hexToBytes( StrUtil.isNotBlank(data)?hexData+data:hexData), parseConfig);
+                  try {
+                      rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(tcpData.getSatelliteId().toString()), tcpData);
+//                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                  } catch (Exception e) {
+                      log.error("遥测帧解析异常", e);
+                  }
+                  try {
+                  } catch (Exception e) {
+                      log.error("错误数据 {}",hexData);
+                  }
+              }
+          }
+      });
+      return CommonResponse.success();
+    }
+
+    @PostMapping("/updateAlnesPushChannel")
+    public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+        boolean updateSuccess= satelliteService.lambdaUpdate().set(BSatellite::getPushChannel,updateAlnesPushChannel.getPushChannel())
+                .eq(BSatellite::getId,updateAlnesPushChannel.getSatelliteId())
+                .update();
+        if(!updateSuccess){
+            return CommonResponse.error("更新推送渠道失败！");
+        }
+        CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId()).setPushChannel(updateAlnesPushChannel.getPushChannel());
+        return CommonResponse.success();
+    }
+
 
     /**
      * @param file            文件流

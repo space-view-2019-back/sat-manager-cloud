@@ -21,6 +21,9 @@ import org.apache.rocketmq.client.consumer.listener.ConsumeOrderlyStatus;
 import org.apache.rocketmq.client.consumer.listener.MessageListenerOrderly;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.apache.rocketmq.spring.autoconfigure.RocketMQProperties;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -32,7 +35,12 @@ import java.util.List;
  **/
 
 @Slf4j
-public class FrameDataMsgConsumer {
+@Component
+public class FrameDataMsgConsumer implements CommandLineRunner {
+
+    @Value("${spring.application.name}")
+    private String applicationName;
+
     /**
      * CAN 数据消费器实例
      * <p>
@@ -46,6 +54,17 @@ public class FrameDataMsgConsumer {
      * 该变量用于标识当前 CAN 数据消费是否处于暂停状态。默认为 false，当实时遥测过境时会设置为 true，暂停消费。
      */
     private static boolean canFrameConsumeSuspended = false;
+
+    @Override
+    public void run(String... args) throws Exception {
+        CacheManager.setConsumerService(applicationName.contains("consumer"));
+        if (!CacheManager.isConsumerService()) {
+            log.info("当前[sat-telemetry服务]用于[参数查询]，消费线程[关闭]...");
+            return;
+        }
+        // 标注当前服务为消费服务
+        startConsumerThreads();
+    }
 
     /**
      * 启动遥测解析消费线程

@@ -59,6 +59,7 @@ public class BdsTelemetryFrame extends BaseTelemetryFrame {
         if(ObjectUtil.isNull(packageData)){
             return null;
         }
+
         setSatelliteTime(packageData.getSatelliteTime());
         TimerUtil.finish("BDS遥测包解析");
         log.info("BDS星上时间 {}", DateUtil.formatAccurately(satelliteTime));
@@ -114,15 +115,11 @@ public class BdsTelemetryFrame extends BaseTelemetryFrame {
         return ByteUtil.toInt(checksum) == TelemetryUtil.calculateBdsSignChecksum(checkData);
     }
 
-
-
-
-
     /**
      * 遥测帧数据拆分为遥测包
      */
     public BdsTelemetryPackage unzipFrame() {
-        BPackage bdsPackage = CacheManager.getBPackage(satelliteId, "BDS");
+        BPackage bdsPackage = CacheManager.getBPackage(satelliteId, "BDA6A8");
         return new BdsTelemetryPackage(getTaskId(),satellite,bdsPackage,fixedPackageData);
     }
 
