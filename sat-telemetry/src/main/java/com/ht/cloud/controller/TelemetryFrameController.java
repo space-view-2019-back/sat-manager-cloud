@@ -26,11 +26,9 @@ import com.ht.cloud.model.enums.DelayFlagEnum;
 import com.ht.cloud.model.enums.TelemetryTypeEnum;
 import com.ht.cloud.model.enums.TimeTypeEnum;
 import com.ht.cloud.model.vo.FrameUnpackResult;
+import com.ht.cloud.model.vo.ShowAlnesPushChannel;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
-import com.ht.cloud.service.IBSatelliteService;
-import com.ht.cloud.service.IBTelemetryPlanService;
-import com.ht.cloud.service.IRocketMQService;
-import com.ht.cloud.service.ITDBFrameDataService;
+import com.ht.cloud.service.*;
 import com.ht.cloud.telemetry.FrameQualityData;
 import com.ht.cloud.utils.*;
 import jakarta.servlet.ServletOutputStream;
@@ -43,8 +41,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.text.ParseException;
 import java.time.Duration;
@@ -79,6 +80,9 @@ public class TelemetryFrameController {
 
     @Autowired
     private IBTelemetryPlanService telemetryPlanService;
+
+    @Autowired
+    private IDEnumerateService enumerateService;
 
     /**
      * 获取对应测控圈次的遥测帧质量
@@ -303,8 +307,9 @@ public class TelemetryFrameController {
             return CommonResponse.error("遥测帧回放失败！");
         }
     }
+
   @RequestMapping("/test2")
-    public CommonResponse<?> test2(@RequestParam String fileName,@RequestParam String data) throws Exception {
+    public CommonResponse<?> test2(@RequestParam String fileName) throws Exception {
       TelemetryParseConfig parseConfig = new TelemetryParseConfig(
               IdUtil.getSnowflakeNextId(),
               DateUtil.toTimestamp(LocalDateTime.now()),
@@ -315,15 +320,16 @@ public class TelemetryFrameController {
       logsData.stream().forEach(item -> {
           String[] tiems =item.split("#");
           if("000209".equals(tiems[1].substring(0,6)) ){
-              parseConfig.setTempDate(tiems[0]);
+              // parseConfig.setTempDate(tiems[0]);
               parseConfig.setPushByWebsocket(true);
               String hexData  = tiems[1].substring(64);
               if("5024".equals(hexData.substring(0,4))){
 
-                  TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(1873897065939390464L, HexUtil.hexToBytes( StrUtil.isNotBlank(data)?hexData+data:hexData), parseConfig);
+                  hexData = "00020991000092810000820010060361000062555541000042006200710000725043005B01A81E6C513B0B910CCD0B4E0BD5037F0381038A03CB03C601C2003D0000037D0381038903CC03CA01C8003C00000000000000000000000000000000400F000000000000000020820832140050005000500050000000000101";
+                  TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(1873897065939390464L, HexUtil.hexToBytes(hexData), parseConfig);
                   try {
-                      rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(tcpData.getSatelliteId().toString()), tcpData);
-//                    TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+                      // rocketMQService.syncSendOrderly(RocketMQGlobalConstant.TOPIC_TELEMETRY_FRAME_DATA_MSG.concat(tcpData.getSatelliteId().toString()), tcpData);
+                   TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
                   } catch (Exception e) {
                       log.error("遥测帧解析异常", e);
                   }
@@ -339,14 +345,30 @@ public class TelemetryFrameController {
 
     @PostMapping("/updateAlnesPushChannel")
     public CommonResponse<?> updateAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+        if(!JacksonUtil.jsonToList(enumerateService.getByLabel("ALNES_PUSH_CHANNEL_USER").getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())){
+            return CommonResponse.error("无权限更新！");
+        }
         boolean updateSuccess= satelliteService.lambdaUpdate().set(BSatellite::getPushChannel,updateAlnesPushChannel.getPushChannel())
                 .eq(BSatellite::getId,updateAlnesPushChannel.getSatelliteId())
                 .update();
         if(!updateSuccess){
             return CommonResponse.error("更新推送渠道失败！");
         }
-        CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId()).setPushChannel(updateAlnesPushChannel.getPushChannel());
+        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
+        log.info("{} 切换卫星 推送渠道[{}] ==>> [{}]",ExtendedStpUtil.getLoginInfo().getNickname(),satellite.getPushChannel(),updateAlnesPushChannel.getPushChannel());
+        satellite.setPushChannel(updateAlnesPushChannel.getPushChannel());
         return CommonResponse.success();
+    }
+
+    @PostMapping("/getAlnesPushChannel")
+    public CommonResponse<ShowAlnesPushChannel> getAlnesPushChannel(@RequestBody @Valid UpdateAlnesPushChannel updateAlnesPushChannel) {
+        BSatellite satellite = CacheManager.getSatellite(updateAlnesPushChannel.getSatelliteId());
+        if(ObjectUtil.isNull(satellite)){
+            return CommonResponse.error("更新推送渠道失败！");
+        }
+        return CommonResponse.success(new ShowAlnesPushChannel(
+                JacksonUtil.jsonToList(enumerateService.getByLabel("ALNES_PUSH_CHANNEL_USER").getValue(),Long.class).contains(ExtendedStpUtil.getLoginInfo().getId())
+                , satellite.getPushChannel()));
     }
 
 
@@ -523,5 +545,80 @@ public class TelemetryFrameController {
         }
         return CommonResponse.success();
     }
+
+    public static void main(String[] args) throws IOException {
+
+        JacksonUtil.toJsonString(Arrays.asList(1555763313666650114L,1573229338081107970L,1555125913301643265L));
+
+        String filePath = "C:\\Users\\wh\\Desktop\\logs\\",srcName="udp_log_2025年04月24日19时15分28秒.txt";
+        Collection<String> logsData = FileUtils.readAllLines( new File(filePath+srcName));
+        Map<String, List<String>> outputStreamMap = new HashMap<>();
+        AtomicInteger index = new AtomicInteger(0);
+
+        logsData.stream()
+                // .filter(item->item.contains("[WLDH]"))
+                .forEach(item->{
+            String[] tiems =item.split("#");
+            // String code = tiems[1].substring(6,14)+"_";
+            String code = tiems[1].substring(0,6)+"_";
+            try {
+                List<String> fileOutputStream =  outputStreamMap.getOrDefault(code,new ArrayList<>());
+                outputStreamMap.putIfAbsent(code,fileOutputStream);
+                fileOutputStream.add(item);
+                // log.info("handle seq =>> {}",index.getAndIncrement());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        BSatellite satellite = new BSatellite();
+        satellite.setFrameParseConfig("{\"satelliteInfoBinRegex\":\"(?<week>.{16})(?<second>.{20})(?<millisecond>.{12})\",\"satelliteTimeBaseTime\":\"2017-01-01 08:00:00\"}");
+        satellite.setFrameType(BSatellite.FrameTypeEnum.ALNES);
+
+        outputStreamMap.forEach((key, value) -> {
+            String fileName = filePath+key+srcName;
+            log.info("{} =>> {}",fileName,value.size());
+            // FileUtil.appendUtf8Lines(value, fileName);
+            if("000209_".equals(key)){
+                value.forEach(item->{
+                    String[] tiems =item.split("#");
+                    // String code = tiems[1].substring(6,14)+"_";
+                    String data = tiems[1], code = data.substring(0,6),ch = data.substring(data.length()-4,data.length()-2)
+                            ,live = data.substring(data.length()-2),
+                    hexData = data.substring(64),
+                    pkgFlag = hexData.substring(0,4);
+                    if("00".equals(live)
+                            && "5004".equals(pkgFlag)
+                            // && "06".equals(ch)
+                    ){
+                        byte[] satelliteTimeBytes = ByteUtil.subByLength(HexUtil.hexToBytes(data.substring(64)), 4, 6); // 信息时间，4B~10B
+                        Timestamp timestamp =   parseSatelliteTime(satellite,satelliteTimeBytes);
+                        log.info("{} =>> {}#{} 包[{}] 渠道{},实时{}",code,tiems[0],timestamp,pkgFlag,ch,live);
+                    }
+                });
+             }
+        });
+
+
+    }
+
+    /**
+     * 将信息时间hex转为星时
+     *
+     * @param satelliteTimeBytes 时间信息（hex）
+     */
+     public static Timestamp parseSatelliteTime(BSatellite satellite, byte[] satelliteTimeBytes) {
+        BSatellite.ALNESFrameParseConfig parseConfig = satellite.getAlnesFrameParseConfig();
+        LocalDateTime baseTime = parseConfig.getSatelliteTimeBaseTime();
+        Matcher matcher = RegexUtil.getMatcher(parseConfig.getSatelliteInfoBinRegex(), ByteUtil.toBin(satelliteTimeBytes));
+        matcher.find();
+        Long week = HexUtil.binToLong(matcher.group("week"));
+        Long second = HexUtil.binToLong(matcher.group("second"));
+        Long millionSecond = HexUtil.binToLong(matcher.group("millisecond"));
+        LocalDateTime satelliteTime = baseTime.plusWeeks(week)
+                .plusSeconds(second)
+                .plusNanos(millionSecond * 1000000);
+        return DateUtil.toTimestamp(satelliteTime);
+    }
+
 
 }
