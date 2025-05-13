@@ -1,12 +1,23 @@
 package com.ht.cloud.model.entity;
 
 import cn.hutool.core.date.DatePattern;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.RocketMQGlobalConstant;
+import com.ht.cloud.constant.SystemGlobalConstant;
+import com.ht.cloud.model.bo.DingTalkMessage;
+import com.ht.cloud.model.enums.DingTalkLogEnum;
+import com.ht.cloud.model.enums.ServiceLogTypeEnum;
+import com.ht.cloud.service.RocketMQService;
+import com.ht.cloud.utils.ServiceLogUtil;
+import com.ht.cloud.utils.SpringUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -225,8 +236,11 @@ public class BTleParseResult implements Serializable {
                 && getRelativeArgLat() <=  satelliteDegConfig.getRelativeUpperDeg())
                                 && (getRelativeRaan() >=  satelliteDegConfig.getRelativeRaanLowerDeg()
                 && getRelativeRaan() <=  satelliteDegConfig.getRelativeRaanUpperDeg());
+        this.updateAt = LocalDateTime.now();
         if(outOfBounds){
-            System.out.println("outOfBounds");
+            String sat = CacheManager.satelliteIdToBSatelliteCache.get(getSatelliteId()).getCnName();
+            DingTalkMessage dingTalkMsg = new DingTalkMessage(getSatelliteId(), DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getDesc()+"("+sat+")", "外推时间为："+ LocalDateTimeUtil.formatNormal(epochTime), DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getValue());
+            SpringUtil.getBean(RocketMQService.class).asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
         }
     }
 

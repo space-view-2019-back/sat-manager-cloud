@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
 import com.ht.cloud.cache.CacheManager;
@@ -159,7 +160,14 @@ public class OrbitController {
                 chartData.get(3).add(new MeanOrbitElementVO(sat,item.getArgOfPerigee()));
                 chartData.get(4).add(new MeanOrbitElementVO(sat,item.getRelativeRaan(),item.getRelativeRaanRate()));
                 chartData.get(5).add(new MeanOrbitElementVO(sat,item.getRelativeArgLat(),item.getRelativeArgLatRate()));
-                chartData.get(6).add(new MeanOrbitElementVO(sat,item.getLocalTimeDn(),item.getLocalTimeDn()));
+                //找出10天前最近一条
+                BTleParseResult day10Ret = tleParseResultService.lambdaQuery().eq(BTleParseResult::getSatelliteId,item.getSatelliteId()).le(BTleParseResult::getEpochTime,item.getEpochTime().minusDays(10))
+                                .orderByDesc(BTleParseResult::getEpochTime).last(SystemGlobalConstant.LAST_ONE).one();
+                double calcBet =  0.0;
+                if(ObjectUtil.isNotNull(day10Ret)){
+                    calcBet = Integer.parseInt(item.getLocalTimeDn().replaceAll(":",""))-Integer.parseInt(day10Ret.getLocalTimeDn().replaceAll(":",""));
+                }
+                chartData.get(6).add(new MeanOrbitElementVO(sat,item.getLocalTimeDn(),calcBet));
             });
         }
         chartData.forEach((key,val)->{
