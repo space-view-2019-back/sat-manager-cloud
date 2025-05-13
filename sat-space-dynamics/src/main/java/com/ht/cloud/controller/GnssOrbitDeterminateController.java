@@ -115,7 +115,8 @@ public class GnssOrbitDeterminateController {
         int totalPredictions = predictMinutes * 60;
         GnssPredictResultVO.PredictSatelliteState[] predictSatelliteStateArray = new GnssPredictResultVO.PredictSatelliteState[totalPredictions];
         AtomicInteger predictionCounter = new AtomicInteger(0);
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        try{
+            ExecutorService executor = Executors.newSingleThreadExecutor();
             CountDownLatch predictLatch = new CountDownLatch(totalPredictions);
             IntStream.range(0, totalPredictions)
                     .forEach(i -> executor.execute(() -> {
@@ -145,6 +146,8 @@ public class GnssOrbitDeterminateController {
                         predictLatch.countDown();
                     }));
             ThreadUtil.safeAwait(predictLatch);
+        }catch (Exception e){
+            e.printStackTrace();
         }
         // 将数组转换为列表，保持顺序
         List<GnssPredictResultVO.PredictSatelliteState> predictSatelliteStateList = Arrays.asList(predictSatelliteStateArray);
@@ -175,7 +178,8 @@ public class GnssOrbitDeterminateController {
         GnssPredictResultVO.PredictSatelliteStateError[] predictSatelliteStateErrorArray = new GnssPredictResultVO.PredictSatelliteStateError[totalComparisons];
 
         DescriptiveStatistics batchLSEstimatorMaxTotalPositionStatistics = new DescriptiveStatistics();
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        try{
+            ExecutorService executor = Executors.newSingleThreadExecutor();
             CountDownLatch compareLatch = new CountDownLatch(compareGnssDataList.size());
             List<GnssPvtData> finalCompareGnssDataList = compareGnssDataList;
             IntStream.range(0, totalComparisons)
@@ -216,6 +220,8 @@ public class GnssOrbitDeterminateController {
                         compareLatch.countDown();
                     }));
             ThreadUtil.safeAwait(compareLatch);
+        }catch (Exception e){
+            e.printStackTrace();
         }
 
         // 计算最大、最小、平均位置误差

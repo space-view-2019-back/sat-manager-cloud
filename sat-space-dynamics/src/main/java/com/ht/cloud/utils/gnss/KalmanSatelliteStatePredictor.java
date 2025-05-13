@@ -69,7 +69,7 @@ public class KalmanSatelliteStatePredictor {
 
         /* 创建初始轨道 */
         // 使用初始数据设置初始状态
-        GnssPvtData firstGnssPvtData = initialDataList.getFirst();
+        GnssPvtData firstGnssPvtData = initialDataList.get(0);
         PVCoordinates initialPVEcef = new PVCoordinates(
                 new Vector3D(firstGnssPvtData.getPositionX(), firstGnssPvtData.getPositionY(), firstGnssPvtData.getPositionZ()),
                 new Vector3D(firstGnssPvtData.getVelocityX(), firstGnssPvtData.getVelocityY(), firstGnssPvtData.getVelocityZ())

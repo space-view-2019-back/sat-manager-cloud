@@ -1,11 +1,13 @@
 package com.ht.cloud.crawler;
 
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
 import com.ht.cloud.model.bo.geo.TLE;
+import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BTle;
 import com.ht.cloud.service.IBTleService;
@@ -122,6 +124,16 @@ public class TleDataCrawler implements CommandLineRunner {
 
         // 批量保存有效的TLE数据
         if (CollectionUtil.isNotEmpty(crawledTleList)) {
+            crawledTleList.forEach(tle -> {
+                tle.setId(IdUtil.getSnowflakeNextId());
+                BSatellite satellite = CacheManager.getSatellite(tle.getSatelliteId());
+                try {
+                    new TleParse(tle,satellite).parse();
+                } catch (Exception e) {
+                   log.info("{} TLE解析异常",satellite.getCnName(),e);
+                }
+
+            });
             SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
         }
     }

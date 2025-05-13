@@ -25,5 +25,10 @@ public class DEnumerateServiceImpl extends ServiceImpl<DEnumerateMapper, DEnumer
         return JacksonUtil.jsonToMap(lambdaQuery().eq(DEnumerate::getLabel, "SATELLITE_LIST_8511").one().getValue(), String.class, Long.class);
     }
 
+    @Override
+    public String getValue(String labelName) {
+        return this.lambdaQuery().eq(DEnumerate::getStatus, 1)
+                .eq(DEnumerate::getLabel, labelName).one().getValue();
+    }
 
 }

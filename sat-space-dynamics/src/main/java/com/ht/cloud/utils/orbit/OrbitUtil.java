@@ -12,6 +12,8 @@ import com.ht.cloud.utils.MathUtil;
 import com.ht.cloud.utils.OrekitUtil;
 import com.ht.cloud.utils.date.AbsoluteDateUtil;
 import org.hipparchus.geometry.euclidean.threed.Vector3D;
+import org.orekit.forces.gravity.potential.GravityFieldFactory;
+import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
 import org.orekit.orbits.CartesianOrbit;
@@ -19,8 +21,10 @@ import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
 import org.orekit.orbits.OrbitType;
 import org.orekit.propagation.SpacecraftState;
+import org.orekit.propagation.analytical.BrouwerLyddanePropagator;
 import org.orekit.propagation.analytical.tle.TLEPropagator;
 import org.orekit.time.AbsoluteDate;
+import org.orekit.time.TimeScalesFactory;
 import org.orekit.utils.Constants;
 import org.orekit.utils.PVCoordinates;
 
@@ -31,6 +35,13 @@ import org.orekit.utils.PVCoordinates;
  * @create: 2024-07-23
  **/
 public class OrbitUtil {
+
+
+    public static final double RE = 6378.137;
+    // 地球平均半径，单位：km
+    public static final double J2 = 0.00108263;
+    public static final double MIUE = 3.986005E5; // km³/s
+
 
     /**
      * 根据两行轨道要素（TLE）预测指定日期的状态向量。
@@ -120,30 +131,33 @@ public class OrbitUtil {
         // 创建TLE推导器
         TLEPropagator propagator = TLEPropagator.selectExtrapolator(new TLE(bTle));
 
-        // 获取目标时刻的位置速度矢量
-        PVCoordinates pvCoordinates = propagator.getPVCoordinates(targetDate, FramesFactory.getTEME());
+        // 定义目标坐标系为 TOD (True Of Date)
+        // 通常建议 useEOP 为 true 以应用地球定向参数修正
+        // 您可以根据需要选择是否传入 IERSConventions，例如：FramesFactory.getTOD(IERSConventions.IERS_2010, true)
+        Frame todFrame = FramesFactory.getTOD(true);
 
-        // 获取地球惯性参考系
-        Frame inertialFrame = FramesFactory.getGCRF();
+        // 获取目标时刻在TOD系下的位置速度矢量
+        // TLEPropagator 会负责从其内部参考系 (通常是TEME) 转换到指定的 todFrame
+        PVCoordinates pvInTOD = propagator.getPVCoordinates(targetDate, todFrame);
 
-        // 转换为笛卡尔轨道
-        Orbit orbit = new CartesianOrbit(pvCoordinates, inertialFrame, targetDate, Constants.WGS84_EARTH_MU);
+        // 使用 TOD 系下的 PV 坐标和 TOD 参考系直接构建开普勒轨道对象
+        // 这样得到的开普勒根数就是相对于 TOD 系的
+        KeplerianOrbit keplerianOrbit = new KeplerianOrbit(pvInTOD, todFrame, targetDate, Constants.WGS84_EARTH_MU);
 
-        // 转换为开普勒轨道
-        KeplerianOrbit keplerianOrbit = (KeplerianOrbit) OrbitType.KEPLERIAN.convertType(orbit);
+        // 提取六根数
         double a = keplerianOrbit.getA();
         double e = keplerianOrbit.getE();
         double i = keplerianOrbit.getI();
         double raan = keplerianOrbit.getRightAscensionOfAscendingNode();
         double pa = keplerianOrbit.getPerigeeArgument();
-        double anomaly = keplerianOrbit.getMeanAnomaly();
+        double anomaly = keplerianOrbit.getMeanAnomaly(); // 或者 getTrueAnomaly() / getEccentricAnomaly() 根据需求
 
         // 构建KeplerianElements对象
         final double doublePI = 2 * Math.PI;
         KeplerianElements keplerianElements = KeplerianElements.builder()
                 .semiMajorAxis(a)
                 .eccentricity(e)
-                .inclination(MathUtil.positiveMod(i, doublePI))
+                .inclination(MathUtil.positiveMod(i, doublePI)) // 确保倾角在合理范围，通常 [0, PI]
                 .rightAscensionOfAscendingNode(MathUtil.positiveMod(raan, doublePI))
                 .argumentOfPerigee(MathUtil.positiveMod(pa, doublePI))
                 .meanAnomaly(MathUtil.positiveMod(anomaly, doublePI))
@@ -255,20 +269,142 @@ public class OrbitUtil {
         return elements;
     }
 
-    public static void main(String[] args) throws Exception {
-        OrekitUtil.init();
-
-        String line1 = "1 49319U 21091E   24204.79421815  .00015138  00000-0  50099-3 0  9992";
-        String line2 = "2 49319  97.4484  37.9552 0011337 324.3658  35.6825 15.31360512154029";
-
-        AbsoluteDate absoluteDate = AbsoluteDateUtil.utcToAbsoluteDate(DateUtil.toLocalDateTime("2024-07-23 05:00:00"));
-
-        double argumentOfLatitude = forecastArgumentOfLatitude(new BTle(line1, line2), absoluteDate);
-
-        // OrbitUtil.getKeplerianElements(line1, line2, absoluteDate);
-        // OrbitElements14 elements = OrbitUtil.calculateOrbitElements14(line1, line2, absoluteDate);
-
-        // 输出计算结果
-        // System.out.println(elements);
+    public static double normalDeg(double deg) {
+        double result = modDeg(deg);
+        if (result < 0) {
+            result += 360.0;
+        }
+        return result;
     }
+    public static double modDeg(double deg) {
+        return deg % 360.0;
+    }
+
+
+    public static KeplerianOrbit getKeplerianOrbit(TLEPropagator propagator, AbsoluteDate targetDate){
+        //默认都用TOD坐标
+        KeplerianOrbit osculatingOrbit =  new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()),propagator.getFrame(),targetDate, Constants.WGS84_EARTH_MU);
+
+        // --- Brouwer-Lyddane 平均轨道计算 ---
+        UnnormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getUnnormalizedProvider(5, 0);
+
+        double EPSILON_DEFAULT = 1.0e-08;
+        int MAX_ITERATIONS_DEFAULT = 20000;
+
+        return BrouwerLyddanePropagator.computeMeanOrbit(
+                osculatingOrbit,
+                provider,
+                provider.onDate(osculatingOrbit.getDate()),
+                BrouwerLyddanePropagator.M2
+                ,EPSILON_DEFAULT,MAX_ITERATIONS_DEFAULT);
+    }
+
+    // public static void main(String[] args) throws Exception {
+    //     OrekitUtil.init();
+    //
+    //     String line1 = "1 49319U 21091E   24204.79421815  .00015138  00000-0  50099-3 0  9992";
+    //     String line2 = "2 49319  97.4484  37.9552 0011337 324.3658  35.6825 15.31360512154029";
+    //
+    //     AbsoluteDate absoluteDate = AbsoluteDateUtil.utcToAbsoluteDate(DateUtil.toLocalDateTime("2024-07-23 05:00:00"));
+    //
+    //     double argumentOfLatitude = forecastArgumentOfLatitude(new BTle(line1, line2), absoluteDate);
+    //
+    //     // OrbitUtil.getKeplerianElements(line1, line2, absoluteDate);
+    //     // OrbitElements14 elements = OrbitUtil.calculateOrbitElements14(line1, line2, absoluteDate);
+    //
+    //     // 输出计算结果
+    //     // System.out.println(elements);
+    // }
+
+    public static void main(String[] args) {
+
+
+        try {
+            OrekitUtil.init(); // 确保这正确加载了 Orekit 数据，包括重力场文件
+            AbsoluteDate date =   AbsoluteDateUtil.utc8ToAbsoluteDate(DateUtil.toLocalDateTime("2025-04-08 17:00:00"));
+            // 计算太阳平均黄经
+            double jcentury = date.durationFrom(AbsoluteDate.J2000_EPOCH) / (36525.0 * 86400.0);
+            double meanLongitude = 280.460 + 36000.771 * jcentury;
+            meanLongitude = normalizeAngle(meanLongitude);
+
+            // 计算降交点赤经（升交点赤经 + 180度）
+            double dnRaan = normalizeAngle(142.147938484032 + 180.0);
+
+            // 计算地方时角（度）
+            double localHourAngle = dnRaan - meanLongitude;
+
+            // 转换为小时
+            double localTime = localHourAngle / 15.0;  // 15度/小时
+            if (localTime < 0) {
+                localTime += 24.0;
+            }
+
+            // 转换为HH:mm格式
+            int hours = (int) localTime;
+            int minutes = (int) ((localTime - hours) * 60);
+
+            System.out.println(String.format("%02d:%02d", hours, minutes));
+
+        } catch (Exception e) {
+        }
+    }
+    /**
+     * 规范化角度到0-360度范围
+     * @param angle 输入角度
+     * @return 规范化后的角度
+     */
+    private static double normalizeAngle(double angle) {
+        double result = angle % 360.0;
+        if (result < 0) {
+            result += 360.0;
+        }
+        return result;
+    }
+
+    public static void main2(String[] args) {
+        try {
+            // 初始化Orekit数据库
+            OrekitUtil.init(); // 确保这正确加载了 Orekit 数据，包括重力场文件
+
+            // 创建TLE对象
+
+            org.orekit.propagation.analytical.tle.TLE tle = new TLE("1 58646U 23205B   25127.18087774  .00006260  00000-0  27848-3 0  9996",
+                    "2 58646  97.3736 150.5222 0007666   3.0392 357.0890 15.21810004 75629");
+            // 目标时间
+            AbsoluteDate targetDate = new AbsoluteDate(2025, 5, 7, 5, 0, 00.000, TimeScalesFactory.getUTC());
+
+
+            // 使用 SGP4 获取目标时间的瞬时轨道
+            TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle,FramesFactory.getTEME());
+
+            KeplerianOrbit osculatingOrbit =  new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()),FramesFactory.getTOD(true),targetDate, Constants.WGS84_EARTH_MU);
+
+            // 构建开普勒轨道
+            KeplerianOrbit orbit = new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()), FramesFactory.getTOD(true), Constants.WGS84_EARTH_MU);
+
+
+            // --- Brouwer-Lyddane 平均轨道计算 ---
+            UnnormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getUnnormalizedProvider(5, 0);
+
+           double EPSILON_DEFAULT = 1.0e-06;
+           int MAX_ITERATIONS_DEFAULT = 20000;
+
+            // 6. 执行从瞬时轨道到 Brouwer-Lyddane 平均轨道的转换
+            //    使用接收非归一化系数的 computeMeanOrbit 重载方法
+            KeplerianOrbit meanOrbit = BrouwerLyddanePropagator.computeMeanOrbit(
+                    osculatingOrbit,
+                    provider,
+                    provider.onDate(osculatingOrbit.getDate()),
+                    BrouwerLyddanePropagator.M2
+                    , 1.0e-12,MAX_ITERATIONS_DEFAULT);
+
+            // 清理掉之前的计算尝试 (如果它们存在于你的代码中)
+            // 比如使用 Constants.EGM96_EARTH_C* 的计算 和 使用仅包含 provider 的计算
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+
 }

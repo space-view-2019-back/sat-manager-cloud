@@ -185,7 +185,7 @@ public class CacheManager implements CommandLineRunner {
         return null;
     }
 
-    @Scheduled(cron = "0 0/5 * * * ?")
+    // @Scheduled(cron = "0 0/5 * * * ?")
     private void pushSateFormation() {
         log.info("========pushSateFormation 定时推送...==========");
         SateFormationVo sateFormationVo = SpringUtil.getBean(IBTleService.class).sateFormation(new QuerySateFormationDto(LocalDateTime.now()));

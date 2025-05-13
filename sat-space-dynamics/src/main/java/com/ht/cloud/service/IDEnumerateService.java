@@ -16,4 +16,6 @@ import java.util.Map;
 public interface IDEnumerateService extends IService<DEnumerate> {
 
     Map<String, Long> pushEfSatelliteMap();
+
+    String getValue(String labelName);
 }
