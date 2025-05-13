@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -65,7 +66,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @PostMapping("/list")
-    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display","taskManagement:display"})
+    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display","taskManagement:display"} ,mode = SaMode.OR)
     public CommonResponse<?> list(@RequestBody QueryTelemetryPlanVO condition) {
         SUser user = ExtendedStpUtil.getLoginInfo();
         Set<Long> satelliteIdSet = StrUtil.split(user.getSatellites(), ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toSet());
@@ -181,7 +182,7 @@ public class TaskPlanController {
      */
     @ResponseBody
     @RequestMapping(value = "/listPage", method = RequestMethod.POST)
-    @SaCheckPermission(value = "missionPlanning:display")
+    @SaCheckPermission(value = {"missionPlanning:display", "dashboard:display","taskManagement:display"} ,mode = SaMode.OR)
     public CommonResponse<Object> listPage(@RequestParam String queryCondition) {
         QueryTelemetryPlanVO query = JacksonUtil.parseObject(queryCondition, QueryTelemetryPlanVO.class);
         LocalDateTime now = LocalDateTime.now();

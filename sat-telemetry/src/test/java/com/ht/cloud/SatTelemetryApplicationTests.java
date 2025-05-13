@@ -1,10 +1,12 @@
 package com.ht.cloud;
 
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.github.liaochong.myexcel.core.SaxExcelReader;
 import com.ht.cloud.cache.CacheManager;
 import com.ht.cloud.constant.RocketMQGlobalConstant;
 import com.ht.cloud.controller.TelemetryFrameController;
+import com.ht.cloud.factory.TelemetryFrameFactory;
 import com.ht.cloud.factory.VirtualThreadExecutorSingleton;
 import com.ht.cloud.model.bo.FramePlaybackConfig;
 import com.ht.cloud.model.bo.TelemetryFrameDataMessage;
@@ -12,6 +14,7 @@ import com.ht.cloud.model.entity.BFrameData;
 import com.ht.cloud.model.entity.BPackage;
 import com.ht.cloud.model.entity.BParam;
 import com.ht.cloud.model.enums.TimeTypeEnum;
+import com.ht.cloud.model.vo.FrameUnpackResult;
 import com.ht.cloud.model.vo.TelemetryParseConfig;
 import com.ht.cloud.service.IBParamService;
 import com.ht.cloud.service.IRocketMQService;
@@ -296,4 +299,21 @@ public class SatTelemetryApplicationTests {
             });
         }
     }
+
+    @Test
+    public void unpackFrame() {
+        TelemetryParseConfig parseConfig = new TelemetryParseConfig(
+                IdUtil.getSnowflakeNextId(),
+                DateUtil.toTimestamp(LocalDateTime.now()),
+                TelemetryParseConfig.DataTypeEnum.REALTIME,
+                false);
+        TelemetryFrameDataMessage tcpData = new TelemetryFrameDataMessage(1873897065939390464L, HexUtil.hexToBytes("5013004A01B050D161C503BC03CBCC8E033C03940001039603A2001A07A403A400023B00871500030101EFEDCD01DF0386038103880000003C03CB03BA03CA03C103C7C2D00A00002C00"), parseConfig);
+        try {
+            FrameUnpackResult frameUnpackResult = TelemetryFrameFactory.makeTelemetryFrame(tcpData).unpack();
+            System.out.println("1111");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
 }

@@ -498,7 +498,7 @@ public class NormalInstruction extends BaseInstruction {
         });
         //剩余数据拼接
         if(dataBuffer.length() != 0){
-            calcDataBlockContentList.add(new DataBlockContent(dataBuffer.toString(), dataBlockContentList.getLast().getApplicationId()));
+            calcDataBlockContentList.add(new DataBlockContent(dataBuffer.toString(), dataBlockContentList.get(dataBlockContentList.size()-1).getApplicationId()));
             dataBuffer.setLength(0);
         }
 

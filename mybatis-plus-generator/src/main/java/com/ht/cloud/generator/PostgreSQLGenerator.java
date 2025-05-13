@@ -27,10 +27,10 @@ public class PostgreSQLGenerator {
             "jdbc:postgresql://116.205.233.38:7432/satmanager_cloud",
             "sat-root",
             "QxsjCloud@2019");
-    /**
+    /**B's
      * 模块名
      */
-    private final static String OUTPUT_MODULE_NAME = "sat-telemetry";
+    private final static String OUTPUT_MODULE_NAME = "sat-space-dynamics";
     /**
      * 包名
      */
@@ -38,7 +38,7 @@ public class PostgreSQLGenerator {
     /**
      * 数据库表名
      */
-    private final static String TABLE_NAME = "b_data_transmission_task";
+    private final static String TABLE_NAME = "b_tle_parse_result";
 
     public static void main(String[] args) {
         /* 设置输出路径 */
@@ -51,7 +51,7 @@ public class PostgreSQLGenerator {
         FastAutoGenerator.create(DATA_SOURCE_CONFIG)
                 // 设置全局配置
                 .globalConfig(builder -> {
-                    builder.author("JiaChengLai") // 设置作者
+                    builder.author("Wh") // 设置作者
                             .disableOpenDir() // 关闭打开输出目录
                             .outputDir(javaSourcePath); // 指定输出目录
                 })

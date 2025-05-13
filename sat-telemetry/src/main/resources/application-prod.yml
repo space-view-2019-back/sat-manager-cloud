@@ -1,10 +1,11 @@
-# 生产环境配置
 server:
-  port: 8021
+  #  port: 8021 # 遥测历史查询微服务端口号
+  port: 8022 # 遥测数据解析微服务端口号
 
 spring:
   application:
-    name: sat-telemetry
+#    name: sat-telemetry
+    name: sat-telemetry-consumer
   cloud:
     nacos:
       discovery:
@@ -43,6 +44,7 @@ spring:
         tdMaster:
           type: com.alibaba.druid.pool.DruidDataSource
           driver-class-name: com.taosdata.jdbc.TSDBDriver
+          #          url: jdbc:TAOS://master1.tdengine.qxsjcloud.com:6030/satmanager_cloud
           url: jdbc:TAOS://master1.tdengine.qxsjcloud.com:6030/satplatform_cloud
           username: root
           password: QxsjCloud@2019
@@ -85,6 +87,16 @@ spring:
           max-idle: 8
           min-idle: 0
         shutdown-timeout: 100
+
+# Mybatis Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*Mapper.xml  #注意：一定要对应mapper映射xml文件的所在路径
+  type-aliases-package: com.ht.cloud.entity  # 注意：对应实体类的路径
+  global-config:
+    db-config:
+      id-type: auto
+    #  configuration:
+    #    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
 # RocketMQ配置
 rocketmq:

@@ -109,7 +109,8 @@ public class SatDataMigrateApplicationTests {
 
     @Test
     public void resetTDTable() {
-        List<Long> satelliteIds = StrUtil.split("1719910148746375169,1719910148746375171,1719910148746375170,1719910148746375168", ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
+        List<Long> satelliteIds = StrUtil.split("1873897065939390464," +
+                "1869660260524318720", ",").stream().map(item -> Long.valueOf(item)).collect(Collectors.toList());
         dropTDPackageTable(satelliteIds);
         dropTDFrameTable(satelliteIds);
     }
@@ -123,7 +124,7 @@ public class SatDataMigrateApplicationTests {
                 .forEach(pkg -> tdBPackageDataService.dropTables(pkg.getId()));
     }
 
-    @Test
+//    @Test
     public void countPackageBySatellite() {
         this.pgSatelliteService
                 .lambdaQuery()

@@ -14,9 +14,9 @@ spring:
     druid:
       filters: stat
       driver-class-name: org.postgresql.Driver
-      url: jdbc:postgresql://116.205.233.38:7432/satmanager_cloud
-      username: sat-root
-      password: QxsjCloud@2019
+      url: jdbc:postgresql://10.67.194.38:5432/satmanager_cloud
+      username: spaceview
+      password: SpaceView2019@PG
       initial-size: 1
       min-idle: 1
       max-active: 20
@@ -34,7 +34,7 @@ spring:
     redis:
       host: 127.0.0.1
       port: 6379
-      password:
+      password: qxsjcloud
       database: 0
       timeout: 30000
       lettuce:

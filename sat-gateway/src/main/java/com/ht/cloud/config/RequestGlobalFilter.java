@@ -1,6 +1,8 @@
 package com.ht.cloud.config;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import com.ht.cloud.utils.ExtendedStpUtil;
 import com.ht.cloud.utils.ParallelGzipUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
@@ -42,6 +44,8 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
      * @param chain    GatewayFilterChain对象，用于调用下一个过滤器
      * @return Mono<Void>，表示异步处理的完成信号
      */
+    private  Long HANDLE_USER_ID = Long.valueOf("1");
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpResponse originalResponse = exchange.getResponse();
@@ -69,7 +73,6 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                         byte[] content = new byte[join.readableByteCount()];
                         join.read(content);
                         DataBufferUtils.release(join); // 释放掉内存
-
                         try {
                             // int originContentLen = content.length;
                             // TimeInterval timer = DateUtil.timer(true);
@@ -79,7 +82,6 @@ public class RequestGlobalFilter implements GlobalFilter, Ordered {
                         } catch (Exception e) {
                             log.error("接口数据进行parallelGzip压缩失败！", e);
                         }
-
                         responseHeaders.setContentLength(content.length);
                         return bufferFactory().wrap(content);
                     }));

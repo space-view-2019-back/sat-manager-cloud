@@ -1,5 +1,4 @@
-# 使用最新的 OpenJDK 21 镜像作为基础镜像
-FROM eclipse-temurin:21 AS builder
+FROM openjdk:17-oracle as builder
 WORKDIR /build
 
 # 设定 JAR 文件路径，可以根据需要进行修改
@@ -9,10 +8,10 @@ ARG JAR_FILE=target/sat-gateway-1.0-SNAPSHOT.jar
 COPY ${JAR_FILE} app.jar
 RUN java -Djarmode=layertools -jar app.jar extract && rm app.jar
 
-# 使用最新的 OpenJDK 21 镜像作为运行时镜像
-FROM eclipse-temurin:21
+FROM openjdk:17-oracle
 LABEL maintainer="qxsj@szhtdfh.com"
 ENV TZ=Asia/Shanghai
+
 
 # 设置工作目录为应用程序目录
 WORKDIR sat-gateway
@@ -27,5 +26,5 @@ COPY --from=builder /build/application/ ./
 EXPOSE 7000
 
 # 设置容器启动命令
-ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom -Dfile.encoding=utf-8 -XX:+UseZGC -XX:+ZGenerational  -Xmx2048m -Xms128m"
+ENV JAVA_OPTS="-Djava.security.egd=file:/dev/./urandom"
 CMD sleep 5; java $JAVA_OPTS org.springframework.boot.loader.launch.JarLauncher

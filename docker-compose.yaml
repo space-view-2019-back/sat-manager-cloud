@@ -1,30 +1,31 @@
 services:
   sat-basic:
-    image: "${REGISTRY_URL}/sat-basic:${VERSION}-${ENV}"
+#    image: "${REGISTRY_URL}/sat-basic:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-basic:jdk170424
     build:
       context: ./sat-basic
     logging:
       driver: "json-file"
       options:
-        max-size: "${LOG_MAX_SIZE}"
+        max-size: "300m"
 
   sat-gateway:
-    image: "${REGISTRY_URL}/sat-gateway:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-gateway:jdk170225
     build:
       context: ./sat-gateway
     logging:
       driver: "json-file"
       options:
-        max-size: "${LOG_MAX_SIZE}"
+        max-size: "300m"
 
   sat-information:
-    image: "${REGISTRY_URL}/sat-information:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-information:jdk17213
     build:
       context: ./sat-information
     logging:
       driver: "json-file"
       options:
-        max-size: "${LOG_MAX_SIZE}"
+        max-size: "300m"
 
   sat-instruction:
     image: "${REGISTRY_URL}/sat-instruction:${VERSION}-${ENV}"
@@ -36,22 +37,32 @@ services:
         max-size: "${LOG_MAX_SIZE}"
 
   sat-telemetry:
-    image: "${REGISTRY_URL}/sat-telemetry:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-telemetry:jdk170424
     build:
       context: ./sat-telemetry
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "300m"
+
+  jdk-17:
+    image: qxsj-tools:jdk17
+    build:
+      context: ./sat-data-migrate
     logging:
       driver: "json-file"
       options:
         max-size: "${LOG_MAX_SIZE}"
 
+
   sat-telemetry-consumer:
-    image: "${REGISTRY_URL}/sat-telemetry-consumer:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-telemetry-consumer:jdk170427
     build:
       context: ./sat-telemetry
     logging:
       driver: "json-file"
       options:
-        max-size: "${LOG_MAX_SIZE}"
+        max-size: "300m"
 
   sat-space-dynamics:
     image: "${REGISTRY_URL}/sat-space-dynamics:${VERSION}-${ENV}"
@@ -63,7 +74,7 @@ services:
         max-size: "${LOG_MAX_SIZE}"
 
   sat-data-migrate:
-    image: "${REGISTRY_URL}/sat-data-migrate:${VERSION}-${ENV}"
+    image: swr.cn-south-1.myhuaweicloud.com/sat-manager-cloud/sat-data-migrate:jdk170320
     build:
       context: ./sat-data-migrate
     logging:

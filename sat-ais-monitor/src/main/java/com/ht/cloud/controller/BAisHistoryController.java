@@ -45,7 +45,7 @@ public class BAisHistoryController {
         if (CollectionUtil.isEmpty(aisPushHistoryList)) {
             return CommonResponse.errorMsg("错误historyId：" + historyId);
         }
-        return CommonResponse.success(JacksonUtil.parseObject(aisPushHistoryList.getFirst().getAisTotalInfo(), AisExtractResult.class));
+        return CommonResponse.success(JacksonUtil.parseObject(aisPushHistoryList.get(0).getAisTotalInfo(), AisExtractResult.class));
     }
 
     @PostMapping(value = "/getDownloadUrl")
@@ -54,7 +54,7 @@ public class BAisHistoryController {
         if (CollectionUtil.isEmpty(aisPushHistoryList)) {
             return CommonResponse.errorMsg("错误dataId：" + dataId);
         }
-        return CommonResponse.success("https://qxsj-plat-ais.obs.cn-south-1.myhuaweicloud.com/" + aisPushHistoryList.getFirst().getPushObsPath());
+        return CommonResponse.success("https://qxsj-plat-ais.obs.cn-south-1.myhuaweicloud.com/" + aisPushHistoryList.get(0).getPushObsPath());
     }
 
 }

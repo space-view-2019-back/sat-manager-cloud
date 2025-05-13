@@ -53,16 +53,16 @@ public class ChannelDataController {
             //下载到公共盘，缓存留历史
             File zipFile = new File(ftpConfig.getDownloadPath() + zipName);
             try {
-                Ftp ftp8511 = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), StandardCharsets.UTF_8);
-                /* 设置超时时间 */
-                ftp8511.getClient().setSoTimeout(60 * 1000);
-                ftp8511.getClient().enterLocalPassiveMode();
-                ftp8511.setMode(FtpMode.Passive);
-                ftp8511.cd(srcZipFile.getPath());
-                log.info("{} # {} 8511文件下载 =》》{}",satellite.getCnName(), ftp8511.pwd(), zipFile.getPath());
-                ftp8511.download(zipFile.getName(), zipFile);
-                log.info(" {} 下载完成 {}", satellite.getCnName(), zipFile.getName());
-                ftp8511.close();
+//                Ftp ftp8511 = new Ftp(ftpConfig.getHost(), ftpConfig.getPort(), ftpConfig.getFtpUser(), ftpConfig.getFtpPwd(), StandardCharsets.UTF_8);
+//                /* 设置超时时间 */
+//                ftp8511.getClient().setSoTimeout(60 * 1000);
+//                ftp8511.getClient().enterLocalPassiveMode();
+//                ftp8511.setMode(FtpMode.Passive);
+//                ftp8511.cd(srcZipFile.getPath());
+//                log.info("{} # {} 8511文件下载 =》》{}",satellite.getCnName(), ftp8511.pwd(), zipFile.getPath());
+//                ftp8511.download(zipFile.getName(), zipFile);
+//                log.info(" {} 下载完成 {}", satellite.getCnName(), zipFile.getName());
+//                ftp8511.close();
 
                 //ZIP解压缩
                 File unZipFile = ZipUtil.unzip(zipFile);

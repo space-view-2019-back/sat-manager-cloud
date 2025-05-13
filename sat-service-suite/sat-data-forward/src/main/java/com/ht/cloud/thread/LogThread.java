@@ -40,7 +40,8 @@ public class LogThread extends Thread {
 
     public  void putLog(String packData){
         updateTime = System.currentTimeMillis();
-        FileUtil.appendUtf8Lines(Arrays.asList(packData), logPath);
+        String dataMsg = String.format("[%s]#%s", LocalDateTimeUtil.format(LocalDateTime.now(), DatePattern.NORM_DATETIME_MS_PATTERN),packData);
+        FileUtil.appendUtf8Lines(Arrays.asList(dataMsg), logPath);
     }
 
 }

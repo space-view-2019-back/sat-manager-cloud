@@ -10,7 +10,7 @@ set REGISTRY=swr.cn-south-1.myhuaweicloud.com
 set REGISTRY_URL=%REGISTRY%/%NAMESPACE%
 
 REM Define services to build and push
-set services=sat-telemetry-consumer
+set services=sat-data-migrate
 REM set services=sat-basic sat-gateway sat-information sat-instruction sat-telemetry sat-space-dynamics sat-data-migrate sat-ais-handle sat-ais-monitor
 
 REM Define retry settings
@@ -27,7 +27,7 @@ for /f "tokens=*" %%i in ('git log -1 --format^=%%cd --date^=format:%%Y%%m%%d%%H
 )
 
 REM [ENVIRONMENT CONFIG]
-set ENV=test
+set ENV=prod
 set LOG_MAX_SIZE=300m
 
 REM Check if VERSION is set

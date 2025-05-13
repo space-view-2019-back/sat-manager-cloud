@@ -80,7 +80,7 @@ public abstract class BaseInstruction {
                 case 1: { // 程控指令块:
                     List<BInstructionBlockCategoryDetail> categoryDetails = blockCategory.getInstructionBlockCategoryDetailList();
                     categoryDetails.forEach(item -> item.setApplicationId(blockCategory.getApplicationId()));
-                    Long applicationId = categoryDetails.getFirst().getApplicationId();
+                    Long applicationId = categoryDetails.get(0).getApplicationId();
                     String appendColon = ObjectUtil.isNotNull(applicationId) ? (StrUtil.COLON + applicationId) : StrUtil.EMPTY;
                     instruction = (this.generateInstructionBlock(categoryDetails, startTime, endTime, idSelectedOptionMap) + appendColon);
                 }

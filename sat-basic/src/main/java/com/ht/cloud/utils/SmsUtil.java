@@ -1,5 +1,6 @@
 package com.ht.cloud.utils;
 
+import cn.hutool.core.util.RandomUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -16,12 +17,18 @@ import org.apache.http.impl.client.HttpClients;
 import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.ssl.SSLContextBuilder;
 
+import java.io.*;
 import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLEncoder;
 
 // 如果JDK版本是1.8,可使用原生Base64类
 
@@ -37,6 +44,9 @@ public class SmsUtil {
      * 发送短信
      */
     public static Boolean sendSms(Integer smsType, Integer time, List<String> phoneNumberList, String randomCode) {
+        if(time > 0){
+            return  sendSms(time, phoneNumberList.get(0), randomCode);
+        }
         // 必填,请参考"开发准备"获取如下数据,替换为实际值
 
         String url = "https://rtcsms.cn-north-1.myhuaweicloud.com:10743/sms/batchSendSms/v1"; // APP接入地址+接口访问URI
@@ -192,4 +202,31 @@ public class SmsUtil {
 
         return String.format(WSSE_HEADER_FORMAT, appKey, passwordDigestBase64Str, nonce, time);
     }
+
+
+     public static Boolean sendSms(Integer time, String mobile, String randomCode) {
+         String content = String.format("欢迎登录[运管系统]，您的验证码为：%s, 请勿将验证码泄露给他人！%s分钟内有效。如非本人操作请忽略。【东方红卫星】",randomCode,time);
+         String CorpID = "XAJT002371";// 账户名
+         String Pwd = "D5C5E2";// 密码
+         String send_content = content;// 发送内容
+         try {
+             send_content = URLEncoder.encode( content, "GBK");
+         } catch (UnsupportedEncodingException e) {
+             throw new RuntimeException(e);
+         }
+         String strUrl = "https://sdk3.028lk.com:9988/BatchSend2.aspx";
+         String param = "CorpID=" + CorpID + "&Pwd=" + Pwd + "&Mobile=" + mobile
+                 + "&Content=" + send_content + "&Cell=&SendTime=";
+        String ret =  HttpUtil.post(strUrl+"?"+param,"");
+        try{
+           return  Integer.parseInt(ret) > 0;
+        }catch (Exception e){
+        }
+        return false;
+    }
+
+    public static void main(String[] args) {
+        sendSms(10,"18649808621", RandomUtil.randomNumbers(6));
+    }
+
 }
