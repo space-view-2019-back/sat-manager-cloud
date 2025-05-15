@@ -219,6 +219,11 @@ public class BTleParseResult implements Serializable {
         double calcRelativeDeg =   OrbitUtil.modDeg(refResult.getArgOfLatitude()+satelliteDegConfig.getRefRelativeDeg());
         //计算相位差
         this.relativeArgLat =  handleDeg(OrbitUtil.modDeg(getArgOfLatitude()-calcRelativeDeg));
+        calcRelativeArgLatRate(refResult);
+    }
+
+    public void calcRelativeArgLatRate(BTleParseResult refResult){
+
         this.relativeArgLatRate =  getArgLatDriftRate()-refResult.getArgLatDriftRate();
     }
 
@@ -227,6 +232,10 @@ public class BTleParseResult implements Serializable {
         double  calcRelativeRaanDeg =   OrbitUtil.modDeg(refResult.getRaan()+satelliteDegConfig.getRefRelativeRaanDeg());
         //标称RAAN值差
         this.relativeRaan  = handleDeg(OrbitUtil.modDeg(getRaan()-calcRelativeRaanDeg));
+        this.relativeRaanRate =  getRaanDriftRate()-refResult.getRaanDriftRate();
+    }
+
+    public void calRelativeRaanRate(BTleParseResult refResult){
         this.relativeRaanRate =  getRaanDriftRate()-refResult.getRaanDriftRate();
     }
 
@@ -239,7 +248,7 @@ public class BTleParseResult implements Serializable {
         this.updateAt = LocalDateTime.now();
         if(outOfBounds){
             String sat = CacheManager.satelliteIdToBSatelliteCache.get(getSatelliteId()).getCnName();
-            DingTalkMessage dingTalkMsg = new DingTalkMessage(getSatelliteId(), DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getDesc()+"("+sat+")", "外推时间为："+ LocalDateTimeUtil.formatNormal(epochTime), DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getValue());
+            DingTalkMessage dingTalkMsg = new DingTalkMessage(SystemGlobalConstant.RAAN_ERROR_SATELLITE_ID, DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getDesc()+"("+sat+")", "外推时间为："+ LocalDateTimeUtil.formatNormal(epochTime), DingTalkLogEnum.ORBIT_RAAN_EXCEPTION.getValue());
             SpringUtil.getBean(RocketMQService.class).asyncSendOrderly(RocketMQGlobalConstant.TOPIC_DING_TALK_MSG.concat(String.valueOf(dingTalkMsg.getSatelliteId())), dingTalkMsg);
         }
     }

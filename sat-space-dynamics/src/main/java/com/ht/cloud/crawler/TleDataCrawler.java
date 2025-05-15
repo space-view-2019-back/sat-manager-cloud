@@ -4,12 +4,16 @@ import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.ObjectUtil;
 import com.dtflys.forest.exceptions.ForestRuntimeException;
 import com.ht.cloud.cache.CacheManager;
+import com.ht.cloud.constant.SystemGlobalConstant;
 import com.ht.cloud.forest.entity.dto.SpaceTrackLoginDTO;
 import com.ht.cloud.forest.impl.TleClient;
+import com.ht.cloud.model.bo.CommonResponse;
 import com.ht.cloud.model.bo.geo.TLE;
 import com.ht.cloud.model.bo.tle.TleParse;
 import com.ht.cloud.model.entity.BSatellite;
+import com.ht.cloud.model.entity.BSatelliteDegConfig;
 import com.ht.cloud.model.entity.BTle;
+import com.ht.cloud.service.IBSatelliteDegConfigService;
 import com.ht.cloud.service.IBTleService;
 import com.ht.cloud.utils.CollectionUtil;
 import com.ht.cloud.utils.RegexUtil;
@@ -22,10 +26,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -62,6 +63,7 @@ public class TleDataCrawler implements CommandLineRunner {
                 .values()
                 .stream()
                 .filter(e -> e.getStatus() && StrUtil.isNotEmpty(e.getCatalogNumber()) && ObjectUtil.isEmpty(e.getRetireTime()))
+                .sorted(Comparator.comparing(BSatellite::getCatalogNumber))
                 .toList();
 
         // 用于存储爬取到的TLE数据列表
@@ -135,6 +137,22 @@ public class TleDataCrawler implements CommandLineRunner {
 
             });
             SpringUtil.getBean(IBTleService.class).saveBatch(crawledTleList);
+        }
+    }
+    /**
+     * 每小时第38分钟执行，重复执行TLE解析，避免之前的不对
+     */
+    @Scheduled(cron = "0 38 * * * ?")
+    public void runTleParse() {
+        List<BSatelliteDegConfig> satelliteDegConfigs = SpringUtil.getBean(IBSatelliteDegConfigService.class).list();
+        // 2. 为每个卫星ID查询其最新的TLE记录
+        for (BSatelliteDegConfig degConfig : satelliteDegConfigs) {
+            BTle tle = SpringUtil.getBean(IBTleService.class).lambdaQuery()
+                    .eq(BTle::getSatelliteId, degConfig.getSatelliteId())
+                    .orderByDesc(BTle::getInsertTime)
+                    .last(SystemGlobalConstant.LAST_ONE) // 获取排序后的第一条，即最新的
+                    .one();
+            new TleParse(tle,CacheManager.getSatellite(tle.getSatelliteId())).parse();
         }
     }
 

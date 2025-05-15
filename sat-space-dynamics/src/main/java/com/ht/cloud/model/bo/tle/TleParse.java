@@ -2,6 +2,7 @@ package com.ht.cloud.model.bo.tle;
 
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
+import com.google.common.util.concurrent.AtomicDouble;
 import com.ht.cloud.model.entity.BSatellite;
 import com.ht.cloud.model.entity.BSatelliteDegConfig;
 import com.ht.cloud.model.entity.BTle;
@@ -28,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.TimeZone;
 
 @Slf4j
 @NoArgsConstructor
@@ -37,13 +37,11 @@ public class TleParse {
     private BTle bTle;
     private BSatellite satellite;
     private LocalDateTime startTime;
-    private LocalDateTime nowTime;
 
 
     public TleParse(BTle bTle, BSatellite satellite) {
         this.bTle = bTle;
         this.satellite = satellite;
-        this.nowTime = LocalDateTime.now();
 
     }
 
@@ -83,26 +81,18 @@ public class TleParse {
         List<BTleParseResult> virtualTleParseResultList = new ArrayList<>();
         List<BTleParseResult> tleParseResultList = new ArrayList<>();
 
-        BTleParseResult  tlePars = new BTleParseResult(satellite.getId(), bTle);
-        tlePars.setTleParse(Boolean.TRUE);
-        tlePars.setEpochTime(AbsoluteDateUtil.toUTC8LocaldateTime(tle.getDate()));
-        tlePars.setEccentricity(tle.getE());
-        tlePars.setRaan(OrbitUtil.normalDeg(FastMath.toDegrees(tle.getRaan())));
-        tlePars.setInclination(OrbitUtil.normalDeg(FastMath.toDegrees(tle.getI())));
-        tlePars.setArgOfPerigee(OrbitUtil.normalDeg(FastMath.toDegrees(tle.getPerigeeArgument())));
-        tlePars.setSemiMajorAxis(tle.computeSemiMajorAxis()/1000.0);
 
-        tleParseResultList.add(tlePars);
+
         for (int hourIdx = 0; hourIdx < tleExtHours; hourIdx++) {
             BTleParseResult  tleParseResult = new BTleParseResult(satellite.getId(), bTle);
             LocalDateTime calcTime = startTime.plusHours(hourIdx);
-            log.info("{}开始计算外推时长{}",satellite.getCnName(),calcTime);
+
             tleParseResult.setEpochTime(calcTime);
             // 将目标时间转换为UTC时间（北京时间减8小时）
             AbsoluteDate targetDate = AbsoluteDateUtil.utc8ToAbsoluteDate(calcTime);
             // 计算外推时长并更新轨道参数
             double extrapolationHours  =  targetDate.durationFrom(tle.getDate()) / 3600.0;;
-            log.info("卫星 {} 的外推时长: {} 小时", satellite.getCnName(), extrapolationHours);
+            log.info("{}开始计算外推时长{},差值{}",satellite.getCnName(),calcTime,extrapolationHours);
             tleParseResult.setExtHours(extrapolationHours);
             try{
                 calcOrbitParams(tleParseResult,tle,targetDate);
@@ -111,26 +101,34 @@ public class TleParse {
                 continue;
             }
             tleParseResultList.add(tleParseResult);
+
             if(ObjectUtil.isNotNull(satelliteDegConfig.getRefSatelliteId())){
+                boolean isBasicSat = satellite.getId().equals(satelliteDegConfig.getRefSatelliteId());
                 //计算构型参数
                 tleParseResult.setRefDegConfigId(satelliteDegConfig.getId());
+                List<Long> satelliteDegCfgs =  satelliteDegConfigs.stream()
+                        .filter(item->satelliteDegConfig.getRefSatelliteId().equals(item.getRefSatelliteId())
+                            && !item.getId().equals(satelliteDegConfig.getId() )
+                            && !item.getSatelliteId().equals(item.getVirtualRefSatelliteId() )
+                        ) .map(BSatelliteDegConfig::getSatelliteId).toList();
+
+                List<BTleParseResult> refTleParseResult = tleParseResultService.lambdaQuery()
+                        .in(BTleParseResult::getSatelliteId,satelliteDegCfgs)
+                        .eq(BTleParseResult::getEpochTime,calcTime).list();
+                if(CollectionUtil.isNotEmpty(refTleParseResult)){
+                    virtualTleParseResultList.addAll(refTleParseResult);
+                }
                 //如果被认为基准星，更新关联的其他解析，判断构型
-                if(satelliteDegConfig.getRefSatelliteId().equals(satellite.getId())){
-                    List<Long> satelliteDegCfgs =  satelliteDegConfigs.stream().filter(item->satelliteDegConfig.getRefSatelliteId().equals(item.getRefSatelliteId())
-                            && !item.getId().equals(satelliteDegConfig.getId())).map(BSatelliteDegConfig::getSatelliteId).toList();
-                    List<BTleParseResult> refTleParseResult = tleParseResultService.lambdaQuery().in(BTleParseResult::getSatelliteId,satelliteDegCfgs)
-                            .eq(BTleParseResult::getEpochTime,calcTime).list();
-                    if(CollectionUtil.isNotEmpty(refTleParseResult)){
-                        refTleParseResult.forEach(itemResult->{
-                            BSatelliteDegConfig itemCfg =  satelliteDegConfigServiceMap.get(itemResult.getSatelliteId());
-                            //求与基准星相位差
-                            itemResult.calcRelativePhase(tleParseResult,itemCfg);
-                            //求与基准星RAAN差
-                            itemResult.calRelativeRAAN(tleParseResult,itemCfg);
-                            itemResult.calcOutOfBounds(itemCfg);
-                            virtualTleParseResultList.add(itemResult );
-                        }) ;
-                    }
+                if(isBasicSat){
+                    refTleParseResult.forEach(itemResult->{
+                        BSatelliteDegConfig itemCfg =  satelliteDegConfigServiceMap.get(itemResult.getSatelliteId());
+                        //求与基准星相位差
+                        itemResult.calcRelativePhase(tleParseResult,itemCfg);
+                        //求与基准星RAAN差
+                        itemResult.calRelativeRAAN(tleParseResult,itemCfg);
+                        itemResult.calcOutOfBounds(itemCfg);
+                        virtualTleParseResultList.add(itemResult );
+                    });
                 }else {
                     //找同一时刻基准星的解析结果
                     BTleParseResult refResult =  tleParseResultService.lambdaQuery()
@@ -145,45 +143,40 @@ public class TleParse {
                     tleParseResult.calcRelativePhase(refResult,satelliteDegConfig);
                     //求与基准星RAAN差
                     tleParseResult.calRelativeRAAN(refResult,satelliteDegConfig);
-                    tleParseResult.calcOutOfBounds(satelliteDegConfig);
                 }
-                //需要进行构型计算
+                AtomicDouble avgDeg  = new AtomicDouble(),avgRaanDeg =  new AtomicDouble();
+                //如果包含虚拟构型，需要计算平均值
                 if(ObjectUtil.isNotNull(satelliteDegConfig.getVirtualRefSatelliteId())){
-                    //2.增加虚拟基准星计算
-                    //这里要找到所有虚拟卫星ID一致的(不包含当前卫星),可能库里面并灭有数据
-                    // List<Long> satelliteDegCfgs =  satelliteDegConfigs.stream().filter(item->satelliteDegConfig.getVirtualRefSatelliteId().equals(item.getVirtualRefSatelliteId())
-                    //         && !item.getId().equals(satelliteDegConfig.getId())).map(BSatelliteDegConfig::getId).toList();
-                    // if(CollectionUtil.isNotEmpty(satelliteDegCfgs)){
-                    //     List<BTleParseResult> lastVirtualTleParseResult = tleParseResultService.lambdaQuery().eq(BTleParseResult::getSatelliteId,satellite.getId()).eq(BTleParseResult::getEpochTime,calcTime).in(BTleParseResult::getRefDegConfigId,satelliteDegCfgs).list();
-                    //     virtualTleParseResultList.addAll(lastVirtualTleParseResult);
-                    //     AtomicDouble defDegAtom = new AtomicDouble(tleParseResult.getRelativePhase()),defRaanDegAtom = new AtomicDouble(tleParseResult.getRelativeRaan());
-                    //     virtualTleParseResultList.forEach(curResult->{
-                    //         BSatelliteDegConfig curDegConfig = satelliteDegConfigServiceMap.get(curResult.getSatelliteId());
-                    //         //求虚拟基准星与基准星相位差
-                    //         curResult.calcRelativePhase(curDegConfig);
-                    //         //求虚拟基准星与基准星RAAN差
-                    //         curResult.calRelativeRAAN(curDegConfig);
-                    //         defDegAtom.addAndGet(curResult.getRelativePhase());
-                    //         defRaanDegAtom.addAndGet(curResult.getRelativeRaan());
-                    //         curResult.setUpdateAt(nowTime);
-                    //     });
-                    //     //求平均差
-                    //     double  avgDeg = defDegAtom.get() / virtualTleParseResultList.size(),avgRaanDeg = defRaanDegAtom.get() / virtualTleParseResultList.size();
-                    //     virtualTleParseResultList.forEach(curResult->{
-                    //         curResult.setRelativePhase(curResult.getRelativePhase()- avgDeg);
-                    //         curResult.setRelativeRaan(curResult.getRelativeRaan() -avgRaanDeg);
-                    //         BSatelliteDegConfig curDegConfig = satelliteDegConfigServiceMap.get(curResult.getSatelliteId());
-                    //         //3.卫星漂移判定
-                    //         curResult.calcOutOfBounds(curDegConfig);
-                    //     });
-                    // }
+                    AtomicDouble defDegAtom = new AtomicDouble(),defRaanDegAtom = new AtomicDouble();
+                    refTleParseResult.forEach(curResult->{
+                        defDegAtom.addAndGet(curResult.getRelativeArgLat());
+                        defRaanDegAtom.addAndGet(curResult.getRelativeRaan());
+                    });
+                    int calcLength = virtualTleParseResultList.size();
+                    if(satelliteDegConfig.getRefSatelliteId().equals(satelliteDegConfig.getVirtualRefSatelliteId())){
+                        defDegAtom.addAndGet(tleParseResult.getRelativeArgLat());
+                        defRaanDegAtom.addAndGet(tleParseResult.getRelativeRaan());
+                        calcLength += 1;
+                    }
+                    //求平均差
+                    avgDeg.set( defDegAtom.get() / calcLength);
+                    avgRaanDeg.set( defRaanDegAtom.get() / calcLength);
+                    virtualTleParseResultList.forEach(curResult->{
+                        curResult.setRelativeArgLat(curResult.getRelativeArgLat()- avgDeg.get());
+                        curResult.setRelativeRaan(curResult.getRelativeRaan() -avgRaanDeg.get());
+                    });
+                }
+                if(!isBasicSat){
+                    tleParseResult.setRelativeArgLat(tleParseResult.getRelativeArgLat()- avgDeg.get());
+                    tleParseResult.setRelativeRaan(tleParseResult.getRelativeRaan() -avgRaanDeg.get());
+                    tleParseResult.calcOutOfBounds(satelliteDegConfig);
                 }
             }
         }
-
-        //找到需要更新的和添加的
-        virtualTleParseResultList.removeIf(item->item.getSatelliteId().equals(satellite.getId()));
         if(CollectionUtil.isNotEmpty(virtualTleParseResultList)){
+            virtualTleParseResultList.forEach(item->{
+                item.calcOutOfBounds(satelliteDegConfigServiceMap.get(item.getSatelliteId()));
+            });
             tleParseResultService.updateRelativeInfo(virtualTleParseResultList);
         }
         tleParseResultService.saveBatch(tleParseResultList);
@@ -229,68 +222,70 @@ public class TleParse {
     }
 
     /**
-     * 计算降交点地方时
-     * @param raan 升交点赤经（度）
-     * @param date 计算时间
-     * @return 降交点地方时（格式：HH:mm:ss）
+     * 计算升交点地方时（小时）
      */
-    private String calculateLocalTimeDN(double raan, AbsoluteDate date) {
-        try {
-            // 计算儒略世纪数
-            double jcentury = date.durationFrom(AbsoluteDate.J2000_EPOCH) / (36525.0 * 86400.0);
-            
-            // 计算太阳平近点角
-            double M = 357.52911 + 35999.05029 * jcentury - 0.0001537 * jcentury * jcentury;
-            M = OrbitUtil.normalDeg(M);
-            
-            // 计算太阳平黄经
-            double L0 = 280.46646 + 36000.76983 * jcentury + 0.0003032 * jcentury * jcentury;
-            L0 = OrbitUtil.normalDeg(L0);
-            
-            // 计算太阳中心差
-            double C = (1.914602 - 0.004817 * jcentury - 0.000014 * jcentury * jcentury) * Math.sin(Math.toRadians(M))
-                    + (0.019993 - 0.000101 * jcentury) * Math.sin(Math.toRadians(2 * M))
-                    + 0.000289 * Math.sin(Math.toRadians(3 * M));
-            
-            // 计算太阳真黄经
-            double trueLongitude = L0 + C;
-            
-            // 计算黄赤交角
-            double epsilon = 23.439 - 0.00000036 * jcentury;
-            
-            // 计算太阳赤经
-            double alpha = Math.atan2(Math.cos(Math.toRadians(epsilon)) * Math.sin(Math.toRadians(trueLongitude)),
-                    Math.cos(Math.toRadians(trueLongitude)));
-            alpha = FastMath.toDegrees(alpha);
-            if (alpha < 0) {
-                alpha += 360;
-            }
-            
-            // 计算降交点赤经（升交点赤经 + 180度）
-            double dnRaan = OrbitUtil.normalDeg(raan + 180.0);
-            
-            // 计算地方时角（度）
-            double localHourAngle = dnRaan - alpha;
-            localHourAngle = OrbitUtil.normalDeg(localHourAngle);
-            
-            // 转换为小时
-            double localTime = localHourAngle / 15.0;  // 15度/小时
-            if (localTime < 0) {
-                localTime += 24.0;
-            }
-            
-            // 转换为HH:mm:ss格式
-            int hours = (int) localTime;
-            double minutes = (localTime - hours) * 60;
-            int mins = (int) minutes;
-            int seconds = (int) ((minutes - mins) * 60);
-            
-            return String.format("%02d:%02d:%02d", hours, mins, seconds);
-        } catch (Exception e) {
-            log.error("计算降交点地方时时发生错误: {}", e.getMessage());
-            return "00:00:00";
+    private double calculateLocalTimeAN(double raan, AbsoluteDate date) {
+        // 计算儒略世纪数
+        double jcentury = date.durationFrom(AbsoluteDate.J2000_EPOCH) / (36525.0 * 86400.0);
+
+        // 计算太阳平近点角
+        double M = 357.52911 + 35999.05029 * jcentury - 0.0001537 * jcentury * jcentury;
+        M = OrbitUtil.normalDeg(M);
+
+        // 计算太阳平黄经
+        double L0 = 280.46646 + 36000.76983 * jcentury + 0.0003032 * jcentury * jcentury;
+        L0 = OrbitUtil.normalDeg(L0);
+
+        // 计算太阳中心差
+        double C = (1.914602 - 0.004817 * jcentury - 0.000014 * jcentury * jcentury) * Math.sin(Math.toRadians(M))
+                + (0.019993 - 0.000101 * jcentury) * Math.sin(Math.toRadians(2 * M))
+                + 0.000289 * Math.sin(Math.toRadians(3 * M));
+
+        // 计算太阳真黄经
+        double trueLongitude = L0 + C;
+
+        // 计算黄赤交角
+        double epsilon = 23.439 - 0.00000036 * jcentury;
+
+        // 计算太阳赤经
+        double alpha = Math.atan2(Math.cos(Math.toRadians(epsilon)) * Math.sin(Math.toRadians(trueLongitude)),
+                Math.cos(Math.toRadians(trueLongitude)));
+        alpha = FastMath.toDegrees(alpha);
+        if (alpha < 0) {
+            alpha += 360;
         }
+
+        // 计算地方时角（度）
+        double localHourAngle = raan - alpha;
+        localHourAngle = OrbitUtil.normalDeg(localHourAngle);
+
+        // 转换为小时
+        double localTime = localHourAngle / 15.0;  // 15度/小时
+        if (localTime < 0) {
+            localTime += 24.0;
+        }
+        return localTime;
     }
+
+/**
+ * 计算降交点地方时（格式：HH:mm:ss）
+ */
+private String calculateLocalTimeDN(double raan, AbsoluteDate date) {
+    try {
+        double ltan = calculateLocalTimeAN(raan, date);
+        double ltdn = (ltan + 12.0) % 24.0;
+
+        int hours = (int) ltdn;
+        double minutes = (ltdn - hours) * 60;
+        int mins = (int) minutes;
+        int seconds = (int) ((minutes - mins) * 60);
+
+        return String.format("%02d:%02d:%02d", hours, mins, seconds);
+    } catch (Exception e) {
+        log.error("计算降交点地方时时发生错误: {}", e.getMessage());
+        return "00:00:00";
+    }
+}
 
     /**
      * 计算远地点时刻

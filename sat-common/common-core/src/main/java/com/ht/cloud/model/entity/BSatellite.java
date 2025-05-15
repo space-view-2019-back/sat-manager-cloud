@@ -73,6 +73,10 @@ public class BSatellite implements Serializable {
     private Boolean status;
 
     /**
+     *  是否在轨管理(t-是 f-否)
+     */
+    private Boolean manage;
+    /**
      * 发射时间
      */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

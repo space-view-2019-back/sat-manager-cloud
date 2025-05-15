@@ -584,6 +584,7 @@ public class SatelliteController {
         }
         List<BSatellite> satelliteList = satelliteService.lambdaQuery()
                 .select(BSatellite::getId, BSatellite::getStatus, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getLabelName, BSatellite::getLaunchTime, BSatellite::getAvatar, BSatellite::getRetireTime)
+                .eq(BSatellite::getManage,Boolean.TRUE)
                 .isNotNull(BSatellite::getLaunchTime).list();
         Map<Long, BConstellation> conMap = constellationService.lambdaQuery().in(BConstellation::getId, satelliteList.stream().map(item -> item.getConstellationId()).collect(Collectors.toSet())).list().stream().collect(Collectors.toMap(item -> item.getId(), e -> e));
         List<BSatellite> runSatelliteList = satelliteList.stream()

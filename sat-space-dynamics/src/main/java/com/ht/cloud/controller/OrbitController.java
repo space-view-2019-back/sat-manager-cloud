@@ -21,6 +21,7 @@ import com.ht.cloud.model.vo.SateFormationVo;
 import com.ht.cloud.model.vo.orbit.MeanOrbitElementVO;
 import com.ht.cloud.service.*;
 import com.ht.cloud.utils.QxExcelUtils;
+import com.ht.cloud.utils.SpringUtil;
 import com.ht.cloud.utils.orbit.OrbitUtil;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
@@ -112,7 +113,7 @@ public class OrbitController {
         List<BTleParseResult> tleParseResultList = tleParseResultService.lambdaQuery()
                 .eq(BTleParseResult::getSatelliteId,queryMeanOrbitDTO.getSatelliteId())
                 .between(BTleParseResult::getEpochTime,queryMeanOrbitDTO.getStartTime(),queryMeanOrbitDTO.getEndTime())
-                .eq(BTleParseResult::getTleParse,Boolean.TRUE)
+                .eq(BTleParseResult::getTleParse,Boolean.FALSE)
                 .orderByAsc(BTleParseResult::getEpochTime).list();
 
         Map<String, List<List<Object>>> chartData = new HashMap<>();
@@ -211,27 +212,13 @@ public class OrbitController {
     }
 
     @RequestMapping("/test2")
-    public CommonResponse<?> test() {
-        // 1. 获取所有唯一的卫星ID
-        List<Long> satelliteIds = tleService.lambdaQuery()
-                .select(BTle::getSatelliteId) // 只选择satelliteId字段
-                .groupBy(BTle::getSatelliteId) // 按satelliteId分组
-                .list() // 获取BTle对象列表（每个对象只包含satelliteId）
-                .stream()
-                .map(BTle::getSatelliteId) // 提取satelliteId
-                .distinct() // 再次确保唯一性，尽管groupBy通常已处理
-                .toList();
-        if (CollectionUtil.isEmpty(satelliteIds)) {
-            log.info("No satellite IDs found in b_tle table.");
-            return CommonResponse.success(Collections.emptyList());
-        }
-        log.info("Found {} unique satellite IDs: {}", satelliteIds.size(), satelliteIds);
-
+    public CommonResponse<?> test2() {
+        List<BSatelliteDegConfig> satelliteDegConfigs = SpringUtil.getBean(IBSatelliteDegConfigService.class).list();
         // 2. 为每个卫星ID查询其最新的TLE记录
-        for (Long satId : satelliteIds) {
-            BTle tle = tleService.lambdaQuery()
-                    .eq(BTle::getSatelliteId, satId)
-                    .orderByDesc(BTle::getInsertTime) // 假设 epochTime 是TLE的时间戳字段, 如果不是请修改为正确的字段名
+        for (BSatelliteDegConfig degConfig : satelliteDegConfigs) {
+            BTle tle = SpringUtil.getBean(IBTleService.class).lambdaQuery()
+                    .eq(BTle::getSatelliteId, degConfig.getSatelliteId())
+                    .orderByDesc(BTle::getInsertTime)
                     .last(SystemGlobalConstant.LAST_ONE) // 获取排序后的第一条，即最新的
                     .one();
             new TleParse(tle,CacheManager.getSatellite(tle.getSatelliteId())).parse();

@@ -1,5 +1,8 @@
 package com.ht.cloud.constant;
 
+import java.util.Arrays;
+import java.util.List;
+
 public class SystemGlobalConstant {
     /**
      * 系统标签
@@ -22,6 +25,8 @@ public class SystemGlobalConstant {
     public static final Integer QUARTZ_START_DELAY_TIME = 10;
 
     public static final Long SYS_SATELLITE_ID = 999L;
+    public static final Long RAAN_ERROR_SATELLITE_ID = 998L;
+
     public static final Long SYS_USER_ID = 0l;
 
     public static final String SELECT_PARAM_ID_FMT = "P_%s_%s_%s";
@@ -47,5 +52,7 @@ public class SystemGlobalConstant {
     public static final String ONE = "1";
     public static final String AIS_BUCKET_NAME = "qxsj-plat-ais";
     public static String GEO_JSON_POINT = "POINT(%s %s)";
+
+    public static List<Long> VIR_SATLLITE_LIST = Arrays.asList(SYS_SATELLITE_ID,RAAN_ERROR_SATELLITE_ID);
 
 }

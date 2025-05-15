@@ -103,11 +103,13 @@ public class DingTalkMsgConsumer {
 
     @PostConstruct
     public void init() throws Exception {
-        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getStatus, true).list();
-        BSatellite sysSatellite = new BSatellite();
-        sysSatellite.setId(SystemGlobalConstant.SYS_SATELLITE_ID);
-        sysSatellite.setCnName("系统监测");
-        satList.add(sysSatellite);
+        List<BSatellite> satList = satelliteService.lambdaQuery().eq(BSatellite::getManage,Boolean.TRUE).eq(BSatellite::getStatus, Boolean.TRUE).list();
+        SystemGlobalConstant.VIR_SATLLITE_LIST.forEach(item->{
+            BSatellite sysSatellite = new BSatellite();
+            sysSatellite.setId(item);
+            sysSatellite.setCnName("系统监测_"+item);
+            satList.add(sysSatellite);
+        });
         satList.forEach(sat -> {
             CachedThreadPoolSingleton.getInstance().execute(() -> {
                 try {
