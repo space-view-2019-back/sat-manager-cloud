@@ -10,6 +10,7 @@ import java.util.Map;
 @Data
 public class SbtDcsAssignPermission {
 
+    private long maxBetMin = 720;
     private Map<String, SbtDcsAssignPermissionDetail> permissions;
 
     public boolean hasPermission(String sateName) {

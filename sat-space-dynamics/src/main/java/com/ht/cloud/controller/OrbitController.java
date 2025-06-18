@@ -1,6 +1,7 @@
 package com.ht.cloud.controller;
 
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.poi.excel.ExcelReader;
 import cn.hutool.poi.excel.ExcelUtil;
@@ -145,12 +146,23 @@ public class OrbitController {
         return CommonResponse.success(chartData);
     }
 
+
+    @RequestMapping("/lastMeanOrbit")
+    public CommonResponse<?> lastMeanOrbit(@RequestBody @Valid QueryMeanOrbitElementDTO queryMeanOrbitElementDTO) {
+        Long lastParseId = satelliteDegConfigService.lambdaQuery().eq(BSatelliteDegConfig::getSatelliteId,queryMeanOrbitElementDTO.getSatelliteIds().get(0))
+                .last(SystemGlobalConstant.LAST_ONE).one().getLastParseId();
+
+        BTleParseResult parseResult =  tleParseResultService.getById(lastParseId);
+        parseResult.setSma(parseResult.getSemiMajorAxis()- OrbitUtil.RE);
+        return  CommonResponse.success(parseResult);
+    }
+
     @RequestMapping("/meanOrbitElementChart")
     public CommonResponse<?> meanOrbitElementChart(@RequestBody @Valid QueryMeanOrbitElementDTO queryMeanOrbitElementDTO) {
         List<BTleParseResult> tleParseResultList = tleParseResultService.findLatestParseResult(queryMeanOrbitElementDTO);
         Map<Integer, List<MeanOrbitElementVO>> chartData = new HashMap<>();
         //对应A-C E-G
-        for (int idx = 1; idx <7; idx++) {
+        for (int idx = 1; idx <8; idx++) {
             chartData.put(idx,new ArrayList<>());
         }
         if (CollectionUtil.isNotEmpty(tleParseResultList)) {
@@ -169,6 +181,7 @@ public class OrbitController {
                     calcBet = Integer.parseInt(item.getLocalTimeDn().replaceAll(":",""))-Integer.parseInt(day10Ret.getLocalTimeDn().replaceAll(":",""));
                 }
                 chartData.get(6).add(new MeanOrbitElementVO(sat,item.getLocalTimeDn(),calcBet));
+                chartData.get(7).add(new MeanOrbitElementVO(sat, LocalDateTimeUtil.format(item.getEpochTime(),"MM-dd HH:mm")));
             });
         }
         chartData.forEach((key,val)->{

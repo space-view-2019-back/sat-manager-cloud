@@ -308,6 +308,11 @@ public class BTelemetryPlanServiceImpl extends ServiceImpl<BTelemetryPlanMapper,
             }
         });
 
+        //判断是否需要进行轨道更新
+        CachedThreadPoolSingleton.getInstance().execute(() -> {
+            ServiceUtil.instance.getSatTelemetryFeignService().autoCalc(currentPlan.getId());
+        });
+
         // 移除订阅
         String subscribeKey = String.format(RedisGlobalConstant.HASH_SMC_HEALTHMONITOR_TELEMETRY_SUBSCRIBE, currentPlan.getId());
         Map<Object, Object> subscribeMap = ServiceUtil.instance.getRedisService().hGetAll(subscribeKey);

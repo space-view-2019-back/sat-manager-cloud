@@ -205,6 +205,12 @@ public class BTleParseResult implements Serializable {
     @TableField(exist = false)
     private String satelliteName;
 
+    /**
+     * 卫星名称
+     */
+    @TableField(exist = false)
+    private double sma;
+
     public BTleParseResult(Long satelliteId,BTle refTle) {
         this.satelliteId = satelliteId;
         this.refTleId = refTle.getId();
@@ -260,4 +266,6 @@ public class BTleParseResult implements Serializable {
         }
         return deg - subDeg;
     }
+
+
 }

@@ -66,6 +66,9 @@ public class SatelliteController {
     private IRSatelliteDingRobotService satelliteDingRobotService;
 
     @Autowired
+    private IDEnumerateService enumerateService;
+
+    @Autowired
     private UserController userController;
 
     /**
@@ -449,23 +452,26 @@ public class SatelliteController {
      * @return
      */
     @RequestMapping(value = "/querySatelliteGroup")
-    public CommonResponse<Map<String, List<BSatellite>>> querySatelliteGroup() {
+    public CommonResponse<Map<String, List<BSatellite>>> querySatelliteGroup(@RequestParam(required = false) Integer type) {
+        List<Long> satelliteIds = new ArrayList<>();
+        if(ObjectUtil.isNotNull(type) && type ==9) {
+            Map<Long,Object>  ctlParamCfgMap =  JacksonUtil.jsonToMap( enumerateService.getValue("ALNES_ORBIT_CTL_CFG"),Long.class, Object.class);
+            satelliteIds.addAll(ctlParamCfgMap.keySet());
+        }
         Map<Long, String> constellationIdConstellationNameMap = constellationService.list()
                 .stream()
                 .collect(Collectors.toMap(BConstellation::getId, BConstellation::getConstellationName));
-
         List<BSatellite> satellites = satelliteService.lambdaQuery()
                 .select(BSatellite::getLabelName, BSatellite::getConstellationId, BSatellite::getCnName, BSatellite::getId)
+                .in(CollectionUtil.isNotEmpty(satelliteIds), BSatellite::getId,satelliteIds )
                 .orderByAsc(BSatellite::getConstellationId).orderByAsc(BSatellite::getId)
                 .list();
-
         satellites.forEach(satellite -> {
             satellite.setConstellation(constellationIdConstellationNameMap.getOrDefault(satellite.getConstellationId(), "其他"));
         });
-
         Map<String, List<BSatellite>> constellationSatellitesMap = satellites.stream()
                 .collect(Collectors.groupingBy(BSatellite::getConstellation));
-
+        constellationSatellitesMap.entrySet().removeIf(entry -> CollectionUtil.isEmpty(entry.getValue()));
         return CommonResponse.success(constellationSatellitesMap);
     }
 

@@ -285,7 +285,6 @@ public class OrbitUtil {
         //默认都用TOD坐标
         KeplerianOrbit osculatingOrbit =  new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()),propagator.getFrame(),targetDate, Constants.WGS84_EARTH_MU);
 
-        // --- Brouwer-Lyddane 平均轨道计算 ---
         UnnormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getUnnormalizedProvider(5, 0);
 
         double EPSILON_DEFAULT = 1.0e-08;
@@ -316,38 +315,6 @@ public class OrbitUtil {
     //     // System.out.println(elements);
     // }
 
-    public static void main(String[] args) {
-
-
-        try {
-            OrekitUtil.init(); // 确保这正确加载了 Orekit 数据，包括重力场文件
-            AbsoluteDate date =   AbsoluteDateUtil.utc8ToAbsoluteDate(DateUtil.toLocalDateTime("2025-04-08 17:00:00"));
-            // 计算太阳平均黄经
-            double jcentury = date.durationFrom(AbsoluteDate.J2000_EPOCH) / (36525.0 * 86400.0);
-            double meanLongitude = 280.460 + 36000.771 * jcentury;
-            meanLongitude = normalizeAngle(meanLongitude);
-
-            // 计算降交点赤经（升交点赤经 + 180度）
-            double dnRaan = normalizeAngle(142.147938484032 + 180.0);
-
-            // 计算地方时角（度）
-            double localHourAngle = dnRaan - meanLongitude;
-
-            // 转换为小时
-            double localTime = localHourAngle / 15.0;  // 15度/小时
-            if (localTime < 0) {
-                localTime += 24.0;
-            }
-
-            // 转换为HH:mm格式
-            int hours = (int) localTime;
-            int minutes = (int) ((localTime - hours) * 60);
-
-            System.out.println(String.format("%02d:%02d", hours, minutes));
-
-        } catch (Exception e) {
-        }
-    }
     /**
      * 规范化角度到0-360度范围
      * @param angle 输入角度
@@ -361,7 +328,7 @@ public class OrbitUtil {
         return result;
     }
 
-    public static void main2(String[] args) {
+    public static void main(String[] args) {
         try {
             // 初始化Orekit数据库
             OrekitUtil.init(); // 确保这正确加载了 Orekit 数据，包括重力场文件
@@ -373,9 +340,8 @@ public class OrbitUtil {
             // 目标时间
             AbsoluteDate targetDate = new AbsoluteDate(2025, 5, 7, 5, 0, 00.000, TimeScalesFactory.getUTC());
 
-
             // 使用 SGP4 获取目标时间的瞬时轨道
-            TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle,FramesFactory.getTEME());
+            TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle);
 
             KeplerianOrbit osculatingOrbit =  new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()),FramesFactory.getTOD(true),targetDate, Constants.WGS84_EARTH_MU);
 

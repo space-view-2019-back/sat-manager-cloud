@@ -136,7 +136,7 @@ public class TleParse {
                             .eq(BTleParseResult::getEpochTime,calcTime).one();
 
                     if(ObjectUtil.isNull(refResult)){
-                        log.error("基准星{}未更新TLE", satellite.getCnName());
+                        log.error("基准星{}#{}未更新TLE", satellite.getCnName(),calcTime);
                         continue;
                     }
                     //求与基准星相位差
@@ -240,7 +240,7 @@ public class TleParse {
         double C = (1.914602 - 0.004817 * jcentury - 0.000014 * jcentury * jcentury) * Math.sin(Math.toRadians(M))
                 + (0.019993 - 0.000101 * jcentury) * Math.sin(Math.toRadians(2 * M))
                 + 0.000289 * Math.sin(Math.toRadians(3 * M));
-
+        C = 0.00;
         // 计算太阳真黄经
         double trueLongitude = L0 + C;
 
@@ -251,6 +251,7 @@ public class TleParse {
         double alpha = Math.atan2(Math.cos(Math.toRadians(epsilon)) * Math.sin(Math.toRadians(trueLongitude)),
                 Math.cos(Math.toRadians(trueLongitude)));
         alpha = FastMath.toDegrees(alpha);
+
         if (alpha < 0) {
             alpha += 360;
         }

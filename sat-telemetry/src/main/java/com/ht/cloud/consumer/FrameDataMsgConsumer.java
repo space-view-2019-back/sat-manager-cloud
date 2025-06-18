@@ -77,7 +77,9 @@ public class FrameDataMsgConsumer implements CommandLineRunner {
     public static void startConsumerThreads() throws Exception {
         log.info("当前[sat-telemetry服务]用于[遥测解析]，消费线程[启动]...");
 
-        List<BSatellite> satelliteList = SpringUtil.getBean(IBSatelliteService.class).lambdaQuery().eq(BSatellite::getStatus, true).list();
+        List<BSatellite> satelliteList = SpringUtil.getBean(IBSatelliteService.class).lambdaQuery().eq(BSatellite::getStatus, true)
+                .eq(BSatellite::getManage,Boolean.TRUE).list();
+
         satelliteList.forEach(satellite -> {
             VirtualThreadExecutorSingleton.getInstance().execute(() -> {
                 try {

@@ -83,7 +83,7 @@ public class RunAtStart implements ApplicationRunner {
         this.runWebSocketServerFactory();
         handleTransData();
         ServiceUtil.instance.initDataReceiveDelay();
-        satelliteList = satelliteService.lambdaQuery().list();
+        satelliteList = satelliteService.lambdaQuery().eq(BSatellite::getManage,Boolean.TRUE).list();
         /*定时每秒扫描地面站状态*/
         CachedThreadPoolSingleton.getInstance().execute(() -> {
             while (true) {

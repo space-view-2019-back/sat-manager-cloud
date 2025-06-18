@@ -152,7 +152,9 @@ public class TleDataCrawler implements CommandLineRunner {
                     .orderByDesc(BTle::getInsertTime)
                     .last(SystemGlobalConstant.LAST_ONE) // 获取排序后的第一条，即最新的
                     .one();
-            new TleParse(tle,CacheManager.getSatellite(tle.getSatelliteId())).parse();
+            if(ObjectUtil.isNull(tle)) {
+                new TleParse(tle,CacheManager.getSatellite(tle.getSatelliteId())).parse();
+            }
         }
     }
 

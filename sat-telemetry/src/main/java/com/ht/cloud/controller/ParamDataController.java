@@ -527,7 +527,6 @@ public class ParamDataController {
         return CommonResponse.success();
     }
 
-
     /**
      *
      * 解析数传遥测包
@@ -543,12 +542,12 @@ public class ParamDataController {
 
     @PostMapping("/sbtQuery")
     public CommonResponse<?> sbtParamData(@RequestBody @Valid QuerySbtParamDataDTO querySbtParamDataDTO) {
-        long  maxBetMin = 30, betMin =  LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime(), ChronoUnit.MINUTES);
-        if(betMin > maxBetMin){
-            return CommonResponse.errorMsg("查询间隔不能超过 "+maxBetMin+" 分钟");
-        }
         SbtDcsAssignPermission sbtDcsAssignPermission =
                 JacksonUtil.parseObject(enumerateService.getByLabel("SBT_DCS_PARAM_PER").getValue(),SbtDcsAssignPermission.class);
+        long   betMin =  LocalDateTimeUtil.between(querySbtParamDataDTO.getStartTime(),querySbtParamDataDTO.getEndTime(), ChronoUnit.MINUTES);
+        if(betMin > sbtDcsAssignPermission.getMaxBetMin()){
+            return CommonResponse.errorMsg("查询间隔不能超过 "+sbtDcsAssignPermission.getMaxBetMin()+" 分钟");
+        }
         if(!sbtDcsAssignPermission.hasPermission(querySbtParamDataDTO.getSatelliteCode())){
             return CommonResponse.errorMsg("无该卫星权限 "+querySbtParamDataDTO.getSatelliteCode());
         }

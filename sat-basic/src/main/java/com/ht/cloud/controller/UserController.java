@@ -670,10 +670,14 @@ public class UserController {
         Map<Long, List<RUserPermission>> userPerMap = userPermissionService.getAssignInfoByUserId(userIds, UserPermissionTypeEnum.SATELLITE, null).stream().collect(Collectors.groupingBy(RUserPermission::getUserId));
         // 设置在线状态
         userList.forEach(user -> {
-            if (ObjectUtil.isNotEmpty(user.getLastLoginTime())
-                    && ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
-                user.setOnLine(true);
+            try{
+                if (ObjectUtil.isNotEmpty(user.getLastLoginTime())
+                        && ObjectUtil.isNotEmpty(StpUtil.getSessionByLoginId(user.getId(), false))) {
+                    user.setOnLine(true);
+                }
+            } catch (Exception e) {
             }
+
             List<RUserPermission> userPerList = userPerMap.get(user.getId());
             if (CollectionUtil.isNotEmpty(userPerList)) {
                 Set<Long> satIds = new HashSet<>();

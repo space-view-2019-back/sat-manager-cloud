@@ -1,12 +1,11 @@
 package com.ht.cloud.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
-import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import lombok.experimental.Accessors;
 
 import java.io.Serializable;
@@ -87,6 +86,24 @@ public class BSatelliteDegConfig implements Serializable {
      * 对于最后一次解析结果的ID
      */
     private Long lastParseId;
+
+    /**
+     * 基准卫星名称
+     */
+    @TableField(exist = false)
+    private String refSatelliteName;
+
+    /**
+     * 基准卫星名称
+     */
+    @TableField(exist = false)
+    private String satelliteName;
+
+    /**
+     * 虚拟基准卫星名称
+     */
+    @TableField(exist = false)
+    private String virtualRefSatelliteName;
 
     public BSatelliteDegConfig(double refRelativeDeg, double relativeLowerDeg, double relativeUpperDeg, double refRelativeRaanDeg, double relativeRaanLowerDeg, double relativeRaanUpperDeg) {
         this.refRelativeDeg = refRelativeDeg;
