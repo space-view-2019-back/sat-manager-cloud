@@ -65,7 +65,7 @@ public class OrbitalCtlParamDTO {
           orbitalCtlParamDTO.setEccentricityY(getFixedData(satelliteId, packageData.getData(),paramCfgBO.getPramsMap().get("eccentricityY")));
           orbitalCtlParamDTO.setLatitudeAngle(getFixedData(satelliteId, packageData.getData(),paramCfgBO.getPramsMap().get("latitudeAngle")));
           orbitalCtlParamDTO.setEpochMoment(getFixedData(satelliteId, packageData.getData(),paramCfgBO.getPramsMap().get("epochMoment")));
-          orbitalCtlParamDTO.setEpochTime(LocalDateTime.ofInstant(Instant.ofEpochSecond(AlnesOrbitControlThread.REFERENCE_TIME_BEIJING+ orbitalCtlParamDTO.getEpochMoment().intValue()), ZoneId.of("Asia/Shanghai")));
+          orbitalCtlParamDTO.setEpochTime(AlnesOrbitControlThread.REFERENCE_TIME_BEIJING.plusSeconds(orbitalCtlParamDTO.getEpochMoment().intValue()));
           return orbitalCtlParamDTO;
         }).collect(Collectors.toList());
     }

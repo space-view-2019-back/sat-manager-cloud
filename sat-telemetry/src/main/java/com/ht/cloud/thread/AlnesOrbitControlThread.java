@@ -42,14 +42,13 @@ public class AlnesOrbitControlThread extends Thread {
     // 4. 地球J2带谐系数
     private static final double J2_COEFFICIENT = 1.08263e-3;
 
-
-    public static final LocalDateTime REFERENCE_TIME = LocalDateTime.of(2017, 1, 1, 0, 0);
-
     // 5. 参考时间起点 (UTC) 使用LocalDateTime
-    public static final Long REFERENCE_TIME_UTC =  REFERENCE_TIME .toEpochSecond(ZoneOffset.UTC);;
+    public static final LocalDateTime REFERENCE_TIME_UTC = LocalDateTime.of(2017, 1, 1, 0, 0);
 
     // 6. 参考时间起点 (北京时间) 使用LocalDateTime
-    public static final Long REFERENCE_TIME_BEIJING = REFERENCE_TIME.plusHours(8).toEpochSecond(ZoneOffset.ofHours(8));
+    public static final LocalDateTime REFERENCE_TIME_BEIJING = REFERENCE_TIME_UTC.plusHours(8);
+
+
 
 
     /*===================实体参数====================*/
@@ -67,6 +66,7 @@ public class AlnesOrbitControlThread extends Thread {
      * 配置信息
      */
     private OrbitalCtlParamCfg paramCfgBO;
+
 
     /**
      * 规划输入参数
@@ -161,19 +161,24 @@ public class AlnesOrbitControlThread extends Thread {
         //6)计算轨道远地点幅角
         double v0 = (w0 + Math.PI) % (PI2);
         //7)计算首圈远地点时刻相对量
-        double ta = 0.00,t0 = initDto.getEpochMoment()+REFERENCE_TIME_BEIJING;
+
+
+        double ta = 0.00,t0 = initDto.getEpochMoment();
         if (initDto.getLatitudeAngle() <= v0) {
             ta = (v0 - initDto.getLatitudeAngle()) / n0;
         } else {
             ta = (v0 + PI2 - initDto.getLatitudeAngle()) / n0;
         }
 
+
         int firstControlOrbitNumber = autoCalcParamDTO.getFirstControlOrbitNumber();
+
+
         List<OrbitCtlPlanVO> startVOList = new ArrayList<>();
         //8)计算各圈轨控时段
-        for (int orbitIdx = firstControlOrbitNumber-1; orbitIdx <= autoCalcParamDTO.getControlOrbitCount(); orbitIdx++) {
+        for (int orbitIdx = 1; orbitIdx <= autoCalcParamDTO.getControlOrbitCount(); orbitIdx++) {
 
-            double ct0 = t0 + ta + (orbitIdx + firstControlOrbitNumber - 2) * T0;
+            double ct0 = t0 + ta + (orbitIdx + firstControlOrbitNumber - 2) * T0 ;
 
             //电推启动时刻
             double tsi = Math.floor(ct0 - 0.5 * autoCalcParamDTO.getElectricThrusterDuration() - paramCfgBO.getTp());
@@ -225,7 +230,8 @@ public class AlnesOrbitControlThread extends Thread {
     private static double calcAvgLatitudeAngle(List<OrbitalCtlParamDTO> paramDTOList) {
         AtomicDouble sum = new AtomicDouble();
         paramDTOList.forEach(item -> {
-            item.setArgAngle(Math.toDegrees(calcLatitudeAngle(item.getEccentricityX(), item.getEccentricityY())) );
+//            item.setArgAngle(Math.toDegrees(calcLatitudeAngle(item.getEccentricityX(), item.getEccentricityY())) );
+            item.setArgAngle(calcLatitudeAngle(item.getEccentricityX(), item.getEccentricityY()));
             sum.addAndGet(item.getArgAngle());
         });
         return sum.get() / paramDTOList.size();

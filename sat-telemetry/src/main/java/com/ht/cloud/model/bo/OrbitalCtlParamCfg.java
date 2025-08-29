@@ -28,6 +28,9 @@ public class OrbitalCtlParamCfg {
     //电推点火延时时间
     private double tp;
 
+    //目的地址
+    private String tarAddr;
+
     /*==============虚拟配置===================*/
 
     //是否手动计算

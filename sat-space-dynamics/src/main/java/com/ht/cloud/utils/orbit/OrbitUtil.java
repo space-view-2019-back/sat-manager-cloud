@@ -16,6 +16,7 @@ import org.orekit.forces.gravity.potential.GravityFieldFactory;
 import org.orekit.forces.gravity.potential.UnnormalizedSphericalHarmonicsProvider;
 import org.orekit.frames.Frame;
 import org.orekit.frames.FramesFactory;
+import org.orekit.frames.Transform;
 import org.orekit.orbits.CartesianOrbit;
 import org.orekit.orbits.KeplerianOrbit;
 import org.orekit.orbits.Orbit;
@@ -333,39 +334,52 @@ public class OrbitUtil {
             // 初始化Orekit数据库
             OrekitUtil.init(); // 确保这正确加载了 Orekit 数据，包括重力场文件
 
-            // 创建TLE对象
 
-            org.orekit.propagation.analytical.tle.TLE tle = new TLE("1 58646U 23205B   25127.18087774  .00006260  00000-0  27848-3 0  9996",
+            // 2. 定义 TLE 和目标时间
+            TLE tle = new TLE(
+                    "1 58646U 23205B   25127.18087774  .00006260  00000-0  27848-3 0  9996",
                     "2 58646  97.3736 150.5222 0007666   3.0392 357.0890 15.21810004 75629");
-            // 目标时间
-            AbsoluteDate targetDate = new AbsoluteDate(2025, 5, 7, 5, 0, 00.000, TimeScalesFactory.getUTC());
+            AbsoluteDate targetDate = new AbsoluteDate(2025, 6, 25, 23, 0, 0.0, TimeScalesFactory.getUTC());
 
-            // 使用 SGP4 获取目标时间的瞬时轨道
-            TLEPropagator propagator = TLEPropagator.selectExtrapolator(tle);
+            // 3. 使用 SGP4 在 TEME 系中传播
+            TLEPropagator tlePropagator = TLEPropagator.selectExtrapolator(tle);
+            Frame teme = tlePropagator.getFrame(); // 这是 TEME 坐标系
+            PVCoordinates pvInTeme = tlePropagator.getPVCoordinates(targetDate);
 
-            KeplerianOrbit osculatingOrbit =  new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()),FramesFactory.getTOD(true),targetDate, Constants.WGS84_EARTH_MU);
+            // 4. 【已更改】定义目标坐标系为 TOD (True Of Date)
+            // 参数 "true" 表示应用地球定向参数 (EOP) 的修正，以获得最高精度
+            Frame tod = FramesFactory.getTOD(true);
 
-            // 构建开普勒轨道
-            KeplerianOrbit orbit = new KeplerianOrbit(propagator.getPVCoordinates(targetDate,propagator.getFrame()), FramesFactory.getTOD(true), Constants.WGS84_EARTH_MU);
+            // 5. 【已更改】将 PV 坐标从 TEME 变换到 TOD
+            Transform temeToTod = teme.getTransformTo(tod, targetDate);
+            PVCoordinates pvInTod = temeToTod.transformPVCoordinates(pvInTeme);
 
 
-            // --- Brouwer-Lyddane 平均轨道计算 ---
+            // 6. 加载引力场模型并获取正确的 mu
             UnnormalizedSphericalHarmonicsProvider provider = GravityFieldFactory.getUnnormalizedProvider(5, 0);
+            double mu = provider.getMu(); // 使用与引力场模型一致的 mu
 
-           double EPSILON_DEFAULT = 1.0e-06;
-           int MAX_ITERATIONS_DEFAULT = 20000;
+            // 7. 【已更改】在 TOD 坐标系下创建物理意义正确的瞬时轨道
+            KeplerianOrbit osculatingOrbit = new KeplerianOrbit(pvInTod, tod, targetDate, mu);
 
-            // 6. 执行从瞬时轨道到 Brouwer-Lyddane 平均轨道的转换
-            //    使用接收非归一化系数的 computeMeanOrbit 重载方法
+            // 8. 设置合理的迭代参数
+            int maxIterations = 100; // Orekit 默认值，通常足够
+            double tolerance = 1.0e-12; // 一个合适的收敛精度
+
+            // 9. 执行转换
             KeplerianOrbit meanOrbit = BrouwerLyddanePropagator.computeMeanOrbit(
                     osculatingOrbit,
                     provider,
                     provider.onDate(osculatingOrbit.getDate()),
-                    BrouwerLyddanePropagator.M2
-                    , 1.0e-12,MAX_ITERATIONS_DEFAULT);
+                    BrouwerLyddanePropagator.M2,
+                    tolerance,
+                    maxIterations);
 
-            // 清理掉之前的计算尝试 (如果它们存在于你的代码中)
-            // 比如使用 Constants.EGM96_EARTH_C* 的计算 和 使用仅包含 provider 的计算
+            // 10. 打印结果进行验证
+            System.out.println("瞬时轨道 (Osculating Orbit in GCRF):");
+            System.out.println(osculatingOrbit);
+            System.out.println("\n平轨道 (Brouwer-Lyddane Mean Orbit in GCRF):");
+            System.out.println(meanOrbit);
 
         } catch (Exception e) {
             e.printStackTrace();

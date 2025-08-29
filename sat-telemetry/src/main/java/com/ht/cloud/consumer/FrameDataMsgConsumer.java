@@ -35,7 +35,7 @@ import java.util.List;
  **/
 
 @Slf4j
-@Component
+//@Component
 public class FrameDataMsgConsumer implements CommandLineRunner {
 
     @Value("${spring.application.name}")

@@ -4,8 +4,8 @@ server:
 
 spring:
   application:
-#    name: sat-telemetry
-    name: sat-telemetry-consumer
+    #    name: sat-telemetry
+    name: sat-telemetry
   cloud:
     nacos:
       discovery:

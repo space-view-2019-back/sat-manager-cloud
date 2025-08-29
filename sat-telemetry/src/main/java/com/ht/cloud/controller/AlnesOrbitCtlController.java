@@ -126,21 +126,34 @@ public class AlnesOrbitCtlController {
         if(CollectionUtil.isEmpty(planVOList)){
             return CommonResponse.error("key error");
         }
-        String baseDir =CacheManager.getTempPath() + IdUtil.getSnowflakeNextId();
+
+        Map<Long,OrbitalCtlParamCfg>  ctlParamCfgMap =  JacksonUtil.jsonToMap( enumerateService.getByLabel("ALNES_ORBIT_CTL_CFG").getValue(),Long.class, OrbitalCtlParamCfg.class);
+        OrbitalCtlParamCfg orbitalCtlParamCfg = ctlParamCfgMap.get(alnesOrbitCtl.getSatelliteId());
+        if(ObjectUtil.isNull(orbitalCtlParamCfg)){
+            log.info("【generateFile】未匹配到轨控配置 {}",alnesOrbitCtl.getSatelliteId());
+            return CommonResponse.error("未匹配到轨控配置");
+        }
+
+        String baseDir =CacheManager.getTempPath() +   planVOList.get(0).getSatName()+"T"+LocalDateTimeUtil.format(alnesOrbitCtl.getCreateAt(),DatePattern.PURE_DATETIME_PATTERN);
         File baseDirFile = new File(baseDir);
         baseDirFile.mkdirs();
         planVOList.forEach(item->{
             // 定义完整的文件路径
             File file = new File(baseDir, item.getFileName());
+
             /**
-             * 字段1	卫星代号	CX	CS201卫星填充：C1
-             * CS202卫星填充：C2
-             * 字段2	指令执行时刻	YYYY-MM-DDTHH:MM:SS	2025-05-30T01:02:03
-             * 字段3	指令执行时刻	YYYY/MM/DD HH:MM:SS	2025/05/30 01:02:03
+             * 字段1	卫星代号		CS201卫星填充：C1 CS202卫星填充：C2
+             * 字段2	目的地址		CS201卫星填充：0045 CS202卫星填充：0085
+             * 字段3	指令执行时刻	YYYY-MM-DDTHH:MM:SS	2025-05-30T01:02:03
+             * 字段4	指令执行时刻	YYYY/MM/DD HH:MM:SS	2025/05/30 01:02:03
+             * 字段5	UUID
              */
-            String fileData =  ALNES_INS_FMT.replaceAll("字段1",item.getSatName())
-                    .replaceAll("字段2", LocalDateTimeUtil.format(item.getElectricStartTime(), "yyyy-MM-dd'T'HH:mm:ss"))
-                    .replaceAll("字段3", LocalDateTimeUtil.format(item.getElectricStartTime(), "yyyy/MM/dd HH:mm:ss"));
+            String fileData =  ALNES_INS_FMT.replaceAll("字段1",orbitalCtlParamCfg.getSatName())
+                    .replaceAll("字段2", orbitalCtlParamCfg.getTarAddr())
+                    .replaceAll("字段3", LocalDateTimeUtil.format(item.getElectricStartTime(), "yyyy-MM-dd'T'HH:mm:ss"))
+                    .replaceAll("字段4", LocalDateTimeUtil.format(item.getElectricStartTime(), "yyyy/MM/dd HH:mm:ss"))
+                    .replaceAll("字段5", IdUtil.fastSimpleUUID());
+
             // 使用Hutool写入文件，指定UTF-8编码以支持中文
             FileUtil.writeString(fileData, file, CharsetUtil.CHARSET_UTF_8);
             log.info("已生成文件: {}" , file.getPath());
@@ -155,7 +168,7 @@ public class AlnesOrbitCtlController {
         }
         return CommonResponse.success();
     }
-    private static String ALNES_INS_FMT  = "{\"SatName\":\"字段1\",\"XTLB\":\"D-星务间接指令\",\"JDH\":\"004F\",\"ZXSBBH\":\"16\",\"ZLDH\":\"D1400\",\"ZLMC\":\"字段1-电推点火功能启动设置\",\"ZLBH\":\"1400\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":\"9\",\"CSLX\":\"B0(1,32,4,参数1);B4(1,16,4,参数2);B6(2,8,4,电推点火功能启动设置);B7(1,8,4,参数3);B8(1,8,4,参数5);\",\"ZLNR\":\"B0(20060001);B4(3900);B6(<0x66:启动>,<0x99:关闭>);B7(AA);B8(AA);\",\"SFXYZH\":null,\"ZHGS\":null,\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":0,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段2 +08:00\",\"send_station\":\"西安地面站2\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"参数1\":\"0x20060001\",\"参数2\":\"0x3900\",\"电推点火功能启动设置\":\"0x66\",\"参数3\":\"0xAA\",\"参数5\":\"0xAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,181,1,0,0,22,38,7,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,79,0,22,120,5,85,181,1,19,38,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,32,6,0,1,57,0,102,170,170]],\"CommonSaveValue\":\"True#False#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段3 #True#0\",\"ParamsSaveValue\":\"B0(0x20060001);B4(0x3900);B6(0);B7(0xAA);B8(0xAA)\",\"Uuid\":\"3b40c155a0f54a3ca70d6bece1021d01\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
+    private static String ALNES_INS_FMT  = "{\"SatName\":\"字段1\",\"XTLB\":\"D-星务间接指令\",\"JDH\":\"字段2\",\"ZXSBBH\":\"16\",\"ZLDH\":\"D1400\",\"ZLMC\":\"字段1-电推点火功能启动设置\",\"ZLBH\":\"1400\",\"SFZJZL\":\"0\",\"SFDC\":\"1\",\"CSCD\":\"9\",\"CSLX\":\"B0(1,32,4,参数1);B4(1,16,4,参数2);B6(2,8,4,电推点火功能启动设置);B7(1,8,4,参数3);B8(1,8,4,参数5);\",\"ZLNR\":\"B0(20060001);B4(3900);B6(<0x66:启动>,<0x99:关闭>);B7(AA);B8(AA);\",\"SFXYZH\":null,\"ZHGS\":null,\"ISWhiteList\":null,\"SPRCJ\":\"1\",\"ZXRGS\":\"1\",\"SatId\":1,\"ZHH\":\"15\",\"ZLJG\":\"3\",\"fileName\":null,\"IsShenPSelect\":false,\"IsSendSelect\":true,\"centre_sendtime\":\"2017-01-01T00:00:00\",\"station_sendtime\":\"2017-01-01T00:00:00\",\"satellite_executetime\":\"字段3\",\"send_station\":\"自动选站\",\"freq\":\"S频段\",\"reSendCount\":\"0\",\"AllParamsNameValue\":{\"参数1\":\"0x20060001\",\"参数2\":\"0x3900\",\"电推点火功能启动设置\":\"0x66\",\"参数3\":\"0xAA\",\"参数5\":\"0xAA\"},\"SendZZValue\":[[252,1,0,0,2,1,33,0,193,128,0,0,186,1,0,0,71,14,4,0,128,2,0,0,171,0,0,0,193,128,1,0,0,0,0,0,0,0,0,0,0,0,0,79,0,22,120,5,85,181,1,19,38,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9,0,1,32,6,0,1,57,0,102,170,170]],\"CommonSaveValue\":\"False#True#0#0#2#0#1#0#False#2017/1/1 0:00:00#False#2017/1/1 0:00:00#True#字段4 #True#0\",\"ParamsSaveValue\":\"B0(0x20060001);B4(0x3900);B6(0);B7(0xAA);B8(0xAA)\",\"Uuid\":\"字段5\",\"D329Info\":{\"typeIndex\":\"0\",\"taskID\":\"0\",\"startNo\":\"0\",\"endNo\":\"0\",\"ZlLists\":[]},\"TCS439Info\":{\"ZlLists\":[]}}";
 
     private void outFile(HttpServletResponse response, File tempFile) throws IOException {
         String fileName = URLEncoder.encode(tempFile.getName(), "UTF-8");
@@ -171,6 +184,8 @@ public class AlnesOrbitCtlController {
 
 
     public static void main(String[] args) {
+
+        System.out.println(IdUtil.fastSimpleUUID());
         Map<Long,OrbitalCtlParamCfg>  ctlParamCfgMap =new HashMap<>();
 
         OrbitalCtlParamCfg orbitalCtlParamCfg1 = new OrbitalCtlParamCfg();

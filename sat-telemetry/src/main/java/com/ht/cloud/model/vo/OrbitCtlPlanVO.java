@@ -4,6 +4,7 @@ import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.ht.cloud.model.bo.OrbitalCtlParamCfg;
+import com.ht.cloud.thread.AlnesOrbitControlThread;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -31,12 +32,11 @@ public class OrbitCtlPlanVO {
     private String satName;
 
     public OrbitCtlPlanVO(double electricStartTime, double ignitionStartTime, double ignitionEndTime, OrbitalCtlParamCfg paramCfgBO) {
-
-        this.electricStartTime =  LocalDateTime.ofInstant(Instant.ofEpochSecond((int)electricStartTime), ZoneId.of("Asia/Shanghai"));
-        this.ignitionStartTime =   LocalDateTime.ofInstant(Instant.ofEpochSecond((int)ignitionStartTime), ZoneId.of("Asia/Shanghai"));
-        this.ignitionEndTime =  LocalDateTime.ofInstant(Instant.ofEpochSecond((int)ignitionEndTime), ZoneId.of("Asia/Shanghai"));
+        this.electricStartTime =  AlnesOrbitControlThread.REFERENCE_TIME_BEIJING.plusSeconds((int)electricStartTime);
+        this.ignitionStartTime =  AlnesOrbitControlThread.REFERENCE_TIME_BEIJING.plusSeconds((int)ignitionStartTime);
+        this.ignitionEndTime =  AlnesOrbitControlThread.REFERENCE_TIME_BEIJING.plusSeconds((int)ignitionEndTime);
         this.satName = paramCfgBO.getSatName();
         //f)件名称格式为“CXMPYYYYMMDDTHHMMSS.txt”，其中，“X”为卫星编号，“Y、M、D、H、M、S”为电推启动时刻北京时的“年、月、日、时、分、秒”；
-        this.fileName = String.format("C%sMP%s.txt",this.satName, LocalDateTimeUtil.format(this.electricStartTime,"yyyyMMddHHmmss") );
+        this.fileName = String.format("%sMP%s.txt",this.satName, LocalDateTimeUtil.format(this.electricStartTime,"yyyyMMddHHmmss") );
     }
 }
