@@ -13,6 +13,8 @@ public class SbtDcsAssignPermission {
     private long maxBetMin = 720;
     private Map<String, SbtDcsAssignPermissionDetail> permissions;
 
+    private  Long maxBetMin;
+
     public boolean hasPermission(String sateName) {
        return permissions.containsKey(sateName);
     }
